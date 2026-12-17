@@ -1,0 +1,179 @@
+# MS-CRM multi-brand restructure — spec (working document)
+
+Consolidated Dec 12, 2026 from the Dec 11–12 design sessions with Luke.
+This is a record of decisions, not a build authorization: spec-first
+applies, and no refactor starts until Luke confirms the full spec.
+Deployment and live-testing remain Luke's gate.
+
+## Shape
+
+- One template spreadsheet, copied for either role. A first-open
+  dialogue asks feeder or working sheet; the choice is stored in
+  Settings and only that role's code runs (shared library, separate
+  feeder and working modules, no needless code).
+- Working sheet tabs: brand pages, Settings, Action Dashboard, CRM,
+  CRM Sync. Feeder tabs: Lead Compiler, Already Added, lead category
+  (source) tabs, Field Map.
+- Create-menu items make new feeder or working sheets in one step
+  (a code-created bare spreadsheet cannot carry the bound script,
+  HTML, or library pin).
+- Saved call outcomes live in one master CRM tab in the working
+  (salesperson) spreadsheet.
+
+## Feeder sheets (one per brand)
+
+- Raw source tabs plus field mapping; no mapping on the working sheet.
+- Field Map lives in the feeder: one mapping per source tab. A new
+  lead source means a new tab plus mapping rows.
+- The lead compiler outputs standardized rows whose headers are
+  identical to the master CRM tab headers, led by a generated
+  Customer Number (stable ID keeping checkbox/status on the right
+  lead). Compiler code to map source fields is still to build.
+- The compiler's rule (Luke, Dec 14): if a lead is not in the
+  Already Added list, it goes on the compiler list; if it is, it
+  never reappears there. The compiler page therefore only ever
+  shows fresh, untaken leads.
+- Taking a lead (Luke, Dec 14): ticking the brand-page checkbox
+  copies the lead into the working sheet's Action Dashboard, and
+  the lead is removed from the feeder's Lead Compiler and saved to
+  the feeder's Already Added tab — in full CRM form, Customer
+  Number and all — as the back-end record. Because the removal is
+  script-driven from the tick, the script shifts the brand page's
+  checkbox/status cells up in sync, so remaining checkboxes stay
+  glued to their leads.
+- Brand attribution is automatic: each feeder carries its brand name
+  (set at feeder setup), the compiler stamps Brand on every compiled
+  row, and it flows through the brand page into the master CRM tab.
+  The brand follows the lead from its lead sheet, never picked by
+  hand per lead.
+- Feeder setup stores the working sheet URL alongside the brand name
+  in the feeder's Settings. The two sheets know each other both ways:
+  the working sheet holds feeder URLs per brand; the feeder holds its
+  working sheet URL and brand.
+
+## Brand pages (working sheet)
+
+- Column A: checkbox to use the lead. Column B: used/saved status.
+  C1 holds the IMPORTRANGE import formula pulling live from that
+  brand's feeder Lead Compiler (live pull, settled Dec 12 over
+  import-with-refresh).
+- A setup dialogue acquires the feeder sheet URL (auto-filled when
+  the create menu makes the feeder); the URL is saved in Settings
+  under the feeder's name. One-time Allow-access click per feeder.
+- Filter dropdown atop each brand sheet, by source and by unsaved.
+- Industry column on the leads (Luke, Dec 14): every lead carries
+  an Industry label (manufacturing, salons & spas, restaurants,
+  etc.), filled at import — from the source data where present,
+  assigned during import where not. It maps through the Field Map
+  and compiler like any standardized field, so it lands on the
+  brand page and in the master CRM, and the brand-page filter can
+  filter by industry. Brand 2 spans multiple industries but
+  healthcare is not permitted for that brand — healthcare-industry
+  leads are excluded/flagged for Brand 2 at import.
+
+## Settings
+
+- Inventory verified against the cloned code Dec 12: Your details
+  USER_ keys, dropdown lists, working-hours / call-length /
+  Template Links / Dashboard Header Location / WebApp URL / colour
+  tables.
+- USER_BRAND becomes USER_BRANDS, a comma-separated array; one brand
+  page is generated per entry.
+- MENU_NAME and the seeded company fields stay as they are.
+- Calendar link and tagline sit on the sheet but are read by no code
+  key — undecided whether they become proper settings.
+- New settings the design adds: sheet role + setup-complete flag,
+  feeder URL per brand, per-setting copy checkboxes, blueprint
+  version (proposed).
+
+## Transfer to another salesperson
+
+- A copy sent to another rep wipes Luke's data on first open (leads,
+  CRM), keeping headers and structure; they enter their own details
+  and create their own feeders.
+- Field Map is kept intact; all other data clears to headers.
+- Settings transfer except personal info, via a per-setting copy
+  checkbox (ticked rows carry over, unticked clear).
+- Authorization on first open (Luke, Dec 14): when a sheet goes to
+  a different account, the first-open dialogue walks the new owner
+  through granting the script authorizations — bound script and
+  library alike — so menus, dialogues, the calling app, email send,
+  and calendar/task creation all run under their account. The
+  dialogue carries an explicit authorize step (a button running a
+  setup function that needs the scopes, since onOpen alone cannot
+  request consent), in the friendly dialogue standard. The library
+  project must be shared so the recipient's copy can call it; the
+  one-time IMPORTRANGE Allow-access click per feeder is part of the
+  same guided flow.
+
+## Creation and updates
+
+- Creation code is library-side. Sheet blueprints (tab inventories,
+  headers, structure) are config the library reads, updatable via an
+  admin function, plus an additive update function for existing
+  copies that never deletes data.
+
+## Templates per brand (being figured out, Dec 14)
+
+- Templating associates with the brand page / the lead's brand:
+  when an email is prepared for a lead, the template set is chosen
+  by the lead's stamped Brand automatically — never picked by hand.
+- Two things to figure out (Luke): how templates are built, and
+  where they are stored per brand. Building follows the standing
+  rules: code-generatable from consistent placeholders, live-text
+  headlines, cross-client compatibility standard, per-brand
+  affiliate links.
+- Storage options: (a) the working sheet's Template Links table
+  gains a Brand column (Brand | Key | Link | Subject) — Alfred's
+  recommendation, since sending happens from the working sheet;
+  (b) templates live in each feeder; (c) centrally in the Corporate
+  Brands Master. Awaiting Luke's call.
+- Template titles/keys are the same across brands (Luke, Dec 14):
+  on the Action Dashboard you pick e.g. the "call you back later"
+  email, and the variant sent is the one for the lead's brand.
+  Theme stays consistent per template across brands.
+- Sender address per brand (Luke, Dec 14 — no solution yet, his
+  words): another brand's mail cannot go out from
+  one brand's Gmail address, and the distributor mailbox is a
+  Microsoft account Apps Script cannot send from directly.
+  Options: (a) Gmail "Send mail as" aliases on the sending account
+  — each brand address verified as an alias (the Microsoft address
+  via its own SMTP), code picks the alias by the lead's Brand.
+  CHOSEN by Luke Dec 14 as the sender design; transactional API
+  noted as the Toolkit-phase upgrade. (b) Transactional email API
+  (Resend/SES class) called from Apps Script — any verified
+  domain/address as From, proper DKIM/SPF; the scalable Toolkit
+  answer. (c) Microsoft Graph API for the distributor mailbox —
+  possible, heavy. (d) One sender with per-brand display name +
+  Reply-To — weakest, domain mismatch. Note: the Oct 31 rule
+  (the work Gmail for all email, Outlook parked) was single-brand;
+  multi-brand reopens it at Luke's call.
+
+## Dialogue standard
+
+- Every setup dialogue carries friendly, concise instructions saying
+  what the user should do, with an example, nicely formatted in an
+  easy-to-read sans-serif font. The mocked-up feeder-connection
+  dialogue was approved Dec 12 as the standard.
+
+## Build order (in principle, not started)
+
+1. Refactor the library into shared / feeder / working modules, role
+   flag, role-gated menus.
+2. Create menu + first-open setup.
+3. Feeder compiler code.
+4. Brand-page import/filter wiring.
+
+## Open decisions
+
+- What Luke's "45" (Dec 12, 16:44 EST) meant — call length or
+  something else. Asked, awaiting his answer.
+- Final confirmation of the full spec before step 1 starts.
+- Customer-number collisions across brands (brand prefix, or
+  Brand+number key).
+- Blueprint edits via admin dialogue storing overrides vs editing
+  library code (Alfred recommends the dialogue with library defaults).
+- Which and how many brands (three was Luke's example).
+- Whether the currently selected brand is its own remembered setting
+  or picked in the app each time.
+- Calendar link and tagline: proper settings or not.

@@ -1,0 +1,36 @@
+{
+  "dependencies": {
+    "enabledAdvancedServices": [
+      {
+        "serviceId": "tasks",
+        "userSymbol": "Tasks",
+        "version": "v1"
+      }
+    ],
+    "libraries": [
+      {
+        "developmentMode": false,
+        "libraryId": "1x7mHlMqt5FnS9AIjvw75wUTo5GJQhdkoskl84Ih293jRZmTQc8v7PgcI",
+        "userSymbol": "MSCRM",
+        "version": "16"
+      }
+    ]
+  },
+  "exceptionLogging": "STACKDRIVER",
+  "oauthScopes": [
+    "https://www.googleapis.com/auth/spreadsheets",
+    "https://www.googleapis.com/auth/calendar",
+    "https://www.googleapis.com/auth/gmail.modify",
+    "https://www.googleapis.com/auth/drive",
+    "https://www.googleapis.com/auth/tasks",
+    "https://www.googleapis.com/auth/script.scriptapp",
+    "https://www.googleapis.com/auth/script.container.ui",
+    "https://www.googleapis.com/auth/userinfo.email"
+  ],
+  "runtimeVersion": "V8",
+  "timeZone": "America/Toronto",
+  "webapp": {
+    "access": "ANYONE_ANONYMOUS",
+    "executeAs": "USER_DEPLOYING"
+  }
+}

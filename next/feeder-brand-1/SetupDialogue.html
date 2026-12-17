@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html><head><base target="_top"><style>
+body{font-family:'Segoe UI',system-ui,-apple-system,Arial,sans-serif;color:#1c1b1f;margin:0;padding:22px;font-size:14px;line-height:1.55}
+h2{margin:0 0 8px;font-size:18px}p{margin:0 0 12px}
+.ex{background:#f3f0ea;border-radius:9px;padding:10px 13px;font-size:13px;margin:0 0 14px}
+.ex b{color:#4a5568}label{display:block;font-weight:600;margin:12px 0 5px}
+input,select{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid #c9c4bb;border-radius:8px;font-size:14px;font-family:inherit}
+.radio{display:flex;gap:10px;margin:8px 0}.radio label{flex:1;border:1.5px solid #c9c4bb;border-radius:10px;padding:12px;margin:0;font-weight:600;cursor:pointer}
+.radio input{width:auto;margin-right:8px}.radio small{display:block;font-weight:400;color:#5f5a52;margin-top:4px}
+.btns{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+button{border:0;border-radius:8px;padding:10px 20px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
+button:disabled{opacity:.55;cursor:default}
+.primary{background:#4a5568;color:#fff}.ghost{background:#fff;border:1.5px solid #c9c4bb}
+#msg{margin-top:12px;font-size:13px;white-space:pre-wrap}
+.spin{display:inline-block;width:14px;height:14px;border:2.5px solid #e8ddcf;border-top-color:#4a5568;border-radius:50%;vertical-align:-3px;margin-right:8px;animation:sp 0.8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#steps{margin-top:10px;font-size:13px;color:#5f5a52}
+#steps div{margin:3px 0}
+#steps .done{color:#1c1b1f}
+#steps .done:before{content:'✓ ';color:#2e7d32;font-weight:700}
+#steps .active:before{content:'› ';color:#4a5568;font-weight:700}
+</style></head><body>
+<h2>Welcome to MS-CRM</h2>
+<p>Two quick steps and this sheet is ready. First, authorize the
+scripts so everything runs under your account. Then tell us what
+this sheet is for.</p>
+<div class="ex"><b>Example:</b> your main calling sheet is a
+<b>working sheet</b>. A sheet that collects raw leads for one of
+your brands is a <b>feeder sheet</b>.</div>
+<button class="primary" id="authBtn" onclick="authorize()">1. Authorize</button>
+<span id="authState"></span>
+<label>2. This sheet is a…</label>
+<div class="radio">
+<label><input type="radio" name="role" value="working" checked>Working sheet
+<small>Brand pages, calling queue, master CRM. One per salesperson.</small></label>
+<label><input type="radio" name="role" value="feeder">Feeder sheet
+<small>Raw leads, field map, lead compiler. One per brand.</small></label>
+</div>
+<div id="workingFields">
+<label>Brands you work</label>
+<p style="margin:0 0 8px;font-size:13px;color:#5f5a52">One row per
+brand — add as many as you work. This list lives in Settings and
+grows by itself when you create a feeder for a new brand.</p>
+<div id="brandRows"></div>
+<button type="button" class="ghost" id="addBrandBtn"
+ onclick="addBrandRow('')">+ Add a brand</button>
+</div>
+<div id="feederFields" style="display:none">
+<label>Brand for this feeder</label>
+<input id="feederBrand" placeholder="e.g. Brand One">
+<label>Your working sheet address</label>
+<input id="workingUrl" placeholder="Paste the working sheet address">
+</div>
+<div class="btns"><button class="ghost" id="laterBtn" onclick="google.script.host.close()">Later</button>
+<button class="primary" id="setupBtn" onclick="setup()">Set up this sheet</button></div>
+<div id="steps"></div>
+<div id="msg"></div>
+<script>
+function addBrandRow(value){
+ var row=document.createElement('div');
+ row.style.cssText='display:flex;gap:8px;margin:0 0 8px';
+ var input=document.createElement('input');
+ input.className='brandInput';
+ input.placeholder='e.g. Brand One';
+ input.value=value||'';
+ var remove=document.createElement('button');
+ remove.type='button';remove.className='ghost';
+ remove.textContent='\u2715';remove.title='Remove this brand';
+ remove.onclick=function(){
+  row.parentNode.removeChild(row);
+  if(!document.querySelectorAll('.brandInput').length)addBrandRow('');
+ };
+ row.appendChild(input);row.appendChild(remove);
+ document.getElementById('brandRows').appendChild(row);
+}
+function collectBrands(){
+ var names=[];
+ document.querySelectorAll('.brandInput').forEach(function(i){
+  var v=i.value.trim();if(v)names.push(v);});
+ return names.join(', ');
+}
+addBrandRow('');
+google.script.run.withSuccessHandler(function(settings){
+ var saved=(settings&&settings['USER_BRANDS']||'')
+  .split(',').map(function(b){return b.trim();}).filter(Boolean);
+ if(saved.length){
+  document.getElementById('brandRows').innerHTML='';
+  saved.forEach(addBrandRow);
+ }
+ if(settings&&settings['FEEDER_BRAND']){
+  document.getElementById('feederBrand').value=
+   settings['FEEDER_BRAND'];
+ }
+}).withFailureHandler(function(){}).apiGetSettings();
+document.querySelectorAll('input[name=role]').forEach(function(r){
+ r.addEventListener('change',function(){
+  var feeder=document.querySelector('input[name=role]:checked').value==='feeder';
+  document.getElementById('feederFields').style.display=feeder?'block':'none';
+  document.getElementById('workingFields').style.display=feeder?'none':'block';
+ });});
+function authorize(){
+ var btn=document.getElementById('authBtn');
+ btn.disabled=true;
+ document.getElementById('authState').innerHTML=
+  ' <span class="spin"></span>Waiting for Google…';
+ google.script.run.withSuccessHandler(function(r){
+  btn.disabled=false;
+  document.getElementById('authState').textContent=
+   (r&&r.email&&r.email!=='undefined')
+    ?' ✓ Authorized as '+r.email:' ✓ Authorized';
+ }).withFailureHandler(function(e){
+  btn.disabled=false;
+  document.getElementById('authState').textContent=' '+(e&&e.message?e.message:JSON.stringify(e));
+ }).apiAuthorize();
+}
+function setup(){
+ var role=document.querySelector('input[name=role]:checked').value;
+ var opts={brands:collectBrands(),
+  feederBrand:document.getElementById('feederBrand').value,
+  workingSheetUrl:document.getElementById('workingUrl').value};
+ var stages=(role==='feeder')
+  ?['Creating feeder tabs','Seeding settings','Building lead compiler and field map','Finishing touches']
+  :['Creating tabs','Seeding settings','Building brand pages','Seeding email templates','Finishing touches'];
+ var stepsEl=document.getElementById('steps');
+ var msg=document.getElementById('msg');
+ document.getElementById('setupBtn').disabled=true;
+ document.getElementById('laterBtn').disabled=true;
+ document.getElementById('authBtn').disabled=true;
+ stepsEl.innerHTML=stages.map(function(s){
+  return '<div>'+s+'…</div>';}).join('');
+ var rows=stepsEl.children, i=0, secs=0;
+ rows[0].className='active';
+ msg.innerHTML='<span class="spin"></span>Setting up… 0s '+
+  '(first setup can take a minute — it is working)';
+ var tick=setInterval(function(){
+  secs++;
+  msg.innerHTML='<span class="spin"></span>Setting up… '+secs+'s '+
+   (secs>180
+    ?'(longer than expected — safe to close this and check the '+
+     'tabs; setup can be re-run from the menu)'
+    :'(first setup can take a minute — it is working)');
+  var upto=Math.min(stages.length-1,Math.floor(secs/8));
+  while(i<upto){rows[i].className='done';i++;rows[i].className='active';}
+ },1000);
+ function finish(text){
+  clearInterval(tick);
+  for(var j=0;j<rows.length;j++)rows[j].className='done';
+  msg.textContent=text;
+ }
+ google.script.run.withSuccessHandler(function(r){
+  clearInterval(tick);
+  document.body.innerHTML=
+   '<div style="text-align:center;padding:18px 6px">'+
+   '<div style="font-size:44px;color:#2e7d32">\u2713</div>'+
+   '<h2>Setup complete</h2>'+
+   '<p>This is now your '+r.role+' sheet.</p>'+
+   '<p>Reload the page to see the menu.</p>'+
+   '<button class="primary" onclick="google.script.host.close()">'+
+   'Close</button>'+
+   '<p style="color:#5f5a52;font-size:12px;margin-top:12px">'+
+   'This window closes by itself in 10 seconds.</p></div>';
+  setTimeout(function(){google.script.host.close();},10000);
+ }).withFailureHandler(function(e){
+  clearInterval(tick);
+  document.getElementById('setupBtn').disabled=false;
+  document.getElementById('laterBtn').disabled=false;
+  document.getElementById('authBtn').disabled=false;
+  msg.textContent='Setup hit a problem: '+(e&&e.message?e.message:JSON.stringify(e));
+ }).apiRunSetup(role,opts);
+}
+</script></body></html>

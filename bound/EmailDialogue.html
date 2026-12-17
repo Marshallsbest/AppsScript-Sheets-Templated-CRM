@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<!-- Brand 3 follow-up email dialogue (BA, Nov 2, 2026).
+     Project file name in Apps Script: EmailDialogue (no extension in
+     the reference). This file is DELIBERATELY separate from the engine
+     .gs file: HTML lives in its own file, engine code in its own file.
+     How it works: the engine opens this as a modal dialog, passing the
+     template key through the template tag below. This page then asks
+     the engine for the dialogue data (recipient, template values,
+     anything missing), shows screen 1 (review + fix + timing), then
+     screen 2 (verification of every selection and change), and only
+     on Confirm asks the engine to write the fixes back to the form,
+     create the draft, and send now or schedule it. Closing this
+     dialog without Confirm changes nothing. -->
+<html>
+<head>
+<base target="_top">
+<style>
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 14px; color: #000; margin: 16px; }
+  h2 { font-size: 17px; margin: 0 0 12px 0; }
+  h3 { font-size: 14px; margin: 16px 0 6px 0; }
+  label { display: block; margin: 8px 0 2px 0; font-weight: bold; }
+  input[type="text"], input[type="datetime-local"] { width: 100%; padding: 8px; font-size: 14px; box-sizing: border-box; }
+  .hint { color: #555; font-size: 12px; font-weight: normal; }
+  .row { margin-bottom: 4px; }
+  .err { color: #b00000; margin-top: 10px; white-space: pre-wrap; }
+  .ok { color: #0a5c0a; margin-top: 10px; white-space: pre-wrap; }
+  button { min-width: 44px; min-height: 44px; padding: 10px 18px; font-size: 14px; margin: 12px 8px 0 0; cursor: pointer; }
+  table { border-collapse: collapse; width: 100%; }
+  td { padding: 6px 4px; border-bottom: 1px solid #ddd; vertical-align: top; }
+  td.k { font-weight: bold; width: 38%; }
+  .timing label { display: inline-block; font-weight: normal; margin: 4px 12px 4px 0; }
+  .timing input { width: auto; }
+</style>
+<script>
+var INITIAL_KEY = <?= dialogKeyJson ?>;
+var ORIGINAL = null;
+var PAYLOAD = null;
+
+function el(id) { return document.getElementById(id); }
+function show(id) {
+  ['screen-loading', 'screen-review', 'screen-verify', 'screen-result'].forEach(function (s) {
+    el(s).style.display = (s === id ? 'block' : 'none');
+  });
+}
+function setVal(id, v) { el(id).value = v || ''; }
+function getVal(id) { return el(id).value.trim(); }
+function showError(msg) {
+  el('result-text').textContent = '';
+  el('error-text').textContent = msg;
+  show('screen-result');
+}
+
+function onLoad() {
+  google.script.run.withSuccessHandler(init).withFailureHandler(function (e) {
+    showError(e && e.message ? e.message : e);
+  }).getEmailDialogueData(INITIAL_KEY);
+}
+
+function init(data) {
+  if (data.error) { showError(data.error); return; }
+  ORIGINAL = data;
+  el('key-line').textContent = 'Template: ' + data.key;
+  setVal('to', data.core.to);
+  setVal('firstName', data.core.firstName);
+  setVal('businessName', data.core.businessName);
+  setVal('subject', data.subject);
+  setVal('dayDate', data.core.dayDate);
+  var box = el('missing-box');
+  box.innerHTML = '';
+  if (!data.missing || data.missing.length === 0) {
+    box.innerHTML = '<p>Nothing missing &mdash; every placeholder already has its value.</p>';
+  } else {
+    data.missing.forEach(function (m, i) {
+      var lab = document.createElement('label');
+      lab.textContent = m.token + (m.formField ? ' (will be saved to ' + m.formField + ')' : ' (email only)');
+      var inp = document.createElement('input');
+      inp.type = 'text';
+      inp.id = 'miss-' + i;
+      box.appendChild(lab);
+      box.appendChild(inp);
+    });
+  }
+  show('screen-review');
+}
+
+function timingMode() {
+  var radios = document.getElementsByName('timing');
+  for (var i = 0; i < radios.length; i++) {
+    if (radios[i].checked) return radios[i].value;
+  }
+  return 'now';
+}
+function timingDisplay(mode, custom) {
+  if (mode === 'now') return 'Now';
+  if (mode === '12h') return 'In 12 hours';
+  if (mode === '1d') return 'In 1 day';
+  if (mode === '2d') return 'In 2 days';
+  if (mode === '3d') return 'In 3 days';
+  return 'Custom: ' + custom;
+}
+function onTimingChange() {
+  el('custom-row').style.display = (timingMode() === 'custom' ? 'block' : 'none');
+}
+
+function toVerify() {
+  var errs = [];
+  var to = getVal('to');
+  if (!to || to.indexOf('@') < 0) errs.push('Recipient email is missing or does not look like an email address.');
+  if (!getVal('firstName')) errs.push('First name is missing.');
+  if (!getVal('businessName')) errs.push('Business name is missing.');
+  if (!getVal('subject')) errs.push('Subject is missing.');
+  var missingValues = {};
+  (ORIGINAL.missing || []).forEach(function (m, i) {
+    var v = getVal('miss-' + i);
+    if (!v) errs.push('Still missing: ' + m.token);
+    missingValues[m.token] = v;
+  });
+  var mode = timingMode();
+  var custom = getVal('customDt');
+  if (mode === 'custom') {
+    if (!custom) errs.push('Pick a custom date and time.');
+    else if (new Date(custom).getTime() <= Date.now()) errs.push('Custom send time must be in the future.');
+  }
+  if (errs.length > 0) {
+    el('review-error').textContent = errs.join(' ');
+    return;
+  }
+  el('review-error').textContent = '';
+  var rows = [
+    ['To', to],
+    ['Recipient', getVal('firstName')],
+    ['Business', getVal('businessName')],
+    ['Subject', getVal('subject')],
+    ['Template', ORIGINAL.key],
+    ['Note date', getVal('dayDate')],
+    ['Send', timingDisplay(mode, custom)]
+  ];
+  var changes = [];
+  if (to !== ORIGINAL.core.to) changes.push('Email: ' + (ORIGINAL.core.to || '(blank)') + ' -> ' + to);
+  if (getVal('firstName') !== ORIGINAL.core.firstName) changes.push('First name: ' + (ORIGINAL.core.firstName || '(blank)') + ' -> ' + getVal('firstName'));
+  if (getVal('businessName') !== ORIGINAL.core.businessName) changes.push('Business: ' + (ORIGINAL.core.businessName || '(blank)') + ' -> ' + getVal('businessName'));
+  if (getVal('subject') !== ORIGINAL.key) changes.push('Subject: ' + ORIGINAL.key + ' -> ' + getVal('subject'));
+  if (getVal('dayDate') !== ORIGINAL.core.dayDate) changes.push('Note date: ' + ORIGINAL.core.dayDate + ' -> ' + getVal('dayDate'));
+  (ORIGINAL.missing || []).forEach(function (m) {
+    changes.push(m.token + ': ' + missingValues[m.token] + (m.formField ? ' (saved to ' + m.formField + ')' : ' (email only)'));
+  });
+  var html = '';
+  rows.forEach(function (r) {
+    html += '<tr><td class="k">' + r[0] + '</td><td>' + r[1] + '</td></tr>';
+  });
+  el('verify-table').innerHTML = html;
+  el('verify-changes').textContent = changes.length > 0 ? changes.join('\n') : 'No changes made in the dialogue.';
+  PAYLOAD = {
+    key: ORIGINAL.key,
+    __to: to,
+    __firstName: getVal('firstName'),
+    __businessName: getVal('businessName'),
+    __dayDate: getVal('dayDate'),
+    subject: getVal('subject'),
+    missingValues: missingValues,
+    timingMode: mode,
+    timingCustom: custom,
+    // BR (Nov 5, 2026): one token per Confirm, so the server can tell
+    // a repeat click from a fresh send and never send a second copy.
+    __sendToken: 'send_' + Date.now() + '_' + Math.floor(Math.random() * 1000000)
+  };
+  show('screen-verify');
+}
+
+function doConfirm() {
+  // BR (Nov 5, 2026): Confirm can only fire once per verification.
+  // Ravinder got 4 copies in 8 seconds from repeated clicks while
+  // the first send was still running. On failure the button comes
+  // back, and the server token was not recorded, so a retry is safe.
+  if (window.__confirming) return;
+  window.__confirming = true;
+  var btn = document.getElementById('confirm-btn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+  el('verify-error').textContent = '';
+  google.script.run.withSuccessHandler(function (res) {
+    if (!res.ok) {
+      window.__confirming = false;
+      if (btn) { btn.disabled = false; btn.textContent = 'Confirm and send / schedule'; }
+      el('verify-error').textContent = res.error;
+      return;
+    }
+    el('result-text').textContent = res.message;
+    el('error-text').textContent = '';
+    show('screen-result');
+  }).withFailureHandler(function (e) {
+    window.__confirming = false;
+    if (btn) { btn.disabled = false; btn.textContent = 'Confirm and send / schedule'; }
+    el('verify-error').textContent = e && e.message ? e.message : e;
+  }).confirmEmailDialogue(PAYLOAD);
+}
+
+function closeDialog() { google.script.host.close(); }
+</script>
+</head>
+<body onload="onLoad()">
+
+<div id="screen-loading">
+  <h2>Send follow-up email</h2>
+  <p>Loading the email details&hellip;</p>
+</div>
+
+<div id="screen-review" style="display:none">
+  <h2>Send follow-up email</h2>
+  <p id="key-line"></p>
+  <h3>Confirm the details</h3>
+  <label>To (email)</label>
+  <input type="text" id="to">
+  <label>Recipient first name</label>
+  <input type="text" id="firstName">
+  <label>Business name</label>
+  <input type="text" id="businessName">
+  <label>Subject</label>
+  <input type="text" id="subject">
+  <label>Note date <span class="hint">(the [day/date] in the email &mdash; the date of your original note; today is filled in, change it if needed)</span></label>
+  <input type="text" id="dayDate">
+  <h3>Missing information</h3>
+  <p class="hint">Fill anything missing here. Values with a field name are written back to the form when you confirm, so they save to the CRM later. Email-only values are used for this email alone.</p>
+  <div id="missing-box"></div>
+  <h3>When to send</h3>
+  <div class="timing">
+    <label><input type="radio" name="timing" value="now" checked onchange="onTimingChange()"> Send now</label>
+    <label><input type="radio" name="timing" value="12h" onchange="onTimingChange()"> In 12 hours</label>
+    <label><input type="radio" name="timing" value="1d" onchange="onTimingChange()"> In 1 day</label>
+    <label><input type="radio" name="timing" value="2d" onchange="onTimingChange()"> In 2 days</label>
+    <label><input type="radio" name="timing" value="3d" onchange="onTimingChange()"> In 3 days</label>
+    <label><input type="radio" name="timing" value="custom" onchange="onTimingChange()"> Custom date and time</label>
+  </div>
+  <div id="custom-row" style="display:none">
+    <label>Custom date and time</label>
+    <input type="datetime-local" id="customDt">
+  </div>
+  <div id="review-error" class="err"></div>
+  <button onclick="toVerify()">Continue to verification</button>
+  <button onclick="closeDialog()">Cancel</button>
+</div>
+
+<div id="screen-verify" style="display:none">
+  <h2>Verify before sending</h2>
+  <p>Check every selection and change below. Nothing sends until you confirm.</p>
+  <table id="verify-table"></table>
+  <h3>Changes made in the dialogue</h3>
+  <div id="verify-changes" style="white-space: pre-wrap;"></div>
+  <div id="verify-error" class="err"></div>
+  <button id="confirm-btn" onclick="doConfirm()">Confirm and send / schedule</button>
+  <button onclick="show('screen-review')">Back</button>
+  <button onclick="closeDialog()">Cancel</button>
+</div>
+
+<div id="screen-result" style="display:none">
+  <h2>Done</h2>
+  <div id="result-text" class="ok"></div>
+  <div id="error-text" class="err"></div>
+  <button onclick="closeDialog()">Close</button>
+</div>
+
+</body>
+</html>

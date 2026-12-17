@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<!-- Brand 3 sheet-column sync dialogue (BC, Nov 2, 2026).
+     Project file name in Apps Script: SheetSyncDialogue (no extension
+     in the reference). This file is DELIBERATELY separate from the
+     engine .gs file: HTML lives in its own file, engine code in its
+     own file (same rule as the BA EmailDialogue file).
+     How it works: syncSheetColumns() opens this as a modal dialog;
+     this page then asks the engine for the sync data (the sheet you
+     are standing on, its headers with no FIELD MAP mapping yet, the
+     CRM field list, exact-match preselections, stale values, and
+     how many typed values can be converted), shows one dropdown
+     per missed header, and only on Confirm asks the engine to
+     write the assignments as live formulas and convert the other
+     typed values. Closing without Confirm changes nothing. -->
+<html>
+<head>
+<base target="_top">
+<style>
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 14px; color: #000; margin: 16px; }
+  h2 { font-size: 18px; margin: 0 0 10px 0; }
+  p { line-height: 1.4; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+  th { text-align: left; background: #4A5568; color: #fff; padding: 8px; }
+  td { padding: 8px; border-bottom: 1px solid #ccc; vertical-align: middle; }
+  td.header-cell { font-weight: bold; max-width: 220px; overflow-wrap: break-word; }
+  select { width: 100%; font-size: 14px; padding: 6px; }
+  .note { background: #EDEAE4; padding: 10px; margin: 12px 0; }
+  .stale { color: #555; }
+  .buttons { margin-top: 16px; }
+  button { font-size: 15px; padding: 10px 18px; min-height: 44px; cursor: pointer; }
+  #confirm-btn { background: #4A5568; color: #fff; border: none; }
+  #result-text { white-space: pre-wrap; line-height: 1.4; }
+  .error { color: #a00; }
+</style>
+</head>
+<body>
+<div id="screen-loading">
+  <h2>Sync sheet columns</h2>
+  <p>Loading the sheet&rsquo;s columns&hellip;</p>
+</div>
+<div id="screen-main" style="display:none">
+  <h2 id="title">Sync sheet columns</h2>
+  <p id="intro"></p>
+  <table id="assign-table">
+    <tr><th>Header on the sheet</th><th>Assign to CRM field</th></tr>
+  </table>
+  <p id="convert-note" class="note" style="display:none"></p>
+  <div id="stale-block" class="stale" style="display:none">
+    <p>FIELD MAP values with no matching header on this sheet (left alone):</p>
+    <ul id="stale-list"></ul>
+  </div>
+  <div class="buttons">
+    <button id="confirm-btn" type="button">Confirm assignments</button>
+    <button id="cancel-btn" type="button">Cancel</button>
+  </div>
+</div>
+<div id="screen-result" style="display:none">
+  <h2 id="result-title">Sync result</h2>
+  <p id="result-text"></p>
+  <button id="close-btn" type="button">OK</button>
+</div>
+<script>
+  function showScreen(id) {
+    ['screen-loading', 'screen-main', 'screen-result'].forEach(function (s) {
+      document.getElementById(s).style.display = (s === id) ? '' : 'none';
+    });
+  }
+  function showResult(text, isError, title) {
+    var el = document.getElementById('result-text');
+    el.textContent = text;
+    el.className = isError ? 'error' : '';
+    document.getElementById('result-title').textContent = title || (isError ? 'Sync failed' : 'Sync success');
+    showScreen('screen-result');
+  }
+  function buildRow(header, crmFields, preselected) {
+    var tr = document.createElement('tr');
+    var tdH = document.createElement('td');
+    tdH.className = 'header-cell';
+    tdH.textContent = header;
+    var tdS = document.createElement('td');
+    var sel = document.createElement('select');
+    sel.setAttribute('data-header', header);
+    var skip = document.createElement('option');
+    skip.value = '__SKIP__';
+    skip.textContent = 'Skip for now';
+    sel.appendChild(skip);
+    crmFields.forEach(function (f) {
+      var opt = document.createElement('option');
+      opt.value = f;
+      opt.textContent = f;
+      sel.appendChild(opt);
+    });
+    var nw = document.createElement('option');
+    nw.value = '__NEW__';
+    nw.textContent = 'Add as new CRM field';
+    sel.appendChild(nw);
+    sel.value = preselected || '__SKIP__';
+    tdS.appendChild(sel);
+    tr.appendChild(tdH);
+    tr.appendChild(tdS);
+    return tr;
+  }
+  function render(data) {
+    document.getElementById('title').textContent = 'Sync ' + data.sheetName + ' columns';
+    if (!data.missed || data.missed.length === 0) {
+      showResult(data.sheetName + ' has no missed headers. Nothing to assign here.', false, 'Already in sync');
+      return;
+    }
+    document.getElementById('intro').textContent =
+      data.missed.length + ' header(s) on ' + data.sheetName +
+      ' have no FIELD MAP mapping yet. Pick the CRM field each one belongs to, ' +
+      'add it as a new CRM field, or skip it.';
+    var table = document.getElementById('assign-table');
+    data.missed.forEach(function (h) {
+      table.appendChild(buildRow(h, data.crmFields, data.preselect ? data.preselect[h] : null));
+    });
+    if (data.convertibleCount && data.convertibleCount > 0) {
+      var note = document.getElementById('convert-note');
+      note.textContent = 'On confirm, ' + data.convertibleCount +
+        ' other typed value(s) in this sheet\u2019s FIELD MAP column will also be converted to live formulas.';
+      note.style.display = '';
+    }
+    if (data.stale && data.stale.length > 0) {
+      var list = document.getElementById('stale-list');
+      data.stale.forEach(function (s) {
+        var li = document.createElement('li');
+        li.textContent = s.master + ' \u2190 ' + s.value + ' (FIELD MAP row ' + s.row + ')';
+        list.appendChild(li);
+      });
+      document.getElementById('stale-block').style.display = '';
+    }
+    showScreen('screen-main');
+  }
+  document.getElementById('cancel-btn').onclick = function () { google.script.host.close(); };
+  document.getElementById('close-btn').onclick = function () { google.script.host.close(); };
+  document.getElementById('confirm-btn').onclick = function () {
+    var btn = document.getElementById('confirm-btn');
+    btn.disabled = true;
+    btn.textContent = 'Working\u2026';
+    var selects = document.querySelectorAll('#assign-table select');
+    var assignments = [];
+    selects.forEach(function (sel) {
+      assignments.push({ header: sel.getAttribute('data-header'), choice: sel.value });
+    });
+    google.script.run
+      .withSuccessHandler(function (res) {
+        if (res.error) { showResult('Error: ' + res.error, true); }
+        else { showResult(res.message, false); }
+      })
+      .withFailureHandler(function (err) {
+        showResult('Error: ' + (err && err.message ? err.message : err), true);
+      })
+      .confirmSyncSheet({ sheetName: window.__syncSheetName, assignments: assignments });
+  };
+  google.script.run
+    .withSuccessHandler(function (data) {
+      if (data.error) { showResult('Error: ' + data.error, true); return; }
+      window.__syncSheetName = data.sheetName;
+      render(data);
+    })
+    .withFailureHandler(function (err) {
+      showResult('Error: ' + (err && err.message ? err.message : err), true);
+    })
+    .getSyncSheetData();
+</script>
+</body>
+</html>

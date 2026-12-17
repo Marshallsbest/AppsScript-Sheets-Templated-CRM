@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html><head><base target="_top"><style>
+body{font-family:'Segoe UI',system-ui,-apple-system,Arial,sans-serif;color:#1c1b1f;margin:0;padding:22px;font-size:14px;line-height:1.55}
+h2{margin:0 0 8px;font-size:17px}p{margin:0 0 12px}
+.ex{background:#f3f0ea;border-radius:9px;padding:10px 13px;font-size:13px;margin:0 0 14px}
+.ex b{color:#4a5568}label{display:block;font-weight:600;margin:12px 0 5px}
+input,select{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid #c9c4bb;border-radius:8px;font-size:14px;font-family:inherit}
+.btns{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+button{border:0;border-radius:8px;padding:10px 20px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
+button:disabled{opacity:.55;cursor:default}
+.primary{background:#4a5568;color:#fff}.ghost{background:#fff;border:1.5px solid #c9c4bb}
+#msg{margin-top:12px;font-size:13px;white-space:pre-wrap;word-break:break-all}
+.spin{display:inline-block;width:14px;height:14px;border:2.5px solid #e8ddcf;border-top-color:#4a5568;border-radius:50%;vertical-align:-3px;margin-right:8px;animation:sp 0.8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style></head><body>
+<h2>Create a new sheet</h2>
+<p>This copies the template — scripts, menus and structure included —
+and sets it up ready to use. Your current sheet is not changed.</p>
+<div class="ex"><b>Example:</b> a feeder for a brand called
+<b>Brand One</b> could be named <b>Brand One Feeder</b>. Its
+address is saved in Settings automatically, the brand joins your
+brand list if it is new, and leads start flowing to its brand
+page.</div>
+<label>Kind of sheet</label>
+<select id="role"><option value="feeder">Feeder sheet (one per brand)</option>
+<option value="working">Working sheet (one per salesperson)</option></select>
+<label>Name for the new sheet</label>
+<input id="name" placeholder="e.g. Brand One Feeder">
+<label>Brand (feeder sheets)</label>
+<input id="brand" placeholder="e.g. Brand One">
+<div class="btns"><button class="ghost" id="cancelBtn" onclick="google.script.host.close()">Cancel</button>
+<button class="primary" id="createBtn" onclick="create()">Create</button></div>
+<div id="msg"></div>
+<script>
+function create(){
+ var msg=document.getElementById('msg');
+ document.getElementById('createBtn').disabled=true;
+ document.getElementById('cancelBtn').disabled=true;
+ var secs=0;
+ msg.innerHTML='<span class="spin"></span>Creating your sheet… 0s (copying and setting up — it is working)';
+ var tick=setInterval(function(){secs++;
+  msg.innerHTML='<span class="spin"></span>Creating your sheet… '+secs+'s (copying and setting up — it is working)';
+ },1000);
+ google.script.run.withSuccessHandler(function(r){
+  clearInterval(tick);
+  document.body.innerHTML=
+   '<div style="text-align:center;padding:18px 6px">'+
+   '<div style="font-size:44px;color:#2e7d32">\u2713</div>'+
+   '<h2>Your '+r.role+' sheet is ready</h2>'+
+   '<p>Its address is saved in Settings automatically.</p>'+
+   '<p><a href="'+r.url+'" target="_blank">Open the new sheet</a></p>'+
+   '<button class="primary" onclick="google.script.host.close()">'+
+   'Close</button>'+
+   '<p style="color:#5f5a52;font-size:12px;margin-top:12px">'+
+   'This window closes by itself in 10 seconds.</p></div>';
+  setTimeout(function(){google.script.host.close();},10000);
+ }).withFailureHandler(function(e){
+  clearInterval(tick);
+  document.getElementById('createBtn').disabled=false;
+  document.getElementById('cancelBtn').disabled=false;
+  msg.textContent='Creation hit a problem: '+(e&&e.message?e.message:JSON.stringify(e));
+ }).apiCreateSheet(document.getElementById('role').value,
+   document.getElementById('name').value,
+   {feederBrand:document.getElementById('brand').value});
+}
+</script></body></html>

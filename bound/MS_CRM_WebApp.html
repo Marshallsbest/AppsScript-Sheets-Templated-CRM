@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="<?= themeSeed ?>">
+<title><?= appTitle ?></title>
+<!--
+  MS_CRM_WebApp.html — client UI for the calling app.
+  Library version 2026-11-20-v2-agnostic (Luke Marshall, Nov 20, 2026).
+  Material Design 3 styling, hand-built with native HTML + CSS.
+  (Nov 21, 2026: the Material Web CDN components were removed — they
+  never rendered inside the Apps Script sidebar, so this file is now
+  fully self-contained: no external files, inline SVG icons, native
+  controls.) Dark + light mode. The theme seed comes from the workbook's
+  Setup sheet at runtime (brand colour); the generic default is #4A5568.
+  This client is THIN: it only renders, collects input, and calls
+  google.script.run — all data operations go through the thin wrappers to
+  the shared Library (MS_CRM_Library.gs). Same app, same features,
+  same screens on phone and desktop; only the layout width differs.
+  (The burger menu opens a styled container drawer built from M3
+  tokens with native buttons inside.)
+-->
+<style>
+  /* M3 colour schemes. Tonal palette generated from the generic default seed #4A5568; the live seed comes from the workbook's Setup sheet (brand colour) and drives the browser theme colour (window.APP_THEME_SEED below).
+     Hand-built M3-style tonal palette (regenerate with Material Theme
+     Builder for pixel-exact M3 tones). Material Web components read the
+     --md-sys-color-* tokens below. */
+  :root, [data-theme="light"] {
+    --md-sys-color-primary: #9c4d00;
+    --md-sys-color-on-primary: #ffffff;
+    --md-sys-color-primary-container: #ffdcc2;
+    --md-sys-color-on-primary-container: #2e1500;
+    --md-sys-color-secondary: #6e5a49;
+    --md-sys-color-on-secondary: #ffffff;
+    --md-sys-color-secondary-container: #f2dfce;
+    --md-sys-color-on-secondary-container: #2a1a0e;
+    --md-sys-color-tertiary: #5c6147;
+    --md-sys-color-on-tertiary: #ffffff;
+    --md-sys-color-tertiary-container: #e0e4c8;
+    --md-sys-color-on-tertiary-container: #1b1e0e;
+    --md-sys-color-error: #ba1a1a;
+    --md-sys-color-on-error: #ffffff;
+    --md-sys-color-error-container: #ffdad6;
+    --md-sys-color-on-error-container: #410002;
+    --md-sys-color-surface: #fdf8f4;
+    --md-sys-color-on-surface: #201a15;
+    --md-sys-color-surface-variant: #f0e8df;
+    --md-sys-color-on-surface-variant: #51453b;
+    --md-sys-color-surface-container-lowest: #ffffff;
+    --md-sys-color-surface-container-low: #f7f1ea;
+    --md-sys-color-surface-container: #f0e8df;
+    --md-sys-color-surface-container-high: #eae0d4;
+    --md-sys-color-surface-container-highest: #e4d8ca;
+    --md-sys-color-surface-dim: #e0d8cf;
+    --md-sys-color-surface-bright: #fdf8f4;
+    --md-sys-color-outline: #83746a;
+    --md-sys-color-outline-variant: #d8cfc4;
+    --md-sys-color-inverse-surface: #362e27;
+    --md-sys-color-inverse-on-surface: #fbeee2;
+    --md-sys-color-inverse-primary: #ffb77b;
+    --md-sys-color-scrim: #000000;
+    --md-sys-color-shadow: #000000;
+  }
+  [data-theme="dark"] {
+    --md-sys-color-primary: #ffb77b;
+    --md-sys-color-on-primary: #4d2700;
+    --md-sys-color-primary-container: #6e3a00;
+    --md-sys-color-on-primary-container: #ffdcc2;
+    --md-sys-color-secondary: #d9bfa7;
+    --md-sys-color-on-secondary: #3c2d1e;
+    --md-sys-color-secondary-container: #534234;
+    --md-sys-color-on-secondary-container: #f2dfce;
+    --md-sys-color-tertiary: #c4c9a5;
+    --md-sys-color-on-tertiary: #2e3319;
+    --md-sys-color-tertiary-container: #454a31;
+    --md-sys-color-on-tertiary-container: #e0e4c8;
+    --md-sys-color-error: #ffb4ab;
+    --md-sys-color-on-error: #690005;
+    --md-sys-color-error-container: #93000a;
+    --md-sys-color-on-error-container: #ffdad6;
+    --md-sys-color-surface: #171209;
+    --md-sys-color-on-surface: #ede1d3;
+    --md-sys-color-surface-variant: #4a4136;
+    --md-sys-color-on-surface-variant: #d2c3b2;
+    --md-sys-color-surface-container-lowest: #100c06;
+    --md-sys-color-surface-container-low: #1f1a12;
+    --md-sys-color-surface-container: #241f17;
+    --md-sys-color-surface-container-high: #2f2820;
+    --md-sys-color-surface-container-highest: #3a332a;
+    --md-sys-color-surface-dim: #171209;
+    --md-sys-color-surface-bright: #3a332a;
+    --md-sys-color-outline: #9c8d7d;
+    --md-sys-color-outline-variant: #4a4136;
+    --md-sys-color-inverse-surface: #ede1d3;
+    --md-sys-color-inverse-on-surface: #362e27;
+    --md-sys-color-inverse-primary: #8f4c00;
+    --md-sys-color-scrim: #000000;
+    --md-sys-color-shadow: #000000;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; overflow-x: hidden; }
+  body {
+    font-family: Arial, Helvetica, sans-serif;
+    background: var(--md-sys-color-surface);
+    color: var(--md-sys-color-on-surface);
+  }
+  .app { max-width: 720px; margin: 0 auto; padding: 0 12px 150px; } /* Bottom padding clears the fixed action bar, even when its buttons wrap to two rows. */
+  @media (min-width: 900px) {
+    .app { max-width: 1080px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+  }
+  /* Sidebar surface (desktop): the sidebar is narrow — never the wide grid. */
+  [data-surface="sidebar"] .app { max-width: none; padding: 0 8px 64px; }
+  [data-surface="sidebar"] .form-grid { display: block; }
+  header.topbar {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; align-items: center; gap: 4px;
+    height: 56px; margin: 0 -12px; padding: 0 8px;
+    background: var(--md-sys-color-surface-container);
+    color: var(--md-sys-color-on-surface);
+    border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  }
+  header.topbar .title { font-size: 18px; font-weight: 500; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge {
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+    border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 500; flex-shrink: 0; white-space: nowrap;
+  }
+  .drawer-scrim {
+    position: fixed; inset: 0; z-index: 29;
+    background: rgba(0,0,0,.4); display: none;
+  }
+  .drawer-scrim.open { display: block; }
+  nav.drawer {
+    position: fixed; top: 0; left: 0; bottom: 0; z-index: 30;
+    width: 300px; max-width: 85vw;
+    background: var(--md-sys-color-surface-container-low);
+    color: var(--md-sys-color-on-surface);
+    border-right: 1px solid var(--md-sys-color-outline-variant);
+    transform: translateX(-105%); transition: transform .2s ease;
+    padding: 12px 0; overflow-y: auto; overflow-x: hidden;
+  }
+  nav.drawer.open { transform: translateX(0); }
+  nav.drawer .drawer-head { padding: 8px 16px 12px; font-size: 18px; font-weight: 500; }
+  section.screen { padding-top: 12px; }
+  section.screen[hidden] { display: none; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row.space { justify-content: space-between; }
+  .field { margin: 10px 0; width: 100%; }
+  .group-title { font-size: 14px; font-weight: 500; color: var(--md-sys-color-primary); margin: 20px 0 4px; }
+  details.more { margin-top: 20px; }
+  details.more summary { cursor: pointer; font-size: 14px; font-weight: 500; color: var(--md-sys-color-primary); }
+  .hint { font-size: 13px; color: var(--md-sys-color-on-surface-variant); margin: 8px 0; }
+  .past-notes {
+    background: var(--md-sys-color-surface-container-low);
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: 12px; padding: 12px; margin: 12px 0;
+    white-space: pre-wrap; font-size: 13px;
+  }
+  .past-notes h3 { margin: 0 0 6px; font-size: 13px; color: var(--md-sys-color-on-surface-variant); }
+  .native-input {
+    width: 100%; padding: 14px 16px; font: inherit; font-size: 16px;
+    color: var(--md-sys-color-on-surface);
+    background: transparent;
+    border: 1px solid var(--md-sys-color-outline);
+    border-radius: 4px;
+  }
+  .native-input:focus { outline: 2px solid var(--md-sys-color-primary); outline-offset: -1px; border-color: var(--md-sys-color-primary); }
+  .native-label { display: block; font-size: 12px; color: var(--md-sys-color-on-surface-variant); margin: 10px 0 4px; }
+  .call-head { margin: 8px 0 4px; }
+  .call-head .name { font-size: 22px; font-weight: 500; }
+  .call-head .sub { font-size: 14px; color: var(--md-sys-color-on-surface-variant); }
+  .result { border-radius: 12px; padding: 12px; margin: 12px 0; font-size: 14px; }
+  .email-preview { border: 1px solid var(--md-sys-color-outline-variant); border-radius: 12px; padding: 12px; margin: 12px 0; }
+  .email-preview .email-meta { font-size: 14px; margin: 4px 0; }
+  .email-preview .email-body { max-height: 320px; overflow-y: auto; overflow-x: hidden; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 8px; margin: 8px 0; }
+  .email-preview .email-fit { overflow: hidden; }
+  .email-preview .email-scaler { transform-origin: top left; }
+  .email-preview .email-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .result.ok { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+  .result.warn { background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); }
+  .result .warnings { margin-top: 8px; font-size: 13px; }
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+    background: var(--md-sys-color-inverse-surface); color: var(--md-sys-color-inverse-on-surface);
+    border-radius: 8px; padding: 10px 16px; font-size: 14px; z-index: 40;
+    display: none; max-width: 90vw;
+  }
+  .toast.show { display: block; }
+  .spinner { display: none; justify-content: center; padding: 24px 0; }
+  .spinner.show { display: flex; }
+  .empty { color: var(--md-sys-color-on-surface-variant); font-size: 14px; padding: 16px 4px; }
+  .sticky-actions {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    display: flex; gap: 8px; justify-content: center; padding: 12px;
+    background: var(--md-sys-color-surface-container);
+    border-top: 1px solid var(--md-sys-color-outline-variant);
+  }
+  .sticky-actions .spacer { flex: 1; max-width: 720px; display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+  .sticky-actions button { flex: 1 1 140px; min-width: 0; }
+  /* Native controls — replace Material Web components (removed Nov 21, 2026). */
+  .icon-btn {
+    flex-shrink: 0; width: 40px; height: 40px; padding: 8px;
+    background: transparent; border: none; border-radius: 50%;
+    color: var(--md-sys-color-on-surface); cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .icon-btn:hover { background: var(--md-sys-color-surface-container-high); }
+  .icon-btn svg { width: 24px; height: 24px; fill: currentColor; display: block; }
+  .btn-outlined, .btn-filled {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 40px; padding: 0 16px; border-radius: 20px;
+    font: inherit; font-size: 14px; font-weight: 500; cursor: pointer;
+    text-decoration: none; white-space: nowrap;
+  }
+  .btn-outlined {
+    background: transparent; color: var(--md-sys-color-primary);
+    border: 1px solid var(--md-sys-color-outline);
+  }
+  .btn-outlined:hover { background: var(--md-sys-color-surface-container-high); }
+  .btn-filled {
+    background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary);
+    border: 1px solid transparent;
+  }
+  .btn-filled:hover { filter: brightness(1.08); }
+  .btn-outlined:disabled, .btn-filled:disabled { opacity: .38; cursor: default; }
+  .nav-item {
+    display: flex; align-items: flex-start; gap: 12px; width: 100%;
+    min-width: 0; padding: 10px 16px; background: transparent; border: none;
+    color: var(--md-sys-color-on-surface); font: inherit; text-align: left;
+    cursor: pointer;
+  }
+  .nav-item:hover { background: var(--md-sys-color-surface-container-high); }
+  .nav-item .nav-icon { flex-shrink: 0; width: 24px; height: 24px; margin-top: 1px; color: var(--md-sys-color-on-surface-variant); }
+  .nav-item .nav-icon svg { width: 24px; height: 24px; fill: currentColor; display: block; }
+  .nav-item .nav-text { min-width: 0; }
+  .nav-item .head { display: block; font-size: 14px; font-weight: 500; }
+  .nav-item .sup { display: block; font-size: 13px; color: var(--md-sys-color-on-surface-variant); }
+  hr.divider { border: none; border-top: 1px solid var(--md-sys-color-outline-variant); margin: 8px 0; }
+  .list-item {
+    display: flex; align-items: flex-start; gap: 12px; width: 100%;
+    min-width: 0; padding: 10px 8px; background: transparent; border: none;
+    border-radius: 12px; color: var(--md-sys-color-on-surface);
+    font: inherit; text-align: left; cursor: pointer;
+  }
+  .list-item:hover { background: var(--md-sys-color-surface-container); }
+  .list-item:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: -1px; }
+  .list-item .list-text { flex: 1; min-width: 0; }
+  .list-item .head { font-size: 16px; }
+  .list-item .sup { font-size: 14px; color: var(--md-sys-color-on-surface-variant); overflow-wrap: break-word; }
+  .list-item .end { flex-shrink: 0; font-size: 12px; color: var(--md-sys-color-primary); }
+  .lead-cb { flex-shrink: 0; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--md-sys-color-primary); }
+  .native-select {
+    width: 100%; padding: 14px 16px; font: inherit; font-size: 16px;
+    color: var(--md-sys-color-on-surface);
+    background: var(--md-sys-color-surface);
+    border: 1px solid var(--md-sys-color-outline);
+    border-radius: 4px;
+  }
+  .native-select:focus { outline: 2px solid var(--md-sys-color-primary); outline-offset: -1px; border-color: var(--md-sys-color-primary); }
+  textarea.native-input { resize: vertical; }
+  .spinner-dot {
+    width: 32px; height: 32px; border-radius: 50%;
+    border: 3px solid var(--md-sys-color-outline-variant);
+    border-top-color: var(--md-sys-color-primary);
+    animation: ms-spin .8s linear infinite;
+  }
+  @keyframes ms-spin { to { transform: rotate(360deg); } }
+
+</style>
+</head>
+<body>
+<script>
+  // Deep-link target set by the web app template (?client=<staging row>).
+  // The sidebar HTML does not set this — it stays '' there.
+  window.WEBAPP_CLIENT_ROW = <?= JSON.stringify(clientRow) ?>;
+  // Brand theme seed, resolved at runtime from the workbook's Setup
+  // sheet (brand colour) by the container; generic default #4A5568.
+  window.APP_THEME_SEED = <?= JSON.stringify(themeSeed) ?>;
+</script>
+<div class="app">
+  <header class="topbar">
+    <button class="icon-btn" id="burger" type="button" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg></button>
+    <span class="title"><?= appBrand ?></span>
+    <span class="badge" id="stagingBadge" title="Leads staged to call">0 staged</span>
+    <button class="icon-btn" id="themeToggle" type="button" aria-label="Toggle dark mode"><svg id="themeIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-5.4-5.4c0-1.81.89-3.42 2.26-4.4-.44-.06-.9-.1-1.36-.1z"/></svg></button>
+  </header>
+
+  <div class="drawer-scrim" id="scrim"></div>
+  <nav class="drawer" id="drawer" aria-label="Navigation">
+    <div class="drawer-head"><?= appBrand ?></div>
+    <button class="nav-item" id="navPick" type="button"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-9 14H7v-2h3v2zm0-4H7v-2h3v2zm0-4H7V7h3v2zm7 8h-5v-2h5v2zm0-4h-5v-2h5v2zm0-4h-5V7h5v2z"/></svg></span><span class="nav-text"><span class="head">Pick leads</span><span class="sup">Choose a list, tick leads, stage them</span></span></button>
+    <button class="nav-item" id="navStaging" type="button"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-1 9H9V9h10v2zm-4 4H9v-2h6v2zm4-8H9V5h10v2z"/></svg></span><span class="nav-text"><span class="head">Staging list</span><span class="sup">Queued leads, one at a time</span></span></button>
+    <button class="nav-item" id="navCall" type="button"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg></span><span class="nav-text"><span class="head">Call screen</span><span class="sup">The client you are working now</span></span></button>
+    <hr class="divider">
+    <button class="nav-item" id="navTheme" type="button"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-5.4-5.4c0-1.81.89-3.42 2.26-4.4-.44-.06-.9-.1-1.36-.1z"/></svg></span><span class="nav-text"><span class="head">Dark / light mode</span></span></button>
+    <p class="hint" style="padding: 0 16px;">Same app on phone and desktop. The Action Dashboard stays in the workbook as a fallback — nothing was deleted.</p>
+  </nav>
+
+  <!-- Screen: pick leads -->
+  <section class="screen" id="screenPick">
+    <div class="field">
+      <label class="native-label" for="sourceSelect">Lead list</label>
+      <select class="native-select" id="sourceSelect"></select>
+    </div>
+    <p class="hint" id="pickHint">Pick a list to see its leads. Ticking a lead stages it; tapping a lead's name stages it and opens the call screen.</p>
+    <div class="spinner" id="pickSpinner"><span class="spinner-dot" aria-hidden="true"></span></div>
+    <div id="leadList"></div>
+    <p class="empty" id="leadEmpty" hidden>No unstaged leads in this list.</p>
+    <div class="sticky-actions"><div class="spacer">
+      <button class="btn-outlined" id="refreshLeads" type="button">Refresh list</button>
+      <button class="btn-filled" id="addToStaging" type="button" disabled>Add to staging</button>
+    </div></div>
+  </section>
+
+  <!-- Screen: staging list -->
+  <section class="screen" id="screenStaging" hidden>
+    <div class="row space">
+      <h2 style="font-size:18px; margin: 8px 0;">Staging list</h2>
+      <button class="btn-outlined" id="clearStaging" type="button">Clear all</button>
+      <button class="btn-filled" id="startCalling" type="button">Start calling</button>
+    </div>
+    <p class="hint">Work through these one at a time. Saving a lead writes it to the CRM, stamps its source row, and marks it worked here.</p>
+    <div class="spinner" id="stagingSpinner"><span class="spinner-dot" aria-hidden="true"></span></div>
+    <div id="stagingList"></div>
+    <p class="empty" id="stagingEmpty" hidden>Nothing staged yet — pick a list and tick some leads.</p>
+  </section>
+
+  <!-- Screen: call one client -->
+  <section class="screen" id="screenCall" hidden>
+    <div id="callBody"></div>
+    <div id="callResult"></div>
+    <div id="emailBox"></div>
+    <div class="sticky-actions"><div class="spacer">
+      <button class="btn-outlined" id="backToStaging" type="button">Back to staging</button>
+      <button class="btn-filled" id="saveClient" type="button">Save to CRM</button>
+    </div></div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+  var state = { sources: [], source: '', leads: [], selected: {}, stagedKeys: {}, staging: [], client: null, spec: null };
+  function $(id) { return document.getElementById(id); }
+  function el(tag, text) { var n = document.createElement(tag); if (text != null) n.textContent = text; return n; }
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.classList.add('show');
+    setTimeout(function () { t.classList.remove('show'); }, 3500);
+  }
+  function run(fnName) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return new Promise(function (resolve, reject) {
+      var runner = google.script.run
+        .withSuccessHandler(resolve)
+        .withFailureHandler(function (err) { reject(new Error(err && err.message ? err.message : String(err))); });
+      runner[fnName].apply(runner, args);
+    });
+  }
+  /* ---------- theme ---------- */
+  var ICON_MOON = 'M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-5.4-5.4c0-1.81.89-3.42 2.26-4.4-.44-.06-.9-.1-1.36-.1z';
+  var ICON_SUN = 'M6.76 4.84l-1.8-1.79-1.41 1.41 1.79 1.79 1.42-1.41zM4 10.5H1v2h3v-2zm9-9.95h-2V3.5h2V.55zm7.45 3.91l-1.41-1.41-1.79 1.79 1.41 1.41 1.79-1.79zm-3.21 13.7l1.79 1.8 1.41-1.41-1.8-1.79-1.4 1.4zM20 10.5v2h3v-2h-3zm-8-5c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm-1 16.95h2V19.5h-2v2.95zm-7.45-3.91l1.41 1.41 1.79-1.79-1.41-1.41-1.79 1.79z';
+  function applyTheme(t) {
+    document.documentElement.setAttribute('data-theme', t);
+    $('themeIcon').innerHTML = '<path d="' + (t === 'dark' ? ICON_SUN : ICON_MOON) + '"/>';
+    try { localStorage.setItem('ms-theme', t); } catch (e) {}
+  }
+  function initTheme() {
+    var saved = null;
+    try { saved = localStorage.getItem('ms-theme'); } catch (e) {}
+    applyTheme(saved === 'dark' || saved === 'light' ? saved : 'light');
+  }
+  /* ---------- drawer + screens ---------- */
+  function setDrawer(open) {
+    $('drawer').classList.toggle('open', open);
+    $('scrim').classList.toggle('open', open);
+  }
+  function showScreen(name) {
+    ['Pick', 'Staging', 'Call'].forEach(function (n) { $('screen' + n).hidden = n !== name; });
+    setDrawer(false);
+    window.scrollTo(0, 0);
+  }
+  /* ---------- dates ---------- */
+  function toDateTimeLocal(v) {
+    if (!v) return '';
+    var s = String(v).replace(' ', 'T');
+    return s.length === 16 ? s : s.slice(0, 16);
+  }
+  function fromDateTimeLocal(v) {
+    if (!v) return '';
+    return String(v).replace('T', ' ').slice(0, 16);
+  }
+  function nowLocal() {
+    var d = new Date();
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  /* ---------- sources + leads ---------- */
+  function loadSources() {
+    return run('listSources').then(function (sources) {
+      state.sources = sources;
+      var sel = $('sourceSelect');
+      sel.innerHTML = '';
+      sources.forEach(function (s) {
+        var opt = document.createElement('option');
+        opt.value = s.name;
+        opt.textContent = s.name + (s.rows ? ' (' + s.rows + ')' : '');
+        sel.appendChild(opt);
+      });
+      var preferred = sources.find(function (s) { return s.name === 'Meta Leads'; }) || sources[0];
+      if (preferred) { state.source = preferred.name; sel.value = preferred.name; }
+      return loadLeads();
+    });
+  }
+  function loadLeads() {
+    if (!state.source) return Promise.resolve();
+    $('pickSpinner').classList.add('show');
+    $('leadList').innerHTML = '';
+    return Promise.all([run('getLeads', state.source), run('getStaging')])
+      .then(function (res) {
+        var data = res[0];
+        state.leads = data.leads || [];
+        state.selected = {};
+        state.stagedKeys = {};
+        (res[1].staged || []).forEach(function (r) { state.stagedKeys[r.sourceSheet + ':' + r.sourceRow] = r.stagingRow; });
+        updateBadge(res[1].staged ? res[1].staged.length : 0);
+        $('pickHint').textContent = data.total + ' lead' + (data.total === 1 ? '' : 's') + ' to work in ' + state.source +
+          (data.stamped ? ' (' + data.stamped + ' already sent to CRM — hidden)' : '') + '.';
+        renderLeads();
+        updateAddButton();
+      })
+      .catch(function (err) { toast('Could not load leads: ' + err.message); })
+      .finally(function () { $('pickSpinner').classList.remove('show'); });
+  }
+  function renderLeads() {
+    var list = $('leadList');
+    list.innerHTML = '';
+    $('leadEmpty').hidden = state.leads.length > 0;
+    state.leads.forEach(function (lead) {
+      var item = document.createElement('div');
+      item.className = 'list-item';
+      item.setAttribute('role', 'button');
+      item.tabIndex = 0;
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.className = 'lead-cb';
+      cb.setAttribute('aria-label', 'Stage ' + (lead.name || 'lead'));
+      cb.checked = !!state.selected[lead.id];
+      // Already staged: no ticking it again. The "Staged" tag below
+      // is the marker; the disabled checkbox is what stops the double.
+      if (state.stagedKeys[lead.sourceSheet + ':' + lead.sourceRow]) cb.disabled = true;
+      cb.addEventListener('click', function (ev) { ev.stopPropagation(); });
+      cb.addEventListener('change', function () { toggleSelect(lead.id, cb.checked); });
+      var txt = el('div');
+      txt.className = 'list-text';
+      var head = el('div', lead.name || '(no name)');
+      head.className = 'head';
+      var sup = el('div', [lead.company, lead.city, lead.phone].filter(Boolean).join(' · ') || lead.email || '');
+      sup.className = 'sup';
+      txt.appendChild(head);
+      txt.appendChild(sup);
+      item.appendChild(cb);
+      item.appendChild(txt);
+      var key = lead.sourceSheet + ':' + lead.sourceRow;
+      if (state.stagedKeys[key]) {
+        var trail = el('div', 'Staged');
+        trail.className = 'end';
+        item.appendChild(trail);
+      }
+      // Row taps only tick the checkbox. Nothing is staged from here:
+      // staging happens only from the "Add to staging" button, so a
+      // double-click or a fast tap can never stage a lead by accident.
+      item.addEventListener('click', function () {
+        if (state.stagedKeys[lead.sourceSheet + ':' + lead.sourceRow]) return;
+        var on = !state.selected[lead.id];
+        cb.checked = on;
+        toggleSelect(lead.id, on);
+      });
+      item.addEventListener('keydown', function (ev) {
+        if (ev.target !== item) return;
+        if (state.stagedKeys[lead.sourceSheet + ':' + lead.sourceRow]) return;
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          var on = !state.selected[lead.id];
+          cb.checked = on;
+          toggleSelect(lead.id, on);
+        }
+      });
+      list.appendChild(item);
+    });
+  }
+  function toggleSelect(id, on) {
+    if (on) state.selected[id] = true; else delete state.selected[id];
+    updateAddButton();
+  }
+  function updateAddButton() {
+    var n = Object.keys(state.selected).length;
+    var btn = $('addToStaging');
+    btn.disabled = n === 0;
+    btn.textContent = n ? 'Add to staging (' + n + ')' : 'Add to staging';
+  }
+  function selectedPairs() {
+    return state.leads.filter(function (l) { return state.selected[l.id]; })
+      .map(function (l) { return { sourceSheet: l.sourceSheet, sourceRow: l.sourceRow }; });
+  }
+  function addSelectedToStaging() {
+    var pairs = selectedPairs();
+    if (!pairs.length) return;
+    var btn = $('addToStaging');
+    if (btn.disabled) return; // already staging — a double-click must not stage twice
+    btn.disabled = true;
+    btn.textContent = 'Staging…';
+    run('stageLeads', pairs).then(function (res) {
+      toast('Staged ' + res.added + (res.skipped ? ' (' + res.skipped + ' already staged)' : '') + '.');
+      state.selected = {};
+      updateAddButton();
+      return loadStagingBadge().then(loadLeads);
+    }).catch(function (err) { toast('Could not stage: ' + err.message); })
+      .finally(function () { updateAddButton(); });
+  }
+  /* ---------- staging ---------- */
+  function loadStagingBadge() {
+    return run('getStaging').then(function (res) {
+      state.staging = res.staged || [];
+      updateBadge(state.staging.length);
+      return res;
+    });
+  }
+  function updateBadge(n) { $('stagingBadge').textContent = n + ' staged'; }
+  function loadStaging() {
+    $('stagingSpinner').classList.add('show');
+    $('stagingList').innerHTML = '';
+    return run('getStaging').then(function (res) {
+      state.staging = res.staged || [];
+      updateBadge(state.staging.length);
+      $('stagingEmpty').hidden = state.staging.length > 0;
+      clearArmed = false;
+      if (clearArmTimer) { clearTimeout(clearArmTimer); clearArmTimer = null; }
+      var clearBtn = $('clearStaging');
+      clearBtn.disabled = state.staging.length === 0;
+      clearBtn.textContent = 'Clear all';
+      clearBtn.className = 'btn-outlined';
+      state.staging.forEach(function (r) {
+        var item = document.createElement('div');
+        item.className = 'list-item';
+        item.setAttribute('role', 'button');
+        item.tabIndex = 0;
+        var txt = el('div');
+        txt.className = 'list-text';
+        var head = el('div', r.name || '(no name)');
+        head.className = 'head';
+        var sup = el('div', [r.company, r.city, r.phone].filter(Boolean).join(' · ') || r.email || '');
+        sup.className = 'sup';
+        txt.appendChild(head);
+        txt.appendChild(sup);
+        item.appendChild(txt);
+        var rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'btn-outlined';
+        rm.textContent = 'Remove';
+        rm.setAttribute('aria-label', 'Remove ' + (r.name || 'lead') + ' from staging');
+        rm.addEventListener('click', function (ev) { ev.stopPropagation(); removeStaged(r.stagingRow, rm); });
+        item.appendChild(rm);
+        item.addEventListener('click', function () { openClient(r.stagingRow); });
+        item.addEventListener('keydown', function (ev) {
+          if (ev.target !== item) return;
+          if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openClient(r.stagingRow); }
+        });
+        $('stagingList').appendChild(item);
+      });
+    }).catch(function (err) { toast('Could not load staging: ' + err.message); })
+      .finally(function () { $('stagingSpinner').classList.remove('show'); });
+  }
+  function removeStaged(stagingRow, btn) {
+    if (btn) btn.disabled = true;
+    run('removeStaged', stagingRow).then(function (res) {
+      toast(res.ok ? (res.already ? 'Already removed.' : 'Removed ' + (res.name || 'lead') + ' from staging.') : (res.message || 'Could not remove.'));
+      return loadStaging();
+    }).catch(function (err) {
+      toast('Could not remove: ' + err.message);
+      if (btn) btn.disabled = false;
+    });
+  }
+  // Clear-all arms on first tap instead of a browser pop-up: the
+  // native confirm() shows a big "embedded page at ..." box, which
+  // is far more invasive than the action warrants. First tap arms
+  // the button for 4 seconds, second tap clears.
+  var clearArmed = false;
+  var clearArmTimer = null;
+  function clearAllStaging() {
+    var n = state.staging.length;
+    if (!n) return;
+    var btn = $('clearStaging');
+    if (!clearArmed) {
+      clearArmed = true;
+      if (btn) { btn.textContent = 'Tap again to clear ' + n; btn.className = 'btn-filled'; }
+      clearArmTimer = setTimeout(function () {
+        clearArmed = false;
+        if (btn) { btn.textContent = 'Clear all'; btn.className = 'btn-outlined'; }
+      }, 4000);
+      return;
+    }
+    clearTimeout(clearArmTimer);
+    clearArmTimer = null;
+    clearArmed = false;
+    if (btn) { btn.disabled = true; btn.textContent = 'Clear all'; btn.className = 'btn-outlined'; }
+    run('clearStaging').then(function (res) {
+      toast('Cleared ' + res.removed + ' staged lead' + (res.removed === 1 ? '' : 's') + '.');
+      return loadStaging();
+    }).catch(function (err) { toast('Could not clear staging: ' + err.message); })
+      .finally(function () { if (btn) btn.disabled = state.staging.length === 0; });
+  }
+  /* ---------- call screen ---------- */
+  function openClient(stagingRow) {
+    showScreen('Call');
+    $('callBody').innerHTML = '';
+    $('callResult').innerHTML = '';
+    var spin = el('div', 'Loading client…');
+    spin.className = 'empty';
+    $('callBody').appendChild(spin);
+    run('getStagedClient', Number(stagingRow)).then(function (lead) {
+      renderCallForm(lead);
+    }).catch(function (err) {
+      $('callBody').innerHTML = '';
+      var p = el('p', 'Could not load this client: ' + err.message);
+      p.className = 'empty';
+      $('callBody').appendChild(p);
+    });
+  }
+  function fieldControl(f, value) {
+    var wrap = el('div');
+    wrap.className = 'field';
+    if (f.type === 'checkbox') {
+      var row = el('div'); row.className = 'row';
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.className = 'lead-cb';
+      cb.setAttribute('data-key', f.key);
+      cb.setAttribute('aria-label', f.label);
+      cb.checked = value === true || String(value).toLowerCase() === 'true';
+      row.appendChild(cb);
+      row.appendChild(el('span', f.label));
+      wrap.appendChild(row);
+      return wrap;
+    }
+    if (f.type === 'select') {
+      var lab = el('label', f.label);
+      lab.className = 'native-label';
+      var sel = document.createElement('select');
+      sel.className = 'native-select';
+      sel.setAttribute('data-key', f.key);
+      (f.options || []).forEach(function (optVal) {
+        var opt = document.createElement('option');
+        opt.value = optVal;
+        opt.textContent = optVal;
+        if (String(value || '') === String(optVal)) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      wrap.appendChild(lab);
+      wrap.appendChild(sel);
+      return wrap;
+    }
+    if (f.type === 'datetime') {
+      var lab = el('label', f.label);
+      lab.className = 'native-label';
+      var inp = document.createElement('input');
+      inp.setAttribute('type', 'datetime-local');
+      inp.className = 'native-input';
+      inp.setAttribute('data-key', f.key);
+      inp.value = toDateTimeLocal(value);
+      wrap.appendChild(lab);
+      wrap.appendChild(inp);
+      return wrap;
+    }
+    if (f.type === 'textarea') {
+      var lab = el('label', f.label);
+      lab.className = 'native-label';
+      var ta = document.createElement('textarea');
+      ta.className = 'native-input';
+      ta.setAttribute('rows', '4');
+      ta.setAttribute('data-key', f.key);
+      if (value) ta.value = String(value);
+      wrap.appendChild(lab);
+      wrap.appendChild(ta);
+      return wrap;
+    }
+    if (f.type === 'readonly') {
+      var line = el('p', f.label + ': ' + (value || '—'));
+      line.className = 'hint';
+      wrap.appendChild(line);
+      return wrap;
+    }
+    var lab = el('label', f.label);
+    lab.className = 'native-label';
+    var tf = document.createElement('input');
+    tf.className = 'native-input';
+    tf.setAttribute('type', f.type === 'tel' ? 'tel' : f.type === 'email' ? 'email' : 'text');
+    tf.setAttribute('data-key', f.key);
+    if (value != null && value !== '') tf.value = String(value);
+    wrap.appendChild(lab);
+    wrap.appendChild(tf);
+    return wrap;
+  }
+  function renderCallForm(lead) {
+    state.client = lead;
+    var body = $('callBody');
+    body.innerHTML = '';
+    $('callResult').innerHTML = '';
+    $('emailBox').innerHTML = '';
+    var head = el('div'); head.className = 'call-head';
+    var nameEl = el('div', lead.name || '(no name)');
+    nameEl.className = 'name';
+    head.appendChild(nameEl);
+    var sub = el('div', [lead.company, lead.city, lead.sourceSheet].filter(Boolean).join(' · '));
+    sub.className = 'sub';
+    head.appendChild(sub);
+    body.appendChild(head);
+    if (lead.phone) {
+      var callBtn = document.createElement('a');
+      callBtn.className = 'btn-outlined';
+      callBtn.setAttribute('href', 'tel:' + lead.phone.replace(/[^+0-9]/g, ''));
+      callBtn.textContent = 'Call ' + lead.phone;
+      body.appendChild(callBtn);
+    }
+    if (lead.pastNotes) {
+      var pn = el('div');
+      pn.className = 'past-notes';
+      pn.appendChild(el('h3', 'Past notes'));
+      pn.appendChild(document.createTextNode(lead.pastNotes));
+      body.appendChild(pn);
+    }
+    var spec = state.spec;
+    spec.groups.forEach(function (group) {
+      if (group.title === 'More') {
+        var det = document.createElement('details');
+        det.className = 'more';
+        var sum = el('summary', 'More fields');
+        det.appendChild(sum);
+        var grid = el('div'); grid.className = 'form-grid';
+        group.fields.forEach(function (f) { grid.appendChild(fieldControl(f, lead.record[f.key])); });
+        det.appendChild(grid);
+        body.appendChild(det);
+        return;
+      }
+      var title = el('div', group.title);
+      title.className = 'group-title';
+      body.appendChild(title);
+      var grid2 = el('div');
+      if (group.title !== 'This call' && group.title !== 'Interests') grid2.className = 'form-grid';
+      group.fields.forEach(function (f) {
+        var value;
+        if (f.key === '__callDateTime') value = nowLocal();
+        else if (f.key === '__notes') value = '';
+        else value = lead.record[f.key];
+        grid2.appendChild(fieldControl(f, value));
+      });
+      body.appendChild(grid2);
+    });
+    // Follow-up preview: picking a named option shows its computed time.
+    // The server finds the next free working slot for the label
+    // (Setup working hours + call length, checked against the
+    // calendar); when that lookup fails, this falls back to the old
+    // now + duration math, so the date still shows before saving.
+    // It also fills on load: a record that already names a follow-up
+    // but stores no date/time would otherwise sit blank until the
+    // dropdown is touched. The save re-computes the slot server-side,
+    // so the preview is a preview only, never the booked time.
+    // Mirrors the library's FOLLOW_UP_FALLBACK_MS — update both together.
+    var FOLLOW_UP_FALLBACK_MS = {
+      'Callback in 2 hours': 2 * 60 * 60 * 1000,
+      'Callback tomorrow': 24 * 60 * 60 * 1000,
+      'Callback in 3 days': 3 * 24 * 60 * 60 * 1000,
+      'Callback in 1 week': 7 * 24 * 60 * 60 * 1000,
+      'Callback in 2 weeks': 14 * 24 * 60 * 60 * 1000,
+      'Follow-up in 30 days': 30 * 24 * 60 * 60 * 1000
+    };
+    function previewFollowUpLocal(label) {
+      label = String(label || '').trim();
+      if (!label || label === '-- None --') return '';
+      if (label === 'Custom date/time') return null; // leave the typed value alone
+      var ms = (spec.followUpDurations && spec.followUpDurations[label]) || FOLLOW_UP_FALLBACK_MS[label] || 0;
+      if (!ms) return '';
+      var d = new Date(Date.now() + ms);
+      return toDateTimeLocal(d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2));
+    }
+    function previewFollowUp(label) {
+      label = String(label || '').trim();
+      if (!label || label === '-- None --') return Promise.resolve('');
+      if (label === 'Custom date/time') return Promise.resolve(null);
+      return run('getNextFollowUpSlot', label).then(function (res) {
+        if (res && res.ok && res.dateTime) return toDateTimeLocal(res.dateTime);
+        return previewFollowUpLocal(label);
+      }).catch(function () { return previewFollowUpLocal(label); });
+    }
+    var fuSel = body.querySelector('[data-key="Follow-up"]');
+    var fuDt = body.querySelector('[data-key="Follow-up date/time"]');
+    if (fuSel && fuDt) {
+      fuSel.addEventListener('change', function () {
+        var label = fuSel.value;
+        previewFollowUp(label).then(function (v) {
+          if (v === null || fuSel.value !== label) return; // a newer pick wins
+          fuDt.value = v;
+        });
+      });
+      if (!fuDt.value) {
+        var firstLabel = fuSel.value;
+        previewFollowUp(firstLabel).then(function (initial) {
+          if (initial && fuSel.value === firstLabel) fuDt.value = initial;
+        });
+      }
+    }
+  }
+  function collectOutcome() {
+    var fields = {};
+    var notes = '';
+    var callDateTime = '';
+    document.querySelectorAll('#callBody [data-key]').forEach(function (el) {
+      var key = el.getAttribute('data-key');
+      if (key === '__notes') { notes = el.value || ''; return; }
+      if (key === '__callDateTime') { callDateTime = fromDateTimeLocal(el.value || ''); return; }
+      if (el.type === 'checkbox') fields[key] = !!el.checked;
+      else fields[key] = el.value != null ? el.value : '';
+    });
+    return { fields: fields, notes: notes, callDateTime: callDateTime, fingerprint: state.client ? state.client.fingerprint : '' };
+  }
+  // The templates are fixed ~600px layouts and the sidebar is narrower,
+  // so the preview scales the email to fit instead of clipping it
+  // sideways. Refit on resize, in case the pane width changes.
+  function fitEmailPreview(body, fit, scaler) {
+    var natural = scaler.scrollWidth || 600;
+    var avail = body.clientWidth || natural;
+    var scale = Math.min(1, avail / natural);
+    scaler.style.transform = 'scale(' + scale + ')';
+    fit.style.width = (natural * scale) + 'px';
+    fit.style.height = (scaler.offsetHeight * scale) + 'px';
+  }
+  window.addEventListener('resize', function () {
+    document.querySelectorAll('.email-body').forEach(function (body) {
+      var fit = body.querySelector('.email-fit');
+      var scaler = body.querySelector('.email-scaler');
+      if (fit && scaler) fitEmailPreview(body, fit, scaler);
+    });
+  });
+  // Info email, review first: after a save, render the picked template
+  // for one look, then Send (or Skip). The server re-renders on Send,
+  // so the preview HTML is never trusted back.
+  function maybeShowEmailPreview(outcome, crmRow) {
+    var box = $('emailBox');
+    box.innerHTML = '';
+    var infoVal = outcome.fields['Info to be sent'];
+    if (!infoVal || infoVal === '-- None --') return;
+    var stagingRow = Number(state.client.stagingRow);
+    var wait = el('div');
+    wait.className = 'result';
+    wait.textContent = 'Preparing "' + infoVal + '" for review…';
+    box.appendChild(wait);
+    run('prepareInfoEmail', stagingRow, crmRow).then(function (prep) {
+      box.innerHTML = '';
+      if (!prep.ok) {
+        var err = el('div');
+        err.className = 'result warn';
+        err.appendChild(el('div', 'Email not prepared: ' + (prep.error || 'unknown reason')));
+        err.appendChild(el('div', 'Fix it on the call form, save again, and the preview will come back. Or send it from the email dialogue in the sheet.'));
+        box.appendChild(err);
+        return;
+      }
+      var wrap = el('div');
+      wrap.className = 'email-preview';
+      var title = el('div', 'Email to send: ' + prep.key);
+      title.className = 'group-title';
+      wrap.appendChild(title);
+      var meta = el('div');
+      meta.className = 'email-meta';
+      meta.textContent = 'To: ' + prep.to + '  ·  Subject: ' + prep.subject;
+      wrap.appendChild(meta);
+      if (prep.alreadySent) {
+        var sent = el('div');
+        sent.className = 'result ok';
+        sent.textContent = 'Already sent on ' + prep.sentAt + ' — use the email dialogue in the sheet to send it again.';
+        wrap.appendChild(sent);
+        box.appendChild(wrap);
+        return;
+      }
+      var body = el('div');
+      body.className = 'email-body';
+      var fit = el('div');
+      fit.className = 'email-fit';
+      var scaler = el('div');
+      scaler.className = 'email-scaler';
+      scaler.innerHTML = prep.html;
+      fit.appendChild(scaler);
+      body.appendChild(fit);
+      wrap.appendChild(body);
+      fitEmailPreview(body, fit, scaler);
+      var actions = el('div');
+      actions.className = 'email-actions';
+      var sendBtn = document.createElement('button');
+      sendBtn.type = 'button';
+      sendBtn.className = 'btn-filled';
+      sendBtn.textContent = 'Send email';
+      var skipBtn = document.createElement('button');
+      skipBtn.type = 'button';
+      skipBtn.className = 'btn-outlined';
+      skipBtn.textContent = 'Skip';
+      sendBtn.addEventListener('click', function () {
+        sendBtn.disabled = true;
+        skipBtn.disabled = true;
+        sendBtn.textContent = 'Sending…';
+        var token = 'app-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 1e9).toString(36);
+        run('sendInfoEmail', stagingRow, crmRow, token).then(function (res) {
+          box.innerHTML = '';
+          var done = el('div');
+          done.className = 'result ' + (res.ok ? 'ok' : 'warn');
+          done.textContent = res.ok ? (res.message || 'Sent.') : ('Not sent: ' + (res.error || 'unknown reason'));
+          box.appendChild(done);
+        }).catch(function (err) {
+          sendBtn.disabled = false;
+          skipBtn.disabled = false;
+          sendBtn.textContent = 'Send email';
+          toast('Could not send: ' + err.message);
+        });
+      });
+      skipBtn.addEventListener('click', function () {
+        box.innerHTML = '';
+        toast('Email not sent.');
+      });
+      actions.appendChild(sendBtn);
+      actions.appendChild(skipBtn);
+      wrap.appendChild(actions);
+      box.appendChild(wrap);
+    }).catch(function (err) {
+      box.innerHTML = '';
+      var err2 = el('div');
+      err2.className = 'result warn';
+      err2.textContent = 'Email not prepared: ' + err.message;
+      box.appendChild(err2);
+    });
+  }
+  function saveClient() {
+    if (!state.client) return;
+    var btn = $('saveClient');
+    btn.disabled = true;
+    var outcome = collectOutcome();
+    run('saveStagedToCRM', Number(state.client.stagingRow), outcome)
+      .then(function (res) {
+        var box = $('callResult');
+        box.innerHTML = '';
+        var div = el('div');
+        div.className = 'result ' + (res.ok ? 'ok' : 'warn');
+        div.appendChild(el('div', res.message || (res.ok ? 'Saved.' : 'Not saved.')));
+        var details = [];
+        if (res.ok) {
+          details.push('CRM row ' + res.crmRow + ' · ' + res.changedCells + ' cell' + (res.changedCells === 1 ? '' : 's') + ' written.');
+          if (res.noteStatus === 'written') details.push('Call note written to the first empty Notes slot.');
+          else if (res.noteStatus === 'slots full') details.push('All five Notes slots are full — the note was NOT written.');
+          if (res.reminders && res.reminders.ok) details.push('Follow-up booked: calendar event' + (res.reminders.taskId ? ' + task' : '') + '.');
+          else if (res.reminders && !res.reminders.ok) details.push('Follow-up not booked: ' + (res.reminders.reason || 'unknown reason') + '.');
+          var infoVal = outcome.fields['Info to be sent'];
+          if (infoVal && infoVal !== '-- None --') details.push('Info to be sent: ' + infoVal + ' — preview below for review.');
+        }
+        if (details.length) div.appendChild(el('div', details.join(' ')));
+        if (res.warnings && res.warnings.length) {
+          var w = el('div', res.warnings.join(' '));
+          w.className = 'warnings';
+          div.appendChild(w);
+        }
+        if (res.ok) {
+          var nextBtn = document.createElement('button');
+          nextBtn.type = 'button';
+          nextBtn.className = 'btn-filled';
+          nextBtn.textContent = 'Next client';
+          nextBtn.addEventListener('click', function () { nextBtn.disabled = true; nextClient(); });
+          div.appendChild(nextBtn);
+          if (res.reminders && res.reminders.link) {
+            var link = document.createElement('a');
+            link.href = res.reminders.link;
+            link.textContent = 'Open the callback link';
+            link.style.display = 'block';
+            link.style.marginTop = '8px';
+            div.appendChild(link);
+          }
+        }
+        box.appendChild(div);
+        if (res.ok) maybeShowEmailPreview(outcome, res.crmRow);
+        loadStagingBadge();
+      })
+      .catch(function (err) {
+        var box = $('callResult');
+        box.innerHTML = '';
+        var div = el('div');
+        div.className = 'result warn';
+        div.appendChild(el('div', 'Save failed: ' + err.message));
+        box.appendChild(div);
+      })
+      .finally(function () { btn.disabled = false; });
+  }
+  function nextClient() {
+    run('getStaging').then(function (res) {
+      var next = (res.staged || []).find(function (r) { return !state.client || r.stagingRow !== state.client.stagingRow; });
+      if (next) openClient(next.stagingRow);
+      else { showScreen('Staging'); loadStaging(); toast('Queue done — nothing left staged.'); }
+    }).catch(function (err) { toast('Could not load the next client: ' + err.message); });
+  }
+  /* ---------- wire up + init ---------- */
+  function init() {
+    initTheme();
+    $('burger').addEventListener('click', function () { setDrawer(true); });
+    $('scrim').addEventListener('click', function () { setDrawer(false); });
+    $('themeToggle').addEventListener('click', function () {
+      applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    });
+    $('navPick').addEventListener('click', function () { showScreen('Pick'); loadLeads(); });
+    $('navStaging').addEventListener('click', function () { showScreen('Staging'); loadStaging(); });
+    $('navCall').addEventListener('click', function () {
+      if (state.client) showScreen('Call');
+      else { showScreen('Staging'); loadStaging(); toast('No client open — pick one from the staging list.'); }
+    });
+    $('navTheme').addEventListener('click', function () {
+      applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+      setDrawer(false);
+    });
+    $('sourceSelect').addEventListener('change', function (e) { state.source = e.target.value; loadLeads(); });
+    $('refreshLeads').addEventListener('click', loadLeads);
+    $('addToStaging').addEventListener('click', addSelectedToStaging);
+    $('startCalling').addEventListener('click', function () {
+      if (state.staging.length) openClient(state.staging[0].stagingRow);
+      else toast('Nothing staged yet.');
+    });
+    $('clearStaging').addEventListener('click', clearAllStaging);
+    $('backToStaging').addEventListener('click', function () { showScreen('Staging'); loadStaging(); });
+    $('saveClient').addEventListener('click', saveClient);
+    run('getFormSpec').then(function (spec) {
+      state.spec = spec;
+      return loadSources();
+    }).then(function () {
+      // Deep link (?client=<staging row>): only a real row number opens
+      // a client. A stale or broken link (e.g. ?client=undefined from an
+      // old calendar reminder) used to crash the app with a getRange
+      // error — now it just loads the leads page instead.
+      var deep = Number(window.WEBAPP_CLIENT_ROW);
+      if (deep > 0) openClient(deep);
+      else if (window.WEBAPP_CLIENT_ROW) toast('That link did not name a staged client — pick one from the staging list.');
+    }).catch(function (err) {
+      toast('Could not start the app: ' + err.message);
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>

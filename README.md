@@ -1,0 +1,258 @@
+# AppsScript-Sheets-Templated-CRM (MS-CRM vNext)
+
+A **brand-agnostic, templated CRM that runs entirely in Google
+Sheets + Apps Script**. One template spreadsheet is copied for
+either of two roles — a salesperson's *working sheet* or a
+per-brand *feeder sheet* — and all logic lives in one shared
+Apps Script library. No brand name exists in the code: brands
+are a list in Settings, entered at setup and extended
+automatically as feeder sheets are added, so the same system
+serves any brand set, and a copy can be handed to another rep
+who enters their own brands.
+
+Design record: `SPEC.md`. Starter email templates:
+`email-templates/`.
+
+## The two roles
+
+**Working sheet** (one per salesperson) — tabs: Action
+Dashboard, CRM, CRM Sync, Settings, plus one generated brand
+page per brand in the settings list.
+
+- A brand page lists that brand's untaken leads, live-pulled
+  from its feeder's Lead Compiler (`IMPORTRANGE` in C1; column A
+  tick-to-use, column B used/saved status).
+- Ticking a lead loads it into the Action Dashboard call form
+  (built at the top of the sheet from the Dashboard Header
+  Location table in Settings, call queue below it) and moves it
+  to the feeder's Already Added tab, so taken leads never
+  reappear.
+- Saving a call outcome writes one surgical row to the master
+  CRM tab (matched by Customer Number + Brand), stamps notes
+  and Last Contacted, and books the follow-up at the next free
+  slot inside the owner's working hours — Calendar event and
+  Task created with it. One master CRM across brands; the Brand
+  column keeps every lead attributable. Brand follows the lead
+  automatically, stamped by the feeder compiler, never picked
+  by hand.
+
+**Feeder sheet** (one per brand) — tabs: Lead Compiler,
+Already Added, Field Map, Settings, and lead source tabs
+(Meta / Canadian / American / Trade Show Leads, Flagged Leads).
+
+- Raw leads are pasted into a source tab exactly as they
+  arrive. The Field Map (sources across the top, one CRM field
+  per row) maps source headers to CRM fields; unmapped headers
+  open a mapping dialogue, defaulting to "add as new CRM
+  field" so all fields import. Unknown fields become real CRM
+  fields flowing compiler → brand page → dashboard → CRM.
+- Only ticked (`Import?`) source rows compile; Status is
+  written back to the source tab. Compiler headers are
+  identical to the master CRM headers, led by a generated
+  brand-prefixed Customer Number (the stable ID that keeps
+  checkboxes glued to the right lead), with Brand and Industry
+  stamped on every row.
+- Brand/industry exclusions (a brand that must never be sold
+  into an industry) are rows in the Settings Brand Industry
+  Exclusions table — configuration, not code.
+
+Mapping lives only in feeders; nothing about mapping touches
+the working sheet.
+
+## Architecture
+
+```
+                 ┌──────────────────────────────┐
+                 │  Shared library (MSCRM)      │
+                 │  Blueprints · Shared         │
+                 │  Feeder · Working            │
+                 └──────────────┬───────────────┘
+            calls with spreadsheetId (library never
+            assumes an active spreadsheet)
+        ┌───────────────────────┴───────────────────────┐
+┌───────┴───────────────┐                   ┌───────────┴───────────┐
+│ Bound script:         │                   │ Bound script:         │
+│ working sheet copy    │  IMPORTRANGE      │ feeder sheet copy     │
+│ (Menu/Sidebar/WebApp) │ ◄──────────────── │ (same bound files)    │
+└───────────────────────┘   brand page      └───────────────────────┘
+```
+
+### Library modules (`next/library/`)
+
+- **Blueprints.js** — configuration the library reads: tab
+  inventories per role, CRM headers, seed dropdown lists,
+  generic template keys, working-hours/call-length defaults,
+  the Settings seed (key, default, copy-on-transfer flag), and
+  the Dashboard Header Location table. Updates are additive:
+  existing copies gain missing tabs/headers, data is never
+  deleted.
+- **Shared.js** — settings storage (including the
+  `USER_BRANDS` list: `getBrands`/`setBrands`/`addBrand`,
+  de-duplicated and mirrored into the Settings Brands dropdown
+  column), sheet helpers, first-open setup and authorization,
+  transfer wipe (data cleared to headers, Field Map kept,
+  per-setting Copy? flags decide what carries over),
+  create-sheet-from-template, brand/industry exclusions, and
+  the working-hours follow-up slot finder.
+- **Feeder.js** — feeder tabs, source-tab preparation
+  (Import? checkboxes + Status), the Field Map grid and
+  header-mapping state/dialogue support, the lead compiler,
+  take-lead (compiler → Already Added), feeder status.
+- **Working.js** — working tabs and brand pages (generation,
+  feeder connection, import formula), Template Links seeding,
+  brand-page tick handling and filtering, the calling queue,
+  save-outcome, the Action Dashboard form builder, and the
+  email system (below).
+
+Every public library function takes `spreadsheetId` from the
+bound wrapper; role modules mean a feeder never runs working
+code and vice versa. JSDoc block before every function.
+
+### Bound scripts (`next/template/`)
+
+Deliberately thin wrappers, identical in every copy — all
+behaviour is library-side, so one library deployment updates
+every sheet:
+
+- **MS_CRM_Menu_Script.js** — role-gated menu (regular menu
+  slim; force/automatic functions under Maintenance),
+  onOpen/onEdit triggers, dialogue openers, and `api*`
+  pass-throughs the HTML dialogues call via `google.script.run`.
+- **MS_CRM_Sidebar_Script.js / MS_CRM_WebApp_Script.js** —
+  one-function shells serving the calling app HTML (desktop
+  sidebar / phone web app). The web app is deployed from each
+  spreadsheet's bound project, never from the library.
+- **HTML dialogues** — Setup (role, details, brand rows with
+  add/remove), Create Sheet, Connect Feeder, Map Headers, and
+  Email (below). Dialogue standard: friendly concise
+  instructions with an example, easy-read sans-serif.
+
+HTML lives in separate project files, never embedded in a
+script file, and a `.gs` and `.html` file never share a base
+name (the editor rejects it) — hence the `_Script` suffixes.
+
+## Brands are settings, not code
+
+- `USER_BRANDS` in Settings is the single source of brands
+  (comma-separated). It seeds empty; the setup dialogue's brand
+  rows are where the owner enters their brands.
+- Creating a feeder from the working sheet (or connecting an
+  existing one) adds its brand to `USER_BRANDS` if new,
+  creates the brand page with its live import, and seeds that
+  brand's Template Links rows. A future brand needs no code
+  edit.
+- The feeder stores its brand and its working sheet's URL in
+  its own Settings; the working sheet stores feeder URLs per
+  brand. The sheets know each other both ways.
+- A transferred copy wipes brand-bearing tables (Template
+  Links, feeder URLs, exclusions, brand list), so the next rep
+  starts with no brands and enters their own.
+
+## Email system
+
+- **Per-brand templates, same titles.** Every brand is seeded
+  with the same 15 generic template keys (Introduction,
+  Voicemail Left, General Info, Product 1, Product 2, About
+  Us, Website Info, Pricing, Follow-up 1–3, Re-engagement,
+  Retail - General Info, Retail - Product 1, Retail -
+  Product 2). The variant sent follows the lead's stamped
+  Brand automatically. Brand-specific product keys are extra
+  rows the owner adds.
+- **Storage:** Settings Template Links table (Brand | Key |
+  Link | Subject). Link points at the brand's template file in
+  Drive; subject is per brand per key. Brand-agnostic starter
+  templates for all 15 keys are in `email-templates/` —
+  owners replace them per brand.
+- **Placeholders** are `[BRAND]`, `[FIRST_NAME]`,
+  `[SALON_NAME]`, `[CUSTOMER_NAME]`, `[BOOKING_LINK]`,
+  `[SENDER_NAME]`, `[SENDER_PHONE]`, `[SENDER_EMAIL]`,
+  `[COMPANY_NAME]`, `[COMPANY_ADDRESS]`, `[COMPANY_PHONE]`,
+  `[WEBSITE]`, `[TAGLINE]` — filled from the lead and Settings
+  at send time (full table in `email-templates/README.md`).
+- **Sender per brand** via Gmail "Send mail as" aliases: a
+  `SENDER_<BRAND>` setting naming a verified alias; the code
+  picks the alias by the lead's Brand and falls back to the
+  account address. Duplicate sends are blocked by a send
+  token.
+- **Email dialogue** (working menu → Send a brand email…):
+  load a template and it shows the subject and the email's
+  text below the header, readable and editable for this send
+  only; an "Add text after the header" field inserts a
+  personal note under the main header image / intro header
+  (at the template's `<!-- MS-CRM:INSERT -->` marker when
+  present, else after the header-image row, else after the
+  first heading); a full-page preview renders the complete
+  email exactly as it will send, updating as you edit, before
+  Send commits. The stored template is never changed by
+  dialogue edits.
+
+## Copy workflow (Template CRM)
+
+New sheets are made by Drive-copying the template spreadsheet
+— a code-created bare spreadsheet cannot carry the bound
+script, HTML files, or library pin, but a copy carries all
+three. The create menu does this in one step (copy, wipe to
+headers, run setup for the chosen role). First open on a fresh
+copy runs the setup dialogue by itself until setup completes:
+it walks the owner through script authorization (bound script
+and library alike), role choice, their details, and their
+brand list. One-time IMPORTRANGE Allow-access click per
+feeder. Handing a copy to another salesperson is the same
+flow: their first open wipes the previous owner's data and
+brands, keeping structure and the Field Map.
+
+## Deployment rules
+
+- **Always deploy a numbered library version and pin bound
+  projects to it. NEVER pin a bound project to a library in
+  development mode.** Lesson learned Dec 15, 2026 the hard
+  way: with a development-mode pin, `google.script.run` calls
+  from HTML dialogues fail with "NetworkError: Connection
+  failure due to HTTP 404" and never reach the server (no
+  execution logged), while editor runs work fine — it looks
+  exactly like an auth/cookie/multi-account problem and cost
+  hours. Library fixes therefore need a new numbered version
+  plus a pin bump on each bound project.
+- Deployment and live-testing are the owner's gate; code is
+  tested on a fresh template copy, never first on the live
+  working sheet.
+
+## Development (clasp)
+
+Code is edited locally and pushed with
+[clasp](https://github.com/google/clasp) (Google's Apps Script
+CLI) instead of copy-pasting into the editor:
+
+- `next/library/` — the vNext shared library project.
+- `next/template/` — bound project files for the template
+  spreadsheet (copies inherit them).
+- `next/feeder-brand-1/` — a live feeder's bound project; kept
+  byte-identical to `template/` except `.clasp.json`.
+- `library/` + `bound/` — the previous single-brand system,
+  cloned as the baseline; untouched by vNext work.
+  **Warning — brand-scrubbed archival copies, not deployable:**
+  these folders have had every real brand/company name replaced
+  with generic equivalents (Brand 1/2/3, "CRM" menu naming,
+  example.com addresses, neutral colours) so the repo can be
+  public. They therefore DIVERGE from the live workbook's bound
+  project and library. Never `clasp push` them to the live
+  sheet as-is — menus, branding, seed lists and header-matching
+  strings would change. Restore the real branding first, or
+  treat them as read-only reference.
+- Syntax-check edited JS with `node --check` before pushing;
+  commit locally with git (`tools/` is gitignored; the clasp
+  token lives outside the repo and is never committed).
+
+## Repo layout
+
+```
+SPEC.md               design decisions record
+email-templates/      15 brand-agnostic starter templates
+brand-templates/      per-brand template set examples (Brand 1/2)
+brand-research/       brand research examples (Brand 1/2)
+next/
+  library/            Blueprints / Shared / Feeder / Working
+  template/           bound scripts + HTML dialogues
+  feeder-brand-1/        live feeder bound copy (in sync)
+library/  bound/      previous system baseline clone
+```

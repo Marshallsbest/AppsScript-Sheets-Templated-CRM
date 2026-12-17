@@ -1,0 +1,105 @@
+<!DOCTYPE html><html><head><base target="_top"><style>
+body{font-family:'Segoe UI',Arial,sans-serif;margin:16px;color:#1d1a16;font-size:14px}
+h2{margin:0 0 4px}p{color:#5f5a52;line-height:1.45}
+h3{margin:16px 0 6px;border-bottom:1px solid #e3ddd2;padding-bottom:4px}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0}
+.row .src{flex:1;font-weight:600;word-break:break-word}
+.row select{flex:1;padding:7px;border:1px solid #b8b0a2;border-radius:6px}
+.arrow{color:#5f5a52}
+button.primary{background:#2e7d32;color:#fff;border:0;padding:10px 18px;
+ border-radius:6px;font-size:14px;cursor:pointer;margin-top:16px}
+button.primary:disabled{opacity:.55}
+#msg{white-space:pre-wrap;margin-top:10px}
+</style></head><body>
+<h2>Map source headers</h2>
+<p>Paste leads into a source tab with whatever headers they arrive
+with, then map each header to a CRM field here. Suggestions are
+pre-filled where a match looks obvious &mdash; change any of them,
+choose <b>Add as new CRM field</b> to keep a field the CRM
+doesn&rsquo;t have yet, or <b>Don&rsquo;t import</b> to leave it out. Run this again whenever a
+source changes its headers; new ones will show up unmapped.</p>
+<div id="body">Reading your source tabs&hellip;</div>
+<button class="primary" id="save" disabled>Save mappings</button>
+<div id="msg"></div>
+<script>
+var state=null;
+var AUTO_COMPILE = <?= autoCompile ? 'true' : 'false' ?>;
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,
+ function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',
+ "'":'&#39;'}[c];});}
+google.script.run.withSuccessHandler(function(r){
+ state=r;
+ var html='';
+ if(!r.tabs.length){
+  html='<p>No source tabs with headers found yet. Paste leads '+
+   '(with their header row) into a source tab first.</p>';
+ }
+ r.tabs.forEach(function(t,ti){
+  html+='<h3>'+esc(t.tab)+'</h3>';
+  t.headers.forEach(function(h,hi){
+   var chosen=h.mappedTo||h.suggestion||'__new__';
+   html+='<div class="row"><div class="src">'+esc(h.name)+
+    '</div><div class="arrow">&rarr;</div>'+
+    '<select data-tab="'+ti+'" data-header="'+hi+'">'+
+    '<option value="__new__"'+(chosen==='__new__'?' selected':'')+
+    '>\u2795 Add as new CRM field</option>'+
+    '<option value="">Don&rsquo;t import</option>';
+   r.crmFields.forEach(function(cf){
+    html+='<option value="'+esc(cf)+'"'+
+     (cf===chosen?' selected':'')+'>'+esc(cf)+'</option>';
+   });
+   html+='</select></div>';
+  });
+ });
+ document.getElementById('body').innerHTML=html;
+ document.getElementById('save').disabled=!r.tabs.length;
+}).withFailureHandler(function(e){
+ document.getElementById('body').textContent='Error: '+e.message;
+}).apiHeaderMappingState();
+
+document.getElementById('save').onclick=function(){
+ var btn=this;btn.disabled=true;
+ document.getElementById('msg').textContent='Saving\\u2026';
+ var mappings=[];
+ document.querySelectorAll('select').forEach(function(sel){
+  var t=state.tabs[+sel.getAttribute('data-tab')];
+  var h=t.headers[+sel.getAttribute('data-header')];
+  mappings.push({tab:t.tab,sourceField:h.name,
+   crmField:sel.value==='__new__'?h.name:sel.value});
+ });
+ google.script.run.withSuccessHandler(function(r){
+  if(AUTO_COMPILE){
+   document.getElementById('msg').textContent=
+    'Mappings saved. Compiling\u2026';
+   google.script.run.withSuccessHandler(function(c){
+    showDone(c.ok
+     ? 'Compiled '+c.compiled+' new leads for '+c.brand+
+       '. Flagged: '+c.flagged+'. Duplicates skipped: '+
+       c.skippedDuplicates+'.'+
+       (c.newFields&&c.newFields.length
+        ? ' New fields added: '+c.newFields.join(', ')+'.':'')
+     : c.message);
+   }).withFailureHandler(function(e){
+    showDone('Mappings saved, but compile failed: '+e.message);
+   }).apiCompile();
+   return;
+  }
+  showDone('The Field Map now matches your source headers.');
+ }).withFailureHandler(function(e){
+  btn.disabled=false;
+  document.getElementById('msg').textContent='Error: '+e.message;
+ }).apiSaveHeaderMappings(mappings);
+};
+function showDone(text){
+  document.body.innerHTML=
+   '<div style="text-align:center;padding:18px 6px">'+
+   '<div style="font-size:44px;color:#2e7d32">\\u2713</div>'+
+   '<h2>Mappings saved</h2>'+
+   '<p>'+esc(text)+'</p>'+
+   '<button class="primary" '+
+   'onclick="google.script.host.close()">Close</button>'+
+   '<p style="color:#5f5a52;font-size:12px;margin-top:12px">'+
+   'This window closes by itself in 10 seconds.</p></div>';
+  setTimeout(function(){google.script.host.close();},10000);
+}
+</script></body></html>

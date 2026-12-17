@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html><head><base target="_top"><style>
+body{font-family:'Segoe UI',system-ui,-apple-system,Arial,sans-serif;color:#1c1b1f;margin:0;padding:22px;font-size:14px;line-height:1.55}
+h2{margin:0 0 8px;font-size:17px}p{margin:0 0 12px}
+.ex{background:#f3f0ea;border-radius:9px;padding:10px 13px;font-size:13px;margin:0 0 14px}
+.ex b{color:#4a5568}label{display:block;font-weight:600;margin:12px 0 5px}
+.hint{font-weight:400;color:#5f5a52;font-size:12.5px}
+input,textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid #c9c4bb;border-radius:8px;font-size:14px;font-family:inherit}
+textarea{line-height:1.55;resize:vertical}
+.row{display:flex;gap:12px}.row>div{flex:1}
+.btns{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+button{border:0;border-radius:8px;padding:10px 20px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
+.primary{background:#4a5568;color:#fff}.ghost{background:#fff;border:1.5px solid #c9c4bb}
+button:disabled{opacity:.45;cursor:default}
+#msg{margin-top:12px;font-size:13px;white-space:pre-wrap}
+#meta{margin-top:14px;font-size:13px;display:none}
+#previewWrap{display:none;margin-top:14px}
+#preview{border:1.5px solid #ddd6ca;border-radius:10px;padding:18px;background:#fff;overflow:auto}
+.step{color:#4a5568;font-weight:700}
+</style></head><body>
+<h2>Send a brand email</h2>
+<p>The template and the sending address follow the lead's brand
+automatically. Load a template to read exactly what it says,
+change the wording for this send if you like, add a personal
+note under the header, then check the full preview before
+anything sends. Edits apply to this email only — the template
+itself is never changed.</p>
+<div class="ex"><b>Example:</b> load the <b>Introduction</b>
+template, add “Great speaking with you this morning” in the
+add-text box, and it appears right under the header image in
+the preview, above the template wording.</div>
+
+<p><span class="step">1.</span> Choose the lead and template</p>
+<div class="row">
+<div><label>Brand</label><input id="brand" placeholder="e.g. Brand One"></div>
+<div><label>Template</label><input id="key" value="Introduction"></div>
+</div>
+<div class="row">
+<div><label>Lead email</label><input id="email" placeholder="name@salon.example"></div>
+<div><label>Salon / company name</label><input id="company"></div>
+</div>
+<div class="btns"><button class="ghost" onclick="load()">Load template</button></div>
+
+<div id="editor" style="display:none">
+<p><span class="step">2.</span> Read it, change it, add to it</p>
+<div id="meta"></div>
+<label>Subject <span class="hint">(edit for this send if you like)</span></label>
+<input id="subject">
+<label>Add text after the header
+<span class="hint">(optional — placed under the main header
+image / intro header, above the template wording)</span></label>
+<textarea id="added" rows="3"
+ placeholder="e.g. Great speaking with you this morning — as promised, here are the details."></textarea>
+<label>Email text
+<span class="hint">(everything the template says below the
+header — edit freely; blank line starts a new paragraph.
+Leave it untouched to send the template exactly as written)</span></label>
+<textarea id="edited" rows="12"></textarea>
+<div class="btns">
+<button class="ghost" onclick="preview()">Full preview</button>
+<button class="primary" id="sendBtn" onclick="send()">Send</button>
+</div>
+<div id="previewWrap">
+<p><span class="step">3.</span> Full preview — exactly as it will send</p>
+<div id="preview"></div>
+</div>
+</div>
+<div id="msg"></div>
+<script>
+var loaded=null, sendToken=null, previewTimer=null;
+function val(id){return document.getElementById(id).value;}
+function lead(){return {'Email':val('email'),
+ 'Company Name':val('company')};}
+function opts(){return {subject:val('subject'),
+ addedText:val('added'), editedText:val('edited')};}
+function fail(e){document.getElementById('msg').textContent=
+ (e&&e.message?e.message:JSON.stringify(e));}
+function load(){
+ document.getElementById('msg').textContent='Loading template…';
+ google.script.run.withSuccessHandler(function(d){
+  loaded=d;
+  // One token per loaded draft: re-clicking Send after a send
+  // is blocked as a duplicate; loading again starts fresh.
+  sendToken='dialogue|'+d.brand+'|'+d.key+'|'+d.to+'|'+Date.now();
+  document.getElementById('editor').style.display='block';
+  document.getElementById('meta').style.display='block';
+  document.getElementById('meta').innerHTML=
+   '<b>To:</b> '+d.to+' &nbsp; <b>From:</b> '+d.from;
+  document.getElementById('subject').value=d.subject;
+  document.getElementById('added').value='';
+  document.getElementById('edited').value=d.editableText;
+  document.getElementById('sendBtn').disabled=false;
+  document.getElementById('msg').textContent='';
+  preview();
+ }).withFailureHandler(fail)
+  .apiPrepareEmail(val('brand'),val('key'),lead());
+}
+function preview(){
+ if(!loaded)return;
+ google.script.run.withSuccessHandler(function(d){
+  document.getElementById('previewWrap').style.display='block';
+  document.getElementById('preview').innerHTML=
+   '<b>To:</b> '+d.to+'<br><b>From:</b> '+d.from+
+   '<br><b>Subject:</b> '+d.subject+'<hr>'+d.htmlBody;
+ }).withFailureHandler(fail)
+  .apiPrepareEmail(val('brand'),val('key'),lead(),opts());
+}
+function queuePreview(){
+ if(!loaded)return;
+ clearTimeout(previewTimer);
+ previewTimer=setTimeout(preview,800);
+}
+['subject','added','edited'].forEach(function(id){
+ document.getElementById(id)
+  .addEventListener('input',queuePreview);
+});
+function send(){
+ if(!loaded){load();return;}
+ document.getElementById('sendBtn').disabled=true;
+ google.script.run.withSuccessHandler(function(r){
+  document.getElementById('msg').textContent=r.ok?
+   'Sent to '+r.to+' from '+r.from+' — “'+r.subject+'”'
+   :r.message;
+  if(!r.ok)document.getElementById('sendBtn').disabled=false;
+ }).withFailureHandler(function(e){
+  document.getElementById('sendBtn').disabled=false;fail(e);
+ }).apiSendEmail(val('brand'),val('key'),lead(),sendToken,opts());
+}
+</script></body></html>
