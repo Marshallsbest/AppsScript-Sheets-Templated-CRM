@@ -356,6 +356,14 @@ Settings at send time. Placeholders are the only parts of template
 wording that vary per send; the rest of the wording is reproduced
 exactly as supplied.
 
+**Proof point** — A fresh, concrete reason to re-contact a lead,
+inserted at send time into a template's `[New proof point]`
+placeholder (the Re-engagement template carries one, blank by
+design): a new stockist, award, result, product or offer —
+evidence the brand has momentum since last contact. It is not a
+label or category; it must read as a sentence fragment in the
+email body, written as it should appear in the sentence around it.
+
 **Send-as alias** — A verified Gmail "Send mail as" address on the
 sending account, named per brand by a `SENDER_<BRAND>` setting, so
 each brand's mail goes out from that brand's address. The code picks
