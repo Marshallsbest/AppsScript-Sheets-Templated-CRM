@@ -8,11 +8,12 @@ function _ssId_() { return SpreadsheetApp.getActiveSpreadsheet().getId(); }
 /**
  * @function _readSettingsLocal_
  * @description Bound-local Settings read for simple onOpen, which runs in limited auth mode where library calls can fail; failures give an empty object rather than breaking the menu.
- * @returns {Object} map of setting key to value
+ * @returns {SettingsMap} map of setting key to value
  */
 function _readSettingsLocal_() {
   /* Bound-local Settings read: simple onOpen runs in limited auth
    * mode where library calls can fail, leaving a setup-only menu. */
+  /** @type {SettingsMap} */
   var out = {};
   try {
     var sh = SpreadsheetApp.getActiveSpreadsheet()
@@ -29,7 +30,7 @@ function _readSettingsLocal_() {
 /**
  * @function _settings_
  * @description Settings for menu building: local read first, library read as fallback when the local copy has no role yet.
- * @returns {Object} map of setting key to value
+ * @returns {SettingsMap} map of setting key to value
  */
 function _settings_() {
   var local = _readSettingsLocal_();
@@ -39,7 +40,7 @@ function _settings_() {
 /**
  * @function buildMenu_
  * @description Builds the role menu: slim regular menu per role (working / feeder / not set up yet), with force/automatic functions under a Maintenance submenu.
- * @param {Object} settings  Settings key/value map
+ * @param {SettingsMap} settings  Settings key/value map
  * @returns {string} the menu name used
  */
 function buildMenu_(settings) {
@@ -87,6 +88,7 @@ function buildMenu_(settings) {
 /**
  * @function onOpen
  * @description Simple onOpen trigger: builds the role menu and opens the setup dialogue by itself until setup completes (toast fallback when the dialogue cannot open).
+ * @returns {void}
  */
 function onOpen() {
   var settings = _settings_();
@@ -109,6 +111,7 @@ function onOpen() {
 /**
  * @function onOpenInstallable
  * @description Installable onOpen trigger (full authorization, installed by apiAuthorize): rebuilds the role menu on every open, prepares the sheet for its role once setup is complete, and opens the setup dialogue by itself until then.
+ * @returns {void}
  */
 function onOpenInstallable() {
   var settings = _settings_();
@@ -132,6 +135,7 @@ function onOpenInstallable() {
 /**
  * @function ensureSetupTrigger_
  * @description Installs the onOpenInstallable trigger when it is not already present.
+ * @returns {void}
  */
 function ensureSetupTrigger_() {
   var exists = ScriptApp.getProjectTriggers().some(function (t) {
@@ -146,6 +150,7 @@ function ensureSetupTrigger_() {
 /**
  * @function removeSetupTrigger_
  * @description Deletes every onOpenInstallable trigger on this spreadsheet.
+ * @returns {void}
  */
 function removeSetupTrigger_() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
@@ -158,7 +163,8 @@ function removeSetupTrigger_() {
 /**
  * @function onEdit
  * @description Simple onEdit trigger: forwards brand-page checkbox ticks to the library; never blocks editing on error.
- * @param {Object} e  Apps Script edit event
+ * @param {SheetsEditEvent} e  Apps Script edit event
+ * @returns {void}
  */
 function onEdit(e) {
   try {
@@ -176,6 +182,7 @@ function onEdit(e) {
  * @param {string} title  dialogue title
  * @param {number} [width]  dialogue width in px (default 520)
  * @param {number} [height]  dialogue height in px (default 560)
+ * @returns {void}
  */
 function _dialog_(file, title, width, height) {
   var html = HtmlService.createHtmlOutputFromFile(file)
@@ -185,11 +192,13 @@ function _dialog_(file, title, width, height) {
 /**
  * @function openSetup
  * @description Menu/dialogue opener: setup and authorization dialogue.
+ * @returns {void}
  */
 function openSetup() { _dialog_('SetupDialogue', 'Set up MS-CRM', 560, 640); }
 /**
  * @function openEmailDialogue
  * @description Menu opener: send-a-brand-email dialogue (view/edit template text, add text after the header, full preview before sending).
+ * @returns {void}
  */
 function openEmailDialogue() {
   _dialog_('EmailDialogue', 'Send a brand email', 920, 720);
@@ -197,6 +206,7 @@ function openEmailDialogue() {
 /**
  * @function openConnectFeeder
  * @description Menu opener: connect a feeder sheet to a brand page dialogue.
+ * @returns {void}
  */
 function openConnectFeeder() {
   _dialog_('ConnectFeederDialogue', 'Connect your feeder sheet', 520, 480);
@@ -204,6 +214,7 @@ function openConnectFeeder() {
 /**
  * @function openCreateFeeder
  * @description Menu opener: create a new feeder sheet dialogue.
+ * @returns {void}
  */
 function openCreateFeeder() {
   _dialog_('CreateSheetDialogue', 'Create a feeder sheet', 520, 520);
@@ -211,6 +222,7 @@ function openCreateFeeder() {
 /**
  * @function openCreateWorking
  * @description Menu opener: create a new working sheet dialogue.
+ * @returns {void}
  */
 function openCreateWorking() {
   _dialog_('CreateSheetDialogue', 'Create a working sheet', 520, 520);
@@ -218,6 +230,7 @@ function openCreateWorking() {
 /**
  * @function openFilterPrompt
  * @description Menu action: prompts for brand page, filter field (Lead Source / Industry / Status), and value, then applies the filter through the library.
+ * @returns {void}
  */
 function openFilterPrompt() {
   var ui = SpreadsheetApp.getUi();
@@ -238,11 +251,12 @@ function openFilterPrompt() {
   }
   var res = MSCRM.filterBrandPage(_ssId_(),
     brand.getResponseText().trim(), field.getResponseText().trim(), value);
-  ui.alert(res.ok ? 'Filter applied.' : res.message);
+  ui.alert(res.ok ? 'Filter applied.' : /** @type {string} */ (res.message));
 }
 /**
  * @function menuCompile
  * @description Menu action: compiles feeder leads; when unmapped headers exist, opens the mapping dialogue first (compiling runs automatically once mappings are saved), otherwise compiles and reports counts.
+ * @returns {void}
  */
 function menuCompile() {
   // Unmatched headers? Open the mapping dialogue first; it
@@ -272,11 +286,12 @@ function menuCompile() {
       (res.newFields && res.newFields.length
         ? '\nNew fields added: ' + res.newFields.join(', ') + '.'
         : '')
-    : res.message);
+    : /** @type {string} */ (res.message));
 }
 /**
  * @function menuFeederStatus
  * @description Menu action: shows feeder brand and Lead Compiler / Already Added / Flagged counts.
+ * @returns {void}
  */
 function menuFeederStatus() {
   var s = MSCRM.feederStatus(_ssId_());
@@ -288,6 +303,7 @@ function menuFeederStatus() {
 /**
  * @function menuRegenerate
  * @description Menu action (Maintenance): regenerates brand pages and reports the brands ready.
+ * @returns {void}
  */
 function menuRegenerate() {
   var res = MSCRM.regenerateBrandPages(_ssId_());
@@ -297,19 +313,20 @@ function menuRegenerate() {
 /**
  * @function menuUpdateBlueprint
  * @description Menu action (Maintenance): additive update to the current blueprint and reports the result.
+ * @returns {void}
  */
 function menuUpdateBlueprint() {
   var res = MSCRM.updateToBlueprint(_ssId_());
   SpreadsheetApp.getUi().alert(res.ok
     ? 'Updated to blueprint ' + res.blueprint + ' (' + res.role + ').'
-    : res.message);
+    : /** @type {string} */ (res.message));
 }
 
 /* Thin pass-throughs for dialogues / sidebar / web app. */
 /**
  * @function apiAuthorize
  * @description Dialogue pass-through: authorize Google scopes through the library and install the setup trigger.
- * @returns {Object} library authorizeScopes result
+ * @returns {AuthorizeResult} library authorizeScopes result
  */
 function apiAuthorize() {
   var res = MSCRM.authorizeScopes(_ssId_());
@@ -319,15 +336,15 @@ function apiAuthorize() {
 /**
  * @function apiGetSettings
  * @description Dialogue pass-through: current Settings key/value map.
- * @returns {Object} Settings map
+ * @returns {SettingsMap} Settings map
  */
 function apiGetSettings() { return MSCRM.getSettings(_ssId_()); }
 /**
  * @function apiRunSetup
  * @description Dialogue pass-through: run first-open setup for a role, then ensure the setup trigger exists.
- * @param {string} role  'working' or 'feeder'
- * @param {Object} [opts]  setup options (brands, feederBrand, workingSheetUrl, wipe)
- * @returns {Object} library runSetup result
+ * @param {SheetRole} role  'working' or 'feeder'
+ * @param {SetupOptions} [opts]  setup options (brands, feederBrand, workingSheetUrl, wipe)
+ * @returns {SetupResult} library runSetup result
  */
 function apiRunSetup(role, opts) {
   var res = MSCRM.runSetup(_ssId_(), role, opts || {});
@@ -339,7 +356,7 @@ function apiRunSetup(role, opts) {
  * @description Dialogue pass-through: connect a feeder URL to a brand page.
  * @param {string} brand  brand name
  * @param {string} url  feeder spreadsheet URL
- * @returns {Object} library connectFeeder result
+ * @returns {ConnectFeederResult} library connectFeeder result
  */
 function apiConnectFeeder(brand, url) {
   return MSCRM.connectFeeder(_ssId_(), brand, url);
@@ -347,10 +364,10 @@ function apiConnectFeeder(brand, url) {
 /**
  * @function apiCreateSheet
  * @description Dialogue pass-through: create a new feeder/working sheet from this template.
- * @param {string} role  'working' or 'feeder'
+ * @param {SheetRole} role  'working' or 'feeder'
  * @param {string} name  new spreadsheet name
- * @param {Object} [opts]  creation options (brands, feederBrand)
- * @returns {Object} library createSheetFromTemplate result
+ * @param {CreateSheetOptions} [opts]  creation options (brands, feederBrand)
+ * @returns {CreateSheetResult} library createSheetFromTemplate result
  */
 function apiCreateSheet(role, name, opts) {
   return MSCRM.createSheetFromTemplate(_ssId_(), role, name, opts || {});
@@ -358,14 +375,14 @@ function apiCreateSheet(role, name, opts) {
 /**
  * @function apiGetQueue
  * @description Sidebar/web-app pass-through: calling queue, brands, lists, and template keys.
- * @returns {Object} library getQueue result
+ * @returns {QueueResult} library getQueue result
  */
 function apiGetQueue() { return MSCRM.getQueue(_ssId_()); }
 /**
  * @function apiSaveOutcome
  * @description Sidebar/web-app pass-through: save a call outcome to the master CRM.
- * @param {Object} payload  { record, notes, dashboardRow }
- * @returns {Object} library saveOutcome result
+ * @param {SaveOutcomePayload} payload  { record, notes, dashboardRow }
+ * @returns {SaveOutcomeResult} library saveOutcome result
  */
 function apiSaveOutcome(payload) {
   return MSCRM.saveOutcome(_ssId_(), payload);
@@ -375,9 +392,9 @@ function apiSaveOutcome(payload) {
  * @description Sidebar/web-app pass-through: prepare a per-brand template email preview for a lead.
  * @param {string} brand  brand name
  * @param {string} key  template key
- * @param {Object} lead  lead record
- * @param {Object} [opts]  dialogue edits { editedText, addedText, subject }
- * @returns {Object} library prepareEmail result
+ * @param {LeadRecord} lead  lead record
+ * @param {EmailOptions} [opts]  dialogue edits { editedText, addedText, subject }
+ * @returns {PreparedEmail} library prepareEmail result
  */
 function apiPrepareEmail(brand, key, lead, opts) {
   return MSCRM.prepareEmail(_ssId_(), brand, key, lead, opts);
@@ -387,10 +404,10 @@ function apiPrepareEmail(brand, key, lead, opts) {
  * @description Sidebar/web-app pass-through: send a per-brand template email (duplicate-guarded by token).
  * @param {string} brand  brand name
  * @param {string} key  template key
- * @param {Object} lead  lead record
+ * @param {LeadRecord} lead  lead record
  * @param {string} token  duplicate-send guard token
- * @param {Object} [opts]  dialogue edits { editedText, addedText, subject }
- * @returns {Object} library sendEmail result
+ * @param {EmailOptions} [opts]  dialogue edits { editedText, addedText, subject }
+ * @returns {SendEmailResult} library sendEmail result
  */
 function apiSendEmail(brand, key, lead, token, opts) {
   return MSCRM.sendEmail(_ssId_(), brand, key, lead, token, opts);
@@ -404,7 +421,7 @@ function apiListAliases() { return MSCRM.listAliases(); }
 /**
  * @function apiCompile
  * @description Dialogue pass-through: compile feeder leads into the Lead Compiler.
- * @returns {Object} library compileLeads result
+ * @returns {CompileResult} library compileLeads result
  */
 function apiCompile() { return MSCRM.compileLeads(_ssId_()); }
 
@@ -413,9 +430,10 @@ function apiCompile() { return MSCRM.compileLeads(_ssId_()); }
 /**
  * @function setupWorkingFromEditor
  * @description Editor-runnable working-sheet setup bypassing dialogue RPC, keeping whatever brands are already in the USER_BRANDS setting; run from the Apps Script editor if google.script.run calls fail (HTTP 404).
- * @returns {Object} library runSetup result
+ * @returns {SetupResult} library runSetup result
  */
 function setupWorkingFromEditor() {
+  /** @type {SettingsMap} */
   var settings = {};
   try { settings = apiGetSettings(); } catch (e) {}
   return apiRunSetup('working',
@@ -426,9 +444,11 @@ function setupWorkingFromEditor() {
  * @function openMapHeaders
  * @description Opens the Map source headers dialogue as a template, optionally flagging it to compile automatically after mappings are saved.
  * @param {boolean} [autoCompile]  compile right after Save when true
+ * @returns {void}
  */
 function openMapHeaders(autoCompile) {
-  var tpl = HtmlService.createTemplateFromFile('MapHeadersDialogue');
+  // HtmlTemplate is a property bag: dialogue code reads tpl.autoCompile.
+  var tpl = /** @type {any} */ (HtmlService.createTemplateFromFile('MapHeadersDialogue'));
   tpl.autoCompile = autoCompile === true;
   SpreadsheetApp.getUi().showModalDialog(
     tpl.evaluate().setWidth(560).setHeight(620),
@@ -437,7 +457,7 @@ function openMapHeaders(autoCompile) {
 /**
  * @function apiHeaderMappingState
  * @description Dialogue pass-through: source headers, current mappings, and suggestions for the mapping dialogue.
- * @returns {Object} library getHeaderMappingState result
+ * @returns {HeaderMappingState} library getHeaderMappingState result
  */
 function apiHeaderMappingState() {
   return MSCRM.getHeaderMappingState(_ssId_());
@@ -445,8 +465,8 @@ function apiHeaderMappingState() {
 /**
  * @function apiSaveHeaderMappings
  * @description Dialogue pass-through: save owner-chosen header mappings to the Field Map.
- * @param {Array<Object>} mappings  [{ tab, sourceField, crmField }]
- * @returns {Object} library saveHeaderMappings result
+ * @param {FieldMapping[]} mappings  [{ tab, sourceField, crmField }]
+ * @returns {SaveMappingsResult} library saveHeaderMappings result
  */
 function apiSaveHeaderMappings(mappings) {
   return MSCRM.saveHeaderMappings(_ssId_(), mappings);
@@ -455,6 +475,7 @@ function apiSaveHeaderMappings(mappings) {
 /**
  * @function menuPrepareFeeder
  * @description Menu action (Maintenance): prepares feeder source tabs (Import? checkboxes + Status) and explains the tick-then-compile flow.
+ * @returns {void}
  */
 function menuPrepareFeeder() {
   MSCRM.prepareFeeder(_ssId_());
@@ -467,6 +488,7 @@ function menuPrepareFeeder() {
 /**
  * @function menuPrepareWorking
  * @description Menu action (Maintenance): prepares the working sheet and points at the Dashboard Header Location table in Settings.
+ * @returns {void}
  */
 function menuPrepareWorking() {
   MSCRM.prepareWorking(_ssId_());
@@ -478,6 +500,7 @@ function menuPrepareWorking() {
 /**
  * @function menuRebuildDashboard
  * @description Menu action (Maintenance): rebuilds the Action Dashboard form from the Dashboard Header Location table and reports placed/skipped fields and the queue start row.
+ * @returns {void}
  */
 function menuRebuildDashboard() {
   var res = MSCRM.rebuildDashboardForm(_ssId_());

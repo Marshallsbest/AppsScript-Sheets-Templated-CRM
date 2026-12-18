@@ -3,6 +3,7 @@
  * Source tabs + Field Map -> Lead Compiler (headers identical to
  * the master CRM tab) -> brand page on the working sheet.
  * Compiler rule: a lead already in Already Added never reappears.
+ * @returns {void}
  */
 
 /**
@@ -42,6 +43,7 @@ function setupFeederTabs(ss) {
  * @function prepareSourceTabs
  * @description Gives every source tab Import? checkboxes (column A) and a Status column (column B), inserting the two columns when missing, and defaults data rows with no status to Not imported. The owner ticks which leads compile; compile writes the status back.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
+ * @returns {void}
  */
 function prepareSourceTabs(ss) {
   var fm = _sheet_(ss, 'Field Map');
@@ -85,6 +87,7 @@ function prepareSourceTabs(ss) {
 
 /* Starter headers per source tab, matching the Field Map aliases.
  * Paste a real export over them freely; compile maps by name. */
+/** @type {SourceTabHeaders} */
 var SOURCE_TAB_HEADERS = {
   'Meta Leads': ['full_name', 'business_name', 'phone_number',
     'email', 'city', 'state', 'country', 'industry', 'website',
@@ -102,6 +105,7 @@ var SOURCE_TAB_HEADERS = {
  * one row per CRM field down column A. Each cell holds the source
  * column name(s) in that sheet mapping to the CRM field
  * (comma-separated aliases allowed). Blank = not supplied. */
+/** @type {FieldMapAliases} */
 var FIELD_MAP_ALIASES = {
   'Customer Name': 'full_name, Full Name',
   'Company Name': 'business_name, Company Name, company_name',
@@ -119,11 +123,13 @@ var FIELD_MAP_ALIASES = {
  * @function ensureFieldMapGrid
  * @description Builds/repairs the Field Map grid (source tabs across the top, one CRM field per row down column A): adds missing CRM-field rows and source columns to an existing grid, migrates the old Source Tab | Source Field | CRM Field layout preserving every mapping, or seeds fresh from the starter aliases.
  * @param {GoogleAppsScript.Spreadsheet.Sheet} fm  the Field Map sheet
+ * @returns {void}
  */
 function ensureFieldMapGrid(fm) {
   var headers = _headers_(fm);
   if (headers[0] === 'CRM Field') {
     // Grid exists: add any missing CRM-field rows / source columns.
+    /** @type {Object.<string, boolean>} */
     var have = {};
     _rows_(fm).forEach(function (r) { have[_norm_(r[0])] = true; });
     var nextRow = Math.max(fm.getLastRow(), 1) + 1;
@@ -140,6 +146,7 @@ function ensureFieldMapGrid(fm) {
   }
   // Migrate old Source Tab | Source Field | CRM Field layout,
   // preserving every mapping, or seed fresh.
+  /** @type {Object.<string, Object.<string, string[]>>} */
   var carried = {}; // tab -> crmField -> [sourceFields]
   if (headers[0] === 'Source Tab') {
     _rows_(fm).forEach(function (r) {
@@ -173,10 +180,11 @@ function ensureFieldMapGrid(fm) {
  * @description Reads one source tab column of the Field Map into a source-field (lower-case) to CRM-field map, expanding comma-separated aliases.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
  * @param {string} sourceTab  source tab name
- * @returns {Object} map of lower-case source field to CRM field
+ * @returns {SourceFieldMap} map of lower-case source field to CRM field
  */
 function _fieldMapFor_(ss, sourceTab) {
   var fm = _sheet_(ss, 'Field Map');
+  /** @type {SourceFieldMap} */
   var map = {}; // source field (lower) -> CRM field
   if (!fm) return map;
   var headers = _headers_(fm);
@@ -200,7 +208,7 @@ function _fieldMapFor_(ss, sourceTab) {
  * @function _brandPrefix_
  * @description Derives the Customer Number prefix for a brand: first four letters, upper-case (LEAD when the brand has no letters).
  * @param {string} brand  brand name
- * @returns {string} the prefix, e.g. VITA
+ * @returns {string} the prefix, e.g. BRAN for Brand 1
  */
 function _brandPrefix_(brand) {
   var letters = _norm_(brand).replace(/[^A-Za-z]/g, '').toUpperCase();
@@ -211,7 +219,7 @@ function _brandPrefix_(brand) {
  * @description Finds the next Customer Number for the brand by scanning Lead Compiler and Already Added for the highest numeric suffix (floor 1000).
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
  * @param {string} brand  brand name
- * @returns {Object} { prefix, next }
+ * @returns {CustomerNumbering} { prefix, next }
  */
 function _nextCustomerNumber_(ss, brand) {
   var prefix = _brandPrefix_(brand);
@@ -231,7 +239,7 @@ function _nextCustomerNumber_(ss, brand) {
 /**
  * @function _leadIdentity_
  * @description Builds a duplicate-detection identity for a lead record: email first, then phone digits, then company/customer name.
- * @param {Object} rec  lead record keyed by CRM field
+ * @param {LeadRecord} rec  lead record keyed by CRM field
  * @returns {string} identity key
  */
 function _leadIdentity_(rec) {
@@ -245,9 +253,10 @@ function _leadIdentity_(rec) {
  * @function _existingIdentities_
  * @description Collects the identities (and Customer Numbers) of every lead already in Lead Compiler, Already Added, or Flagged Leads, so compile never duplicates or resurrects a taken lead.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
- * @returns {Object} set of identity keys already present
+ * @returns {IdentitySet} set of identity keys already present
  */
 function _existingIdentities_(ss) {
+  /** @type {IdentitySet} */
   var seen = {};
   ['Lead Compiler', 'Already Added', 'Flagged Leads'].forEach(
     function (name) {
@@ -255,6 +264,7 @@ function _existingIdentities_(ss) {
       if (!sh) return;
       var map = _headerMap_(_headers_(sh));
       _rows_(sh).forEach(function (r) {
+        /** @type {LeadRecord} */
         var rec = {};
         CRM_HEADERS.forEach(function (h) {
           rec[h] = map[h] != null ? r[map[h]] : '';
@@ -272,7 +282,7 @@ function _existingIdentities_(ss) {
  * @function compileLeads
  * @description Compiles ticked source-tab leads through the Field Map into the Lead Compiler: brand stamped automatically, Lead Source set to the source tab, Industry filled from source or Unassigned, excluded industries flagged instead of compiled, duplicates skipped, unmapped headers become new CRM fields (never dropped), and each source row Status written back (Imported / Flagged / Duplicate / Not imported).
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
- * @returns {Object} { ok, brand, compiled, flagged, skippedDuplicates, newFields }, or { ok:false, message }
+ * @returns {CompileResult} { ok, brand, compiled, flagged, skippedDuplicates, newFields }, or { ok:false, message }
  */
 function compileLeads(spreadsheetId) {
   var ss = _ss_(spreadsheetId);
@@ -284,18 +294,26 @@ function compileLeads(spreadsheetId) {
     .map(_key_);
   var seen = _existingIdentities_(ss);
   var numbering = _nextCustomerNumber_(ss, brand);
-  var compiler = _sheet_(ss, 'Lead Compiler');
-  var flagged = _sheet_(ss, 'Flagged Leads');
-  var toCompile = [], toFlag = [], skipped = 0;
+  // setupFeederTabs above ensures both tabs exist.
+  var compiler = /** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (_sheet_(ss, 'Lead Compiler'));
+  var flagged = /** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (_sheet_(ss, 'Flagged Leads'));
+  /** @type {SheetRow[]} */
+  var toCompile = [];
+  /** @type {SheetRow[]} */
+  var toFlag = [];
+  var skipped = 0;
+  /** @type {string[]} */
   var newFields = [];
 
-  var fmHeaders = _headers_(_sheet_(ss, 'Field Map'));
+  var fmHeaders = _headers_(/** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (_sheet_(ss, 'Field Map')));
   var sourceTabs = BLUEPRINTS.feeder.sourceTabs.slice();
   fmHeaders.slice(1).forEach(function (tab) {
     if (tab && sourceTabs.indexOf(tab) < 0) sourceTabs.push(tab);
   });
   sourceTabs.forEach(function (tab) {
-    var sh = _sheet_(ss, tab);
+    // Cast: the guard below handles a missing tab at runtime;
+    // the cast keeps null-narrowing inside the row closure.
+    var sh = /** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (_sheet_(ss, tab));
     if (!sh || sh.getLastRow() < 2) return;
     var headers = _headers_(sh);
     var map = _fieldMapFor_(ss, tab);
@@ -326,6 +344,7 @@ function compileLeads(spreadsheetId) {
         }
         return;
       }
+      /** @type {LeadRecord} */
       var rec = {};
       CRM_HEADERS.concat(newFields).forEach(function (h) {
         rec[h] = '';
@@ -390,7 +409,7 @@ function compileLeads(spreadsheetId) {
  * @description Takes a lead off the Lead Compiler by Customer Number (called from the working sheet when its brand-page checkbox is ticked): appends the row to Already Added in full CRM form and deletes it from the compiler, so it never reappears.
  * @param {string} feederSpreadsheetId  ID of this feeder spreadsheet
  * @param {string} customerNumber  Customer Number of the lead to take
- * @returns {Array|null} the moved row values, or null when not found
+ * @returns {SheetRow|null} the moved row values, or null when not found
  */
 function takeLeadFromCompiler(feederSpreadsheetId, customerNumber) {
   var ss = _ss_(feederSpreadsheetId);
@@ -421,10 +440,11 @@ function takeLeadFromCompiler(feederSpreadsheetId, customerNumber) {
  * @function feederStatus
  * @description Counts feeder rows for the status dialogue: brand, leads on the compiler, Already Added, and Flagged.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
- * @returns {Object} { brand, compiler, alreadyAdded, flagged }
+ * @returns {FeederStatus} { brand, compiler, alreadyAdded, flagged }
  */
 function feederStatus(spreadsheetId) {
   var ss = _ss_(spreadsheetId);
+  /** @param {string} name @returns {number} */
   function count(name) {
     var sh = _sheet_(ss, name);
     return sh ? Math.max(sh.getLastRow() - 1, 0) : 0;
@@ -463,13 +483,15 @@ function _suggestCrmField_(sourceField) {
  * @function getHeaderMappingState
  * @description Returns the header-mapping dialogue state: every source tab with its headers, current mapping, and suggested CRM field, plus the CRM field list. User-driven mapping (Luke, Dec 15): the owner pastes whatever headers a lead source has and maps each one; re-running adapts to new/renamed headers.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
- * @returns {Object} { tabs: [{ tab, headers: [{ name, mappedTo, suggestion }] }], crmFields }
+ * @returns {HeaderMappingState} { tabs: [{ tab, headers: [{ name, mappedTo, suggestion }] }], crmFields }
  */
 function getHeaderMappingState(spreadsheetId) {
   var ss = _ss_(spreadsheetId);
   setupFeederTabs(ss);
-  var fm = _sheet_(ss, 'Field Map');
+  // setupFeederTabs above ensures the Field Map exists.
+  var fm = /** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (_sheet_(ss, 'Field Map'));
   var fmHeaders = _headers_(fm);
+  /** @type {SourceTabMapping[]} */
   var tabs = [];
   var sourceNames = BLUEPRINTS.feeder.sourceTabs.slice();
   fmHeaders.slice(1).forEach(function (tab) {
@@ -501,12 +523,13 @@ function getHeaderMappingState(spreadsheetId) {
  * @function saveHeaderMappings
  * @description Saves owner-chosen header mappings into the Field Map grid: removes each source field from every row of its tab column, then adds it to the chosen CRM field row (creating the row for a new field). A blank CRM field leaves the header unmapped/ignored.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
- * @param {Array<Object>} mappings  [{ tab, sourceField, crmField }]
- * @returns {Object} { ok, saved }
+ * @param {FieldMapping[]} mappings  [{ tab, sourceField, crmField }]
+ * @returns {SaveMappingsResult} { ok, saved }
  */
 function saveHeaderMappings(spreadsheetId, mappings) {
   var ss = _ss_(spreadsheetId);
-  var fm = _sheet_(ss, 'Field Map');
+  // Callers run setup/compile first, which ensures the Field Map.
+  var fm = /** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (_sheet_(ss, 'Field Map'));
   ensureFieldMapGrid(fm);
   (mappings || []).forEach(function (m) {
     var tab = _norm_(m.tab), sf = _norm_(m.sourceField);
@@ -557,7 +580,7 @@ function saveHeaderMappings(spreadsheetId, mappings) {
  * @function prepareFeeder
  * @description Bound-callable feeder preparation (also runs inside setup/compile): builds feeder tabs, hides working-sheet tabs carried over from the template copy (nothing deleted), and clears any Dashboard Header Location table wrongly seeded into feeder Settings.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
- * @returns {Object} { ok }
+ * @returns {OkResult} { ok }
  */
 function prepareFeeder(spreadsheetId) {
   var ss = _ss_(spreadsheetId);

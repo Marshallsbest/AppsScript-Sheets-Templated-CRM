@@ -1,0 +1,36 @@
+{
+  // Type-check only (no emit, no build step): Apps Script runs the
+  // plain JS in next/library + next/template as-is. checkJs makes tsc
+  // verify the JSDoc @param/@returns annotations against the code.
+  // Run: tools/node_modules/.bin/tsc -p tsconfig.json
+  // (install once: cd tools && npm install --save-dev typescript
+  //  @types/google-apps-script — tools/ is gitignored.)
+  "compilerOptions": {
+    "target": "ES2020",
+    "lib": ["ES2020"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": true,
+    "forceConsistentCasingInFileNames": true,
+    "types": ["google-apps-script"],
+    "typeRoots": ["./tools/node_modules/@types"]
+  },
+  "include": [
+    "next/library/**/*.js",
+    "next/template/**/*.js",
+    "types/**/*.d.ts"
+  ],
+  "exclude": [
+    // Byte-identical copy of next/template (except .clasp.json):
+    // including it would double-declare every bound function.
+    // Keep it in sync by copying template edits across.
+    "next/feeder-brand-1",
+    // Previous single-brand baseline; untouched by vNext work.
+    "bound",
+    "library",
+    "tools"
+  ]
+}

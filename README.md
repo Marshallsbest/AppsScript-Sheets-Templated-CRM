@@ -11,7 +11,9 @@ serves any brand set, and a copy can be handed to another rep
 who enters their own brands.
 
 Design record: `SPEC.md`. Starter email templates:
-`email-templates/`.
+`email-templates/`. Canonical domain language:
+[`GLOSSARY.md`](GLOSSARY.md). Architecture decisions:
+[`docs/adr/`](docs/adr/README.md).
 
 ## The two roles
 
@@ -242,6 +244,41 @@ CLI) instead of copy-pasting into the editor:
 - Syntax-check edited JS with `node --check` before pushing;
   commit locally with git (`tools/` is gitignored; the clasp
   token lives outside the repo and is never committed).
+- Type-check the JSDoc before pushing:
+  `tools/node_modules/.bin/tsc -p tsconfig.json`
+  (install once: `cd tools && npm install --save-dev typescript
+  @types/google-apps-script`). Data models are the `@typedef`s
+  in `next/library/Types.js` (comments only, no runtime code);
+  `types/mscrm.d.ts` declares the bound projects' `MSCRM`
+  library symbol for the checker and is never pushed. New
+  functions get typed JSDoc (`@param`/`@returns`) using those
+  typedefs, and a new shape gets a typedef in Types.js. The
+  check covers `next/library/` + `next/template/`;
+  `next/feeder-brand-1/` is excluded as a byte-identical copy
+  (keep it in sync when template files change).
+- Unit tests live in `tests/` (outside the clasp folders, so
+  nothing test-related is ever pushed to Apps Script) and run on
+  Node's built-in test runner — no extra dependencies:
+
+  ```
+  node --test tests/*.test.js
+  ```
+
+  One test file per library module (`shared` / `feeder` /
+  `working` / `blueprints`) plus `template` for the bound
+  scripts. `tests/helpers/harness.js` evaluates the real source
+  files in a `vm` context against in-memory mocks of the Apps
+  Script services (SpreadsheetApp grid, DriveApp, GmailApp,
+  CalendarApp, Tasks, HtmlService/Ui, Session, Utilities,
+  PropertiesService, LockService, ScriptApp); its header comment
+  states what the mocks do and do not model (formulas are stored,
+  not calculated; HTML dialogue client JS is not run).
+  `tests/coverage.test.js` fails the suite when a function has no
+  test naming it.
+- **Definition of done:** a new function means a new unit test
+  for it, typed JSDoc, and both checks green before commit or
+  deploy — `tools/node_modules/.bin/tsc -p tsconfig.json` and
+  `node --test tests/*.test.js`.
 
 ## Repo layout
 
@@ -255,4 +292,5 @@ next/
   template/           bound scripts + HTML dialogues
   feeder-brand-1/        live feeder bound copy (in sync)
 library/  bound/      previous system baseline clone
+tests/                unit tests (node --test; never pushed)
 ```

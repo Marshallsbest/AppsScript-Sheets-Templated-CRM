@@ -1,0 +1,34 @@
+/**
+ * Type-check-only declaration of the MSCRM library symbol.
+ *
+ * In a bound project, `MSCRM` is the shared library pinned in
+ * appsscript.json (userSymbol "MSCRM"); its functions are the
+ * globals defined in next/library/*.js. This file lives outside
+ * the clasp folders, so it is never pushed to Apps Script — it
+ * only lets tsc check the bound wrappers in next/template/
+ * against the real library signatures. Add a line here when a
+ * bound wrapper starts calling another library function.
+ */
+declare const MSCRM: {
+  authorizeScopes: typeof authorizeScopes;
+  compileLeads: typeof compileLeads;
+  connectFeeder: typeof connectFeeder;
+  createSheetFromTemplate: typeof createSheetFromTemplate;
+  feederStatus: typeof feederStatus;
+  filterBrandPage: typeof filterBrandPage;
+  getHeaderMappingState: typeof getHeaderMappingState;
+  getQueue: typeof getQueue;
+  getSettings: typeof getSettings;
+  handleBrandPageEdit: typeof handleBrandPageEdit;
+  listAliases: typeof listAliases;
+  prepareEmail: typeof prepareEmail;
+  prepareFeeder: typeof prepareFeeder;
+  prepareWorking: typeof prepareWorking;
+  rebuildDashboardForm: typeof rebuildDashboardForm;
+  regenerateBrandPages: typeof regenerateBrandPages;
+  runSetup: typeof runSetup;
+  saveHeaderMappings: typeof saveHeaderMappings;
+  saveOutcome: typeof saveOutcome;
+  sendEmail: typeof sendEmail;
+  updateToBlueprint: typeof updateToBlueprint;
+};

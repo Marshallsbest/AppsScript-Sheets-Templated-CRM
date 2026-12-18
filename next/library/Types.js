@@ -1,0 +1,444 @@
+/**
+ * Types.js — MS-CRM vNext data models (JSDoc typedefs only).
+ *
+ * This file contains comments only and no runtime code, so Apps
+ * Script tolerates it as an ordinary library file with zero
+ * behaviour change. A separate file (rather than a section of
+ * Blueprints.js) keeps the models in one place every module can
+ * reference; Blueprints.js stays pure configuration data.
+ * Terms follow GLOSSARY.md. Brands are settings values, never
+ * code: a brand is just a string (Brand 1, Brand 2, ...).
+ *
+ * Checked locally with: tools/node_modules/.bin/tsc -p tsconfig.json
+ * (see README, Development). New functions get typed JSDoc using
+ * these typedefs; add a typedef here when a new shape appears.
+ */
+
+/* ---- Cells, rows, records ---- */
+
+/**
+ * One spreadsheet cell value as getValues() returns it / setValues()
+ * accepts it: text, number, checkbox boolean, date, or empty.
+ * @typedef {string|number|boolean|Date|null} CellValue
+ */
+/**
+ * One spreadsheet row of cell values, in column order. Compiled
+ * leads travel in this shape between Lead Compiler, Already Added,
+ * Flagged Leads, the call queue, and the master CRM (same CRM
+ * headers everywhere, so no translation between stages).
+ * @typedef {CellValue[]} SheetRow
+ */
+/**
+ * A lead record: header-keyed row object, one property per CRM
+ * field (Customer Number, Brand, Industry, Lead Source, Phone,
+ * ...). The CRM field set is a superset — fields discovered at
+ * compile become real fields — so this is an index signature, not
+ * a fixed property list. Values are cell values; code normalizes
+ * with _norm_/_key_ before comparing.
+ * @typedef {Object.<string, CellValue>} LeadRecord
+ */
+/**
+ * A call-queue item: a lead record read off the Action Dashboard
+ * queue, values stringified, plus the 1-based dashboard row it
+ * came from (so save-outcome can remove exactly that row).
+ * @typedef {Object.<string, CellValue>} QueueItem
+ * @property {number} dashboardRow 1-based Action Dashboard row
+ */
+/**
+ * Header name to 0-based column index, first duplicate wins.
+ * @typedef {Object.<string, number>} HeaderMap
+ */
+/**
+ * Set of duplicate-detection identity keys already present
+ * (email / phone / name / Customer Number keys from
+ * _leadIdentity_); presence means the lead already exists.
+ * @typedef {Object.<string, boolean>} IdentitySet
+ */
+
+/* ---- Roles, blueprints, seed configuration ---- */
+
+/**
+ * Sheet role: which of the two jobs a template copy does.
+ * A property of a spreadsheet, never of a lead.
+ * @typedef {'working'|'feeder'} SheetRole
+ */
+/**
+ * Working-sheet blueprint: tabs every working sheet carries, plus
+ * one generated brand page per brand in the brand list.
+ * @typedef {Object} WorkingBlueprint
+ * @property {string[]} tabs tab names ensured on setup/update
+ * @property {boolean} brandPagePerBrand generate a brand page per brand
+ */
+/**
+ * Feeder-sheet blueprint: tabs every feeder carries, and which of
+ * them are lead source tabs (raw leads, one category/route each).
+ * @typedef {Object} FeederBlueprint
+ * @property {string[]} tabs tab names ensured on setup/update
+ * @property {string[]} sourceTabs lead source tab names
+ */
+/**
+ * Tab inventories per role, as read from Blueprints.js.
+ * @typedef {Object} Blueprints
+ * @property {WorkingBlueprint} working
+ * @property {FeederBlueprint} feeder
+ */
+/**
+ * Seed dropdown lists by list name. Values are mostly text; the
+ * follow-up durations list seeds numbers (hours), read back from
+ * the sheet as text and coerced with Number() where used.
+ * @typedef {Object.<string, Array<string|number>>} SeedLists
+ */
+/**
+ * One Settings seed row: [key, default value, copy-on-transfer].
+ * Copy = carries over when the sheet is sent to another rep.
+ * @typedef {[string, string, boolean]} SettingsSeedRow
+ */
+/**
+ * One working-hours seed row:
+ * [day, start of day, lunch start, lunch stop, end of day],
+ * times as HH:MM text, blank when the day is not worked.
+ * @typedef {[string, string, string, string, string]} WorkingHoursRow
+ */
+/**
+ * One call-length seed row: [HH:MM length, reserved/ticked].
+ * @typedef {[string, boolean]} CallLengthRow
+ */
+/**
+ * One Dashboard Header Location seed row:
+ * [field, A1 location of its header, value direction].
+ * Working sheet only; the owner edits it in Settings.
+ * @typedef {[string, string, string]} DashboardHeaderLocationRow
+ */
+/**
+ * Starter headers per source tab, by source tab name.
+ * @typedef {Object.<string, string[]>} SourceTabHeaders
+ */
+/**
+ * Starter Field Map aliases: CRM field to comma-separated source
+ * header names that supply it.
+ * @typedef {Object.<string, string>} FieldMapAliases
+ */
+
+/* ---- Settings ---- */
+
+/**
+ * Settings key/value map as read from the Settings sheet
+ * (SHEET_ROLE, USER_BRANDS, FEEDER_BRAND, ...). Values are
+ * trimmed strings; absent keys read as undefined, so callers
+ * fall back with || ''.
+ * @typedef {Object.<string, string>} SettingsMap
+ */
+/**
+ * Working-hours window for one day, minutes after midnight;
+ * null where the table cell is blank/unparseable.
+ * @typedef {Object} DayHours
+ * @property {number|null} start start of day
+ * @property {number|null} lunchStart lunch start
+ * @property {number|null} lunchStop lunch stop
+ * @property {number|null} end end of day
+ */
+/**
+ * Working hours by day name (Monday, Tuesday, ...).
+ * @typedef {Object.<string, DayHours>} WorkingHours
+ */
+/**
+ * A booked/free follow-up slot: ISO start/end plus its length.
+ * @typedef {Object} FollowUpSlot
+ * @property {string} start ISO date/time
+ * @property {string} end ISO date/time
+ * @property {number} minutes slot length in minutes
+ */
+
+/* ---- Setup and creation ---- */
+
+/**
+ * First-open setup options. Brands are the owner's list (entered
+ * at setup); a feeder also names its own brand and its working
+ * sheet. wipe clears data to headers first (transfer to a new rep).
+ * @typedef {Object} SetupOptions
+ * @property {string|string[]} [brands] brand list (comma-separated or array)
+ * @property {string} [feederBrand] this feeder's brand (feeder role)
+ * @property {string} [workingSheetUrl] working sheet URL (feeder role)
+ * @property {boolean} [wipe] clear data to headers before setup
+ */
+/**
+ * Create-sheet-from-template options.
+ * @typedef {Object} CreateSheetOptions
+ * @property {string|string[]} [brands] brand list for the new sheet
+ * @property {string} [feederBrand] brand when creating a feeder
+ */
+/**
+ * Result of runSetup.
+ * @typedef {Object} SetupResult
+ * @property {boolean} ok
+ * @property {SheetRole} role role the sheet was set up as
+ * @property {string} url spreadsheet URL
+ */
+/**
+ * Result of createSheetFromTemplate.
+ * @typedef {Object} CreateSheetResult
+ * @property {boolean} ok
+ * @property {string} id new spreadsheet ID
+ * @property {string} url new spreadsheet URL
+ * @property {SheetRole} role role the new sheet was set up as
+ */
+/**
+ * Result of updateToBlueprint; message instead of role/blueprint
+ * when no role is set yet.
+ * @typedef {Object} BlueprintUpdateResult
+ * @property {boolean} ok
+ * @property {string} [role] sheet role that was updated
+ * @property {string} [blueprint] blueprint version stamped
+ * @property {string} [message] why it could not update
+ */
+/**
+ * Result of authorizeScopes.
+ * @typedef {Object} AuthorizeResult
+ * @property {boolean} ok
+ * @property {string} email authorized account email
+ * @property {string[]} aliases Gmail Send-mail-as aliases
+ */
+/**
+ * Bare success result (prepareFeeder / prepareWorking).
+ * @typedef {Object} OkResult
+ * @property {boolean} ok
+ */
+
+/* ---- Feeder: field map, compile, status ---- */
+
+/**
+ * One source tab's Field Map column read as a lookup: lower-case
+ * source header name to the CRM field it supplies.
+ * @typedef {Object.<string, string>} SourceFieldMap
+ */
+/**
+ * One owner-chosen header mapping from the mapping dialogue.
+ * A blank crmField leaves the header unmapped/ignored; a new
+ * crmField name becomes a real CRM field (import all fields).
+ * @typedef {Object} FieldMapping
+ * @property {string} tab source tab name
+ * @property {string} sourceField header text as pasted
+ * @property {string} crmField CRM field it supplies, or blank
+ */
+/**
+ * One source header in the mapping dialogue state, with its
+ * current mapping and the suggested CRM field.
+ * @typedef {Object} HeaderMappingInfo
+ * @property {string} name header text as pasted
+ * @property {string} mappedTo CRM field it currently supplies, or ''
+ * @property {string} suggestion suggested CRM field, or ''
+ */
+/**
+ * One source tab in the mapping dialogue state.
+ * @typedef {Object} SourceTabMapping
+ * @property {string} tab source tab name
+ * @property {HeaderMappingInfo[]} headers its mappable headers
+ */
+/**
+ * Header-mapping dialogue state: every source tab plus the CRM
+ * field list to map into.
+ * @typedef {Object} HeaderMappingState
+ * @property {SourceTabMapping[]} tabs
+ * @property {string[]} crmFields
+ */
+/**
+ * Result of saveHeaderMappings.
+ * @typedef {Object} SaveMappingsResult
+ * @property {boolean} ok
+ * @property {number} saved number of mappings submitted
+ */
+/**
+ * Customer Number generator state: brand prefix plus next number.
+ * @typedef {Object} CustomerNumbering
+ * @property {string} prefix brand prefix, e.g. BRAN for Brand 1
+ * @property {number} next next numeric suffix to assign
+ */
+/**
+ * Result of compileLeads. Counts/newFields on success; message
+ * when the feeder brand is not set.
+ * @typedef {Object} CompileResult
+ * @property {boolean} ok
+ * @property {string} [brand] feeder brand stamped on compiled leads
+ * @property {number} [compiled] leads placed on the Lead Compiler
+ * @property {number} [flagged] leads flagged by an exclusion
+ * @property {number} [skippedDuplicates] duplicates skipped
+ * @property {string[]} [newFields] CRM fields created from new headers
+ * @property {string} [message] why compile could not run
+ */
+/**
+ * Feeder row counts for the status dialogue.
+ * @typedef {Object} FeederStatus
+ * @property {string} brand feeder brand, '' when unset
+ * @property {number} compiler leads on the Lead Compiler
+ * @property {number} alreadyAdded taken leads in Already Added
+ * @property {number} flagged leads in Flagged Leads
+ */
+
+/* ---- Working sheet: brand pages, queue, save ---- */
+
+/**
+ * Result of connectFeeder. note carries the one-time Allow-access
+ * instruction on success; message on a bad address.
+ * @typedef {Object} ConnectFeederResult
+ * @property {boolean} ok
+ * @property {string} [brand] brand connected
+ * @property {string} [url] feeder spreadsheet URL saved
+ * @property {string} [note] instruction for the owner
+ * @property {string} [message] why it could not connect
+ */
+/**
+ * Result of regenerateBrandPages.
+ * @typedef {Object} RegenerateResult
+ * @property {boolean} ok
+ * @property {string[]} brands brand pages regenerated
+ */
+/**
+ * Result of handleBrandPageEdit when a tick took a lead
+ * (null when the edit was not a lead tick).
+ * @typedef {Object} BrandPageEditResult
+ * @property {boolean} ok
+ * @property {string} customerNumber taken lead's Customer Number
+ * @property {boolean} movedToAlreadyAdded feeder row moved to Already Added
+ */
+/**
+ * Result of filterBrandPage: applied filter, cleared filter, or
+ * message when the page/field is unknown.
+ * @typedef {Object} FilterResult
+ * @property {boolean} ok
+ * @property {string} [field] field filtered on
+ * @property {string} [value] exact value shown
+ * @property {boolean} [cleared] filter was cleared
+ * @property {string} [message] why it could not filter
+ */
+/**
+ * Dropdown lists served with the calling queue. Values come from
+ * Settings list columns (text); see SeedLists for the seed shape.
+ * @typedef {Object} QueueLists
+ * @property {Array<string|number>} status Status options
+ * @property {Array<string|number>} followUp Follow-up options
+ * @property {Array<string|number>} newStatus New Status options
+ * @property {Array<string|number>} info Info to be sent
+ * @property {Array<string|number>} industries Industries
+ */
+/**
+ * Calling-queue payload for the sidebar/web app.
+ * @typedef {Object} QueueResult
+ * @property {QueueItem[]} items taken leads awaiting a call
+ * @property {string[]} brands brand list from Settings
+ * @property {QueueLists} lists dropdown lists
+ * @property {string[]} templateKeys generic template keys
+ */
+/**
+ * Save-outcome payload from the calling form: the worked lead
+ * record, the call note, and its dashboard queue row.
+ * @typedef {Object} SaveOutcomePayload
+ * @property {LeadRecord} [record] lead record with outcome fields
+ * @property {string} [notes] call note, dated into a Notes slot
+ * @property {number} [dashboardRow] queue row to remove after saving
+ */
+/**
+ * Result of saveOutcome; booking is the follow-up slot booked,
+ * or null when no follow-up was picked/free.
+ * @typedef {Object} SaveOutcomeResult
+ * @property {boolean} ok
+ * @property {number} crmRow master CRM row written (1-based)
+ * @property {FollowUpSlot|null} booking booked follow-up slot
+ */
+
+/* ---- Email ---- */
+
+/**
+ * One Template Links row (Settings W:Z): a brand's template file
+ * for one generic template key, with its subject. Same keys for
+ * every brand; the variant sent follows the lead's Brand.
+ * @typedef {Object} TemplateLink
+ * @property {string} brand brand the template belongs to
+ * @property {string} key template key, e.g. Introduction
+ * @property {string} link Drive link to the template file, or ''
+ * @property {string} subject subject line (placeholders unfilled)
+ */
+/**
+ * Placeholder values for template filling, by placeholder name
+ * (BRAND, FIRST_NAME, SALON_NAME, BOOKING_LINK, ...).
+ * @typedef {Object.<string, string>} PlaceholderValues
+ */
+/**
+ * Email dialogue edits for one send only; the stored template is
+ * never changed. editedText replaces the template body text
+ * below the header, addedText is inserted after the header,
+ * subject overrides the template subject.
+ * @typedef {Object} EmailOptions
+ * @property {string} [editedText] replacement body text
+ * @property {string} [addedText] text inserted after the header
+ * @property {string} [subject] subject override
+ */
+/**
+ * A prepared per-brand template email, placeholders filled,
+ * sender chosen by the lead's Brand alias.
+ * @typedef {Object} PreparedEmail
+ * @property {string} to lead email address, '' when none
+ * @property {string} from sender address (brand alias or account)
+ * @property {string} subject filled subject line
+ * @property {string} htmlBody full HTML body as it will send
+ * @property {string} textBody plain-text part
+ * @property {string} editableText body text below the header, for editing
+ * @property {string} brand lead's brand
+ * @property {string} key template key
+ */
+/**
+ * Result of sendEmail; duplicate marks a send blocked by the
+ * duplicate-send token.
+ * @typedef {Object} SendEmailResult
+ * @property {boolean} ok
+ * @property {string} [to] address sent to
+ * @property {string} [from] sender address used
+ * @property {string} [subject] subject sent
+ * @property {boolean} [duplicate] blocked as a duplicate send
+ * @property {string} [message] why it did not send
+ */
+
+/* ---- Action Dashboard form ---- */
+
+/**
+ * A parsed A1 cell reference, 1-based.
+ * @typedef {Object} CellPosition
+ * @property {number} row 1-based row
+ * @property {number} col 1-based column
+ */
+/**
+ * Direction of a dashboard field's value cell from its header.
+ * @typedef {'UP'|'DOWN'|'LEFT'|'RIGHT'} FieldDirection
+ */
+/**
+ * One Dashboard Header Location entry as read from Settings:
+ * field name, its header cell, and where its value cell sits.
+ * pos is null when the location is not a cell reference (the
+ * field is then skipped by the form builder and reported).
+ * @typedef {Object} DashboardField
+ * @property {string} field field/header name
+ * @property {string} ref A1 location text as entered
+ * @property {CellPosition|null} pos parsed location, or null
+ * @property {FieldDirection} direction value-cell direction
+ */
+/**
+ * Result of buildDashboardForm. skipped lists fields with no
+ * cell location or colliding with another field's value cell.
+ * @typedef {Object} DashboardBuildResult
+ * @property {boolean} ok
+ * @property {number} placed fields placed on the form
+ * @property {string[]} [skipped] fields skipped, with reasons
+ * @property {number} [queueRow] call-queue header row (1-based)
+ * @property {number} [queued] queue records preserved
+ */
+
+/* ---- Bound-script events ---- */
+
+/**
+ * Simple onEdit trigger event as the bound script uses it.
+ * value is the new cell value text ('TRUE' for a ticked
+ * checkbox); typed loosely because Apps Script may pass the
+ * boolean through for checkbox cells.
+ * @typedef {Object} SheetsEditEvent
+ * @property {GoogleAppsScript.Spreadsheet.Range} range edited range
+ * @property {string|boolean} [value] new value of the edited cell
+ */

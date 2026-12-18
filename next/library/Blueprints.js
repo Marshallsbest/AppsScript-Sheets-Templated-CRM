@@ -7,6 +7,7 @@
 var MSCRM_NEXT_VERSION = '2026-12-14-vnext-test-1';
 var BLUEPRINT_VERSION = '1';
 
+/** @type {string[]} */
 var CRM_HEADERS = [
   'Customer Number', 'Brand', 'Industry', 'Lead Source',
   'Customer Name', 'Company Name', 'Contact Name', 'Phone', 'Email',
@@ -17,6 +18,7 @@ var CRM_HEADERS = [
   'Occupation'
 ];
 
+/** @type {Blueprints} */
 var BLUEPRINTS = {
   working: {
     tabs: ['Action Dashboard', 'CRM', 'CRM Sync', 'Settings'],
@@ -32,6 +34,7 @@ var BLUEPRINTS = {
   }
 };
 
+/** @type {SeedLists} */
 var SEED_LISTS = {
   'Status options': ['-- In Progress --', 'Save to CRM', 'On Hold', 'Dropped'],
   'Follow-up options': ['-- None --', 'Callback in 2 hours',
@@ -60,12 +63,15 @@ var SEED_LISTS = {
 // getBrandIndustryExclusions(). Empty by default; the owner adds
 // a row for any brand/industry pair that must be flagged at import.
 
+/** @type {string[]} */
 var TEMPLATE_KEYS_B2B = ['Introduction', 'Voicemail Left',
   'General Info', 'Product 1', 'Product 2', 'About Us',
   'Website Info', 'Pricing', 'Follow-up 1', 'Follow-up 2',
   'Follow-up 3', 'Re-engagement'];
+/** @type {string[]} */
 var TEMPLATE_KEYS_RETAIL = ['Retail - General Info',
   'Retail - Product 1', 'Retail - Product 2'];
+/** @type {string[]} */
 var TEMPLATE_KEYS = TEMPLATE_KEYS_B2B.concat(TEMPLATE_KEYS_RETAIL);
 
 // Template keys are the same titles for every brand (the variant
@@ -75,6 +81,7 @@ var TEMPLATE_KEYS = TEMPLATE_KEYS_B2B.concat(TEMPLATE_KEYS_RETAIL);
 // rows in the Settings Template Links table (W:Z), which
 // seedTemplateLinks preserves.
 
+/** @type {WorkingHoursRow[]} */
 var WORKING_HOURS_DEFAULTS = [
   ['Monday', '09:00', '12:00', '13:00', '17:00'],
   ['Tuesday', '09:00', '12:00', '13:00', '17:00'],
@@ -84,12 +91,14 @@ var WORKING_HOURS_DEFAULTS = [
   ['Saturday', '', '', '', ''],
   ['Sunday', '', '', '', '']
 ];
+/** @type {CallLengthRow[]} */
 var CALL_LENGTH_DEFAULTS = [
   ['00:15', false], ['00:30', true], ['00:45', false], ['01:00', false]
 ];
 
 // Settings key/value seed: [key, defaultValue, copyByDefault]
 // Copy = carries over when the sheet is sent to another salesperson.
+/** @type {SettingsSeedRow[]} */
 var SETTINGS_SEED = [
   ['SHEET_ROLE', '', false],
   ['SETUP_COMPLETE', 'FALSE', false],
@@ -118,6 +127,7 @@ var SETTINGS_SEED = [
  * CRM-Main Setup (V:X), Dec 15 2026: which form field sits in
  * which Action Dashboard cell, value direction. Seeded into
  * Settings (AD:AF) where the owner edits it. */
+/** @type {DashboardHeaderLocationRow[]} */
 var DASHBOARD_HEADER_LOCATION = [
   ["Full name", "B1", "Down"],
   ["First Name", "D11", "DOWN"],

@@ -1,7 +1,7 @@
 /**
  * @function doGet
  * @description Web app entry point: serves the phone calling form. Deployed by Luke from this bound project, never from the library.
- * @param {Object} e  Apps Script web app event
+ * @param {GoogleAppsScript.Events.DoGet} e  Apps Script web app event
  * @returns {GoogleAppsScript.HTML.HtmlOutput} the calling form page
  */
 function doGet(e) {

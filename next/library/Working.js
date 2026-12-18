@@ -3,6 +3,7 @@
  * Brand pages (A checkbox / B status / C1 IMPORTRANGE), Action
  * Dashboard queue, master CRM save, per-brand email with
  * Send-mail-as alias chosen by the lead's stamped Brand.
+ * @returns {void}
  */
 
 /**
@@ -69,6 +70,7 @@ function ensureBrandPage(ss, brand) {
  * @description Writes the live-pull IMPORTRANGE into C1 of a brand page: Lead Compiler headers and rows spill right/down from the feeder, wide enough (A1:AZ1000) for extra fields discovered at compile.
  * @param {GoogleAppsScript.Spreadsheet.Sheet} brandSheet  the brand page
  * @param {string} feederUrl  feeder spreadsheet URL
+ * @returns {void}
  */
 function writeImportFormula(brandSheet, feederUrl) {
   // C1 spills right: compiler headers + rows, live pull. Wide
@@ -83,7 +85,7 @@ function writeImportFormula(brandSheet, feederUrl) {
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @param {string} brand  brand name
  * @param {string} feederUrl  feeder spreadsheet URL or ID
- * @returns {Object} { ok, brand, url, note }, or { ok:false, message }
+ * @returns {ConnectFeederResult} { ok, brand, url, note }, or { ok:false, message }
  */
 function connectFeeder(spreadsheetId, brand, feederUrl) {
   var ss = _ss_(spreadsheetId);
@@ -104,7 +106,7 @@ function connectFeeder(spreadsheetId, brand, feederUrl) {
  * @function regenerateBrandPages
  * @description Regenerates every brand page from USER_BRANDS and re-seeds Template Links.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
- * @returns {Object} { ok, brands }
+ * @returns {RegenerateResult} { ok, brands }
  */
 function regenerateBrandPages(spreadsheetId) {
   var ss = _ss_(spreadsheetId);
@@ -123,7 +125,9 @@ function regenerateBrandPages(spreadsheetId) {
 function seedTemplateLinks(ss) {
   var sh = ensureSettings(ss);
   var scanLast = Math.max(sh.getLastRow(), 2);
+  /** @type {SheetRow[]} */
   var existingRows = [];
+  /** @type {Object.<string, boolean>} */
   var existing = {};
   sh.getRange(2, 23, scanLast - 1, 4).getValues().forEach(function (r) {
     if (_norm_(r[0]) && _norm_(r[1])) {
@@ -162,6 +166,7 @@ function seedTemplateLinks(ss) {
  * @returns {string} the default subject line
  */
 function subjectForKey(brand, key) {
+  /** @type {Object.<string, string>} */
   var map = {
     'Introduction': 'An introduction — ' + brand + ' for [SALON_NAME]',
     'Voicemail Left': 'Sorry I missed you — ' + brand + ' for [SALON_NAME]',
@@ -186,20 +191,22 @@ function subjectForKey(brand, key) {
  * @param {number} row  edited row (1-based)
  * @param {number} col  edited column (1-based); only column A acts
  * @param {boolean} value  new checkbox value; only true acts
- * @returns {Object|null} { ok, customerNumber, movedToAlreadyAdded }, or null when the edit is not a lead tick
+ * @returns {BrandPageEditResult|null} { ok, customerNumber, movedToAlreadyAdded }, or null when the edit is not a lead tick
  */
 function handleBrandPageEdit(spreadsheetId, sheetName, row, col, value) {
   if (col !== 1 || row < 2 || value !== true) return null;
   var ss = _ss_(spreadsheetId);
   var brands = getBrands(spreadsheetId);
   if (brands.indexOf(sheetName) < 0) return null;
-  var sh = _sheet_(ss, sheetName);
+  // sheetName is a brand from Settings, so its brand page exists.
+  var sh = /** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (_sheet_(ss, sheetName));
   var pageHeaders = sh.getRange(1, 3, 1, 50).getValues()[0]
     .map(function (h) { return String(h || '').trim(); })
     .filter(Boolean);
   if (!pageHeaders.length) pageHeaders = CRM_HEADERS.slice();
   var values = sh.getRange(row, 3, 1, pageHeaders.length)
     .getValues()[0];
+  /** @type {LeadRecord} */
   var rec = {};
   pageHeaders.forEach(function (h, i) { rec[h] = values[i]; });
   var customerNumber = _norm_(rec['Customer Number']);
@@ -248,7 +255,7 @@ function handleBrandPageEdit(spreadsheetId, sheetName, row, col, value) {
  * @param {string} brand  brand page name
  * @param {string} field  CRM field name, or Status
  * @param {string} value  exact value to show
- * @returns {Object} { ok, field, value } / { ok, cleared } / { ok:false, message }
+ * @returns {FilterResult} { ok, field, value } / { ok, cleared } / { ok:false, message }
  */
 function filterBrandPage(spreadsheetId, brand, field, value) {
   var ss = _ss_(spreadsheetId);
@@ -273,11 +280,12 @@ function filterBrandPage(spreadsheetId, brand, field, value) {
  * @function getQueue
  * @description Returns the calling queue for the sidebar/web app: Action Dashboard queue records (each with its dashboardRow), brand list, dropdown lists, and template keys.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
- * @returns {Object} { items, brands, lists, templateKeys }
+ * @returns {QueueResult} { items, brands, lists, templateKeys }
  */
 function getQueue(spreadsheetId) {
   var ss = _ss_(spreadsheetId);
   var dash = _sheet_(ss, 'Action Dashboard');
+  /** @type {QueueItem[]} */
   var items = [];
   if (dash) {
     var qRow = _queueHeaderRow_(dash);
@@ -290,7 +298,7 @@ function getQueue(spreadsheetId) {
           Math.max(dash.getLastColumn(), 1)).getValues() : [];
     qRows.forEach(function (r, i) {
       if (!_norm_(r[map['Customer Number']])) return;
-      var rec = { dashboardRow: qRow + 1 + i };
+      var rec = /** @type {QueueItem} */ ({ dashboardRow: qRow + 1 + i });
       Object.keys(map).forEach(function (h) {
         rec[h] = String(r[map[h]] || '');
       });
@@ -315,8 +323,8 @@ function getQueue(spreadsheetId) {
  * @function saveOutcome
  * @description Saves a call outcome: surgical single-row write to the master CRM matched by Customer Number + Brand (non-blank payload fields win), dated note into the first empty Notes slot, Last Contacted stamped, follow-up booked at the next free working-hours slot with a Calendar event and Task, and the worked dashboard row removed.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
- * @param {Object} payload  { record, notes, dashboardRow }
- * @returns {Object} { ok, crmRow, booking }
+ * @param {SaveOutcomePayload} payload  { record, notes, dashboardRow }
+ * @returns {SaveOutcomeResult} { ok, crmRow, booking }
  */
 function saveOutcome(spreadsheetId, payload) {
   var ss = _ss_(spreadsheetId);
@@ -357,12 +365,13 @@ function saveOutcome(spreadsheetId, payload) {
   if (!targetRow) targetRow = crm.getLastRow() + 1;
   crm.getRange(targetRow, 1, 1, crmHeaders.length).setValues([out]);
 
+  /** @type {FollowUpSlot|null} */
   var booking = null;
   if (_norm_(rec['Follow-up']) &&
       rec['Follow-up'] !== '-- None --' &&
       rec['Follow-up'] !== 'Custom date/time') {
     var slot = findNextSlot(spreadsheetId,
-      followUpDateFor(spreadsheetId, rec['Follow-up']) || null);
+      followUpDateFor(spreadsheetId, /** @type {string} */ (rec['Follow-up'])) || null);
     if (slot) {
       var title = 'Call ' + (rec['Company Name'] ||
         rec['Customer Name'] || rec['Customer Number']) +
@@ -376,7 +385,7 @@ function saveOutcome(spreadsheetId, payload) {
       crm.getRange(targetRow, map['Follow-up date/time'] + 1)
         .setValue(new Date(slot.start));
       try {
-        var task = Tasks.Tasks.insert({
+        var task = (/** @type {GoogleAppsScript.Tasks} */ (Tasks)).Tasks.insert({ // advanced service enabled in appsscript.json
           title: title,
           due: new Date(slot.start).toISOString(),
           notes: 'Customer ' + rec['Customer Number']
@@ -402,7 +411,7 @@ function saveOutcome(spreadsheetId, payload) {
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @param {string} brand  brand name
  * @param {string} key  template key
- * @returns {Object|null} { brand, key, link, subject }, or null
+ * @returns {TemplateLink|null} { brand, key, link, subject }, or null
  */
 function templateRowFor(spreadsheetId, brand, key) {
   var ss = _ss_(spreadsheetId);
@@ -423,7 +432,7 @@ function templateRowFor(spreadsheetId, brand, key) {
  * @function _fillPlaceholders_
  * @description Fills [PLACEHOLDER] tokens in template text from a values map; unknown placeholders are left as written.
  * @param {string} text  template text
- * @param {Object} values  placeholder name to replacement value
+ * @param {PlaceholderValues} values  placeholder name to replacement value
  * @returns {string} filled text
  */
 function _fillPlaceholders_(text, values) {
@@ -515,13 +524,13 @@ function _emailInsertPoint_(html) {
 /**
  * @function _wrapInsertedText_
  * @description Wraps dialogue plain text as an email section at the insertion point: a table row when the header portion leaves a table open (table-based templates), otherwise a centred div. Keeps the 600px template layout intact.
- * @param {string} text  plain text to insert
+ * @param {string|undefined} text  plain text to insert
  * @param {string} headerHtml  HTML before the insertion point
  * @returns {string} section HTML, or '' when text is blank
  */
 function _wrapInsertedText_(text, headerHtml) {
   if (!_norm_(text)) return '';
-  var paras = _textToHtml_(text);
+  var paras = _textToHtml_(/** @type {string} */ (text)); // non-blank, checked above
   var opens = (headerHtml.match(/<table\b/gi) || []).length;
   var closes = (headerHtml.match(/<\/table>/gi) || []).length;
   if (opens > closes) {
@@ -552,9 +561,9 @@ function _closeOpenEmailTags_(headerHtml) {
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @param {string} brand  brand name (follows the lead)
  * @param {string} key  template key
- * @param {Object} lead  lead record keyed by CRM field
- * @param {Object} [opts]  dialogue edits for this send only: { editedText, addedText, subject } — editedText replaces the template body text (below the header), addedText is inserted after the header image/intro header, subject overrides the template subject. The stored template is never changed.
- * @returns {Object} { to, from, subject, htmlBody, textBody, editableText, brand, key }
+ * @param {LeadRecord} lead  lead record keyed by CRM field
+ * @param {EmailOptions} [opts]  dialogue edits for this send only: { editedText, addedText, subject } — editedText replaces the template body text (below the header), addedText is inserted after the header image/intro header, subject overrides the template subject. The stored template is never changed.
+ * @returns {PreparedEmail} { to, from, subject, htmlBody, textBody, editableText, brand, key }
  */
 function prepareEmail(spreadsheetId, brand, key, lead, opts) {
   opts = opts || {};
@@ -562,15 +571,16 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
   var settings = getSettings(spreadsheetId);
   var row = templateRowFor(spreadsheetId, brand, key) ||
     { subject: subjectForKey(brand, key), link: '' };
+  /** @type {PlaceholderValues} */
   var values = {
     BRAND: brand || '',
-    FIRST_NAME: lead['First Name'] ||
+    FIRST_NAME: /** @type {string} */ (lead['First Name']) ||
       _norm_(lead['Customer Name'] || lead['Contact Name'])
         .split(' ')[0] || '',
     WEBSITE: settings['USER_WEBSITE'] || '',
     TAGLINE: settings['TAGLINE'] || '',
-    SALON_NAME: lead['Company Name'] || lead['Customer Name'] || '',
-    CUSTOMER_NAME: lead['Customer Name'] || '',
+    SALON_NAME: /** @type {string} */ (lead['Company Name'] || lead['Customer Name'] || ''),
+    CUSTOMER_NAME: /** @type {string} */ (lead['Customer Name'] || ''),
     BOOKING_LINK: settings['BOOKING_LINK'] || '',
     SENDER_NAME: settings['USER_FULLNAME'] || '',
     SENDER_PHONE: settings['USER_MOBILE'] || '',
@@ -613,7 +623,7 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
   var finalHtml = headerHtml +
     _wrapInsertedText_(opts.addedText, headerHtml) + bodyHtml;
   return {
-    to: lead['Email'] || '',
+    to: /** @type {string} */ (lead['Email'] || ''),
     from: values.SENDER_EMAIL,
     subject: _norm_(opts.subject) ||
       _fillPlaceholders_(row.subject, values),
@@ -648,10 +658,10 @@ function senderForBrand(spreadsheetId, brand) {
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @param {string} brand  brand name
  * @param {string} key  template key
- * @param {Object} lead  lead record keyed by CRM field
+ * @param {LeadRecord} lead  lead record keyed by CRM field
  * @param {string} [sendToken]  duplicate-send guard token
- * @param {Object} [opts]  dialogue edits, as prepareEmail opts
- * @returns {Object} { ok, to, from, subject }, or { ok:false, message/duplicate }
+ * @param {EmailOptions} [opts]  dialogue edits, as prepareEmail opts
+ * @returns {SendEmailResult} { ok, to, from, subject }, or { ok:false, message/duplicate }
  */
 function sendEmail(spreadsheetId, brand, key, lead, sendToken, opts) {
   var props = PropertiesService.getScriptProperties();
@@ -662,6 +672,7 @@ function sendEmail(spreadsheetId, brand, key, lead, sendToken, opts) {
   }
   var draft = prepareEmail(spreadsheetId, brand, key, lead, opts);
   if (!draft.to) return { ok: false, message: 'Lead has no email.' };
+  /** @type {GoogleAppsScript.Gmail.GmailAdvancedOptions} */
   var options = { htmlBody: draft.htmlBody,
                   name: getSetting(spreadsheetId, 'USER_FULLNAME') };
   var aliases = GmailApp.getAliases();
@@ -685,7 +696,7 @@ function listAliases() { return GmailApp.getAliases(); }
  * @function prepareWorking
  * @description Bound-callable working-sheet preparation on open: seeds working tabs/Settings and Template Links.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
- * @returns {Object} { ok }
+ * @returns {OkResult} { ok }
  */
 function prepareWorking(spreadsheetId) {
   var ss = _ss_(spreadsheetId);
@@ -702,7 +713,7 @@ function prepareWorking(spreadsheetId) {
  * @function _parseA1_
  * @description Parses an A1 cell reference (e.g. G12) into 1-based row/column numbers.
  * @param {string} ref  A1 reference text
- * @returns {Object|null} { row, col }, or null when unparseable
+ * @returns {CellPosition|null} { row, col }, or null when unparseable
  */
 function _parseA1_(ref) {
   var m = _norm_(ref).toUpperCase().match(/^([A-Z]+)(\d+)$/);
@@ -717,13 +728,14 @@ function _parseA1_(ref) {
  * @function _dashboardTable_
  * @description Reads the Dashboard Header Location table from Settings (AD:AF) into field entries with parsed cell position and value direction (UP/DOWN/LEFT/RIGHT, default DOWN).
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
- * @returns {Array<Object>} [{ field, ref, pos, direction }]
+ * @returns {DashboardField[]} [{ field, ref, pos, direction }]
  */
 function _dashboardTable_(ss) {
   var sh = _sheet_(ss, SETTINGS_SHEET);
   if (!sh || sh.getMaxColumns() < 32) return [];
   var rows = sh.getRange(2, 30,
     Math.max(sh.getLastRow() - 1, 1), 3).getValues();
+  /** @type {DashboardField[]} */
   var out = [];
   rows.forEach(function (r) {
     var field = _norm_(r[0]);
@@ -734,7 +746,7 @@ function _dashboardTable_(ss) {
       dir = 'DOWN';
     }
     out.push({ field: field, ref: _norm_(r[1]), pos: pos,
-               direction: dir });
+               direction: /** @type {FieldDirection} */ (dir) });
   });
   return out;
 }
@@ -757,7 +769,7 @@ function _queueHeaderRow_(dash) {
  * @function buildDashboardForm
  * @description Builds the Action Dashboard call form from the Dashboard Header Location table (header at its Location, value cell in the Field Position direction, checkboxes/dropdowns applied), preserving existing queue records and rebuilding the call queue below the form. Fields with no cell location, or colliding with another field value cell, are skipped and reported.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
- * @returns {Object} { ok, placed, skipped, queueRow, queued }
+ * @returns {DashboardBuildResult} { ok, placed, skipped, queueRow, queued }
  */
 function buildDashboardForm(ss) {
   ensureSettings(ss);
@@ -767,6 +779,7 @@ function buildDashboardForm(ss) {
   // Preserve existing queue records before rebuilding.
   var oldQueueRow = _queueHeaderRow_(dash);
   var queueHeaders = CRM_HEADERS.slice();
+  /** @type {SheetRow[]} */
   var queueRecords = [];
   if (oldQueueRow) {
     queueHeaders = dash.getRange(oldQueueRow, 1, 1,
@@ -794,16 +807,20 @@ function buildDashboardForm(ss) {
     Math.max(dash.getLastColumn(), queueHeaders.length))
     .clearContent().clearDataValidations();
   var checkboxFields = getList(ss.getId(), 'Checkbox fields');
+  /** @type {Object.<string, string>} */
   var dropdowns = {
     'Status': 'Status options',
     'Follow-up': 'Follow-up options',
     'New Status': 'New Status options',
     'Info to be sent': 'Info to be sent'
   };
-  var placed = 0, skipped = [];
+  var placed = 0;
+  /** @type {string[]} */
+  var skipped = [];
   // Guard: a header landing on another field's value cell would
   // corrupt that field (e.g. Mobile Number at G12, where Lead
   // Source's value goes). Skip and report instead.
+  /** @type {Object.<string, string>} */
   var valueCells = {};
   table.forEach(function (e) {
     if (!e.pos) return;
@@ -813,6 +830,7 @@ function buildDashboardForm(ss) {
       : e.direction === 'LEFT' ? -1 : 0);
     valueCells[vr + ',' + vc] = e.field;
   });
+  /** @type {Object.<string, boolean>} */
   var seenHeaders = {};
   table.forEach(function (e) {
     if (!e.pos) { skipped.push(e.field); return; }
@@ -838,8 +856,9 @@ function buildDashboardForm(ss) {
       if (checkboxFields.indexOf(e.field) >= 0) {
         value.insertCheckboxes();
       } else if (dropdowns[e.field]) {
-        var options = getList(ss.getId(), dropdowns[e.field])
-          .filter(Boolean);
+        // Dropdown lists are text lists in Settings.
+        var options = /** @type {string[]} */ (getList(ss.getId(), dropdowns[e.field])
+          .filter(Boolean));
         if (options.length) {
           value.setDataValidation(SpreadsheetApp
             .newDataValidation().requireValueInList(options, true)
@@ -866,7 +885,7 @@ function buildDashboardForm(ss) {
  * @function rebuildDashboardForm
  * @description Bound-callable rebuild of the Action Dashboard form after Dashboard Header Location table edits.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
- * @returns {Object} buildDashboardForm result
+ * @returns {DashboardBuildResult} buildDashboardForm result
  */
 function rebuildDashboardForm(spreadsheetId) {
   return buildDashboardForm(_ss_(spreadsheetId));

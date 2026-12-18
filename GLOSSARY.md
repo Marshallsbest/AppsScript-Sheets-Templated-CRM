@@ -1,0 +1,395 @@
+# Glossary — canonical domain language
+
+This file is the canonical language of the project. When a term is
+resolved or changed in discussion, update this file immediately, in
+the same change. Challenge any use — in code, docs, menus, or
+conversation — that conflicts with a definition here; either the use
+is wrong or this file is, and one of them must be fixed.
+
+Definitions state meaning and boundaries: what a term is and what it
+is not. Implementation detail belongs in `SPEC.md`, `README.md`, and
+the code, not here. No real brand or company names appear in this
+file; brands are referred to generically (Brand 1, Brand 2, …).
+
+Terms are grouped by area. Within a group, read top to bottom:
+later terms build on earlier ones.
+
+## Sheets and roles
+
+**Template spreadsheet** — The one master spreadsheet that is
+Drive-copied to create every other sheet in the system. A copy
+carries the bound script, the HTML dialogues, and the library pin
+with it; a bare spreadsheet created by code cannot. The template
+itself is not a working sheet or a feeder and holds no live leads.
+
+**Role** — Which of the two jobs a copy of the template does:
+*working* or *feeder*. Chosen at first-open setup, stored in
+Settings (`SHEET_ROLE`), and fixed for that copy. Only that role's
+code and menus run in a copy; a feeder never runs working code and
+vice versa. Role is a property of a spreadsheet, never of a lead or
+a person.
+
+**Working sheet** — The one spreadsheet per salesperson where
+calling happens. Holds the Action Dashboard, the master CRM tab,
+CRM Sync, Settings, and one brand page per brand. It receives leads;
+it never imports or maps raw lead data — mapping lives only in
+feeders. Not a per-brand sheet: one working sheet serves all of the
+owner's brands.
+
+**Feeder sheet** (feeder) — One spreadsheet per brand, upstream of
+the working sheet. Holds the lead source tabs, the Field Map, the
+Lead Compiler, Already Added, Flagged Leads, and Settings. Raw leads
+enter here and leave standardized. A feeder knows its own brand and
+its working sheet's URL; it is not where calls are made and holds no
+call outcomes.
+
+**Brand page** — A tab on the working sheet, one per brand in the
+brand list, named for that brand. It lists that brand's untaken
+leads, live-pulled from the brand's feeder Lead Compiler, with a Use
+checkbox and a Status column beside each lead. It is a window onto
+the feeder, not a store: the leads themselves live in the feeder
+until taken. Not to be confused with a source tab (raw, in the
+feeder) or the call queue (taken, on the Action Dashboard).
+
+## Leads and their fields
+
+**Lead** — One prospective customer business/contact, as a row. A
+lead exists in exactly one stage at a time: raw on a source tab,
+compiled on the Lead Compiler (seen via the brand page), taken onto
+the Action Dashboard, or saved in the master CRM. "Lead" names the
+prospect, not the row's location; stage words (raw, compiled, taken,
+saved) say where it is.
+
+**Customer Number** — The lead's stable identity, generated when the
+lead is compiled, prefixed by brand. It is what keeps checkboxes,
+statuses, and saved outcomes attached to the right lead as rows move
+and shift. It is not a row number, not assigned by hand, and never
+reused for a different lead. A saved outcome is matched back to its
+CRM row by Customer Number together with Brand.
+
+**Brand** (on a lead) — Which brand the lead belongs to. Stamped
+automatically by the feeder that compiled it — the brand follows the
+lead from its feeder through the brand page into the master CRM. It
+is never picked by hand per lead. Distinct from the brand list,
+which is the owner's set of brands; Brand is one lead's value from
+that set.
+
+**Lead Source** — Where the lead came from: the route it arrived by
+(the source tab it was pasted into, e.g. a social-media export, a
+vetted list, a trade show). Set from the route label at compile
+time, never read from a column in the raw data. Not Intention: source
+is origin, intention is purpose.
+
+**Intention** — What the lead plans to use the brand's products for
+(e.g. retail, consumer, wholesale use). Comes from the lead's own
+answers where the source data carries them. Not Lead Source: a lead
+from one source can have any intention.
+
+**Industry** — The lead's sector label (e.g. salons & spas,
+manufacturing, restaurants, healthcare). Every lead carries one,
+filled from the source data where present and assigned during import
+where not; `Unassigned` means not yet classified, not a sector of
+its own. Industry is what brand/industry exclusions and brand-page
+filtering act on. Not Lead Source (origin) and not Intention
+(purpose).
+
+**CRM field / CRM header** — One standardized column of lead data
+(Customer Number, Brand, Industry, Lead Source, Phone, …). The set
+of CRM headers is the common shape every stage shares: Lead
+Compiler, Already Added, Flagged Leads, call queue, and master CRM
+all carry the same headers, so a lead moves between them without
+translation. The set is a superset — a field only one source
+supplies still becomes a real CRM field; sparse columns are normal.
+Not a source header, which is whatever a raw export happened to call
+the column.
+
+**Status** — Ambiguous on its own; always qualify it. The project
+has several distinct statuses (below) and they must not be conflated:
+source-tab Status (import outcome), brand-page Status (new / in
+dashboard / saved), CRM Status (already sent to CRM), and the
+call-outcome Status / New Status pair on a saved lead.
+
+**Status / New Status** (call outcome) — The pair recorded when a
+call outcome is saved. *Status* is the disposition of the work
+(in progress, save to CRM, on hold, dropped); *New Status* is where
+the relationship stands (just arrived, initial contact, pricing
+sent, negotiating, customer, …). Neither is CRM Status, which only
+records that a lead reached the CRM.
+
+**CRM Status** — A marker stamped on a lead's source record saying
+it has already been sent to the CRM (`already sent to CRM`). Its job
+is preventing a duplicate send; it says nothing about the
+relationship's stage. Not Status / New Status (call outcome), and
+not the source-tab Status write-back (import outcome), though all
+three live near the lead they describe.
+
+## Feeder: import and compile
+
+**Source tab** (lead category tab) — A tab in a feeder holding raw
+leads of one category/route, pasted exactly as they arrive, headers
+and all. Seeded categories include Meta Leads, Canadian Leads,
+American Leads, and Trade Show Leads; a new lead source means a new
+source tab plus its Field Map column. Raw data is never edited into
+CRM shape here — standardization happens at compile. The tab's name
+is the Lead Source stamped on every lead compiled from it.
+
+**Import? checkbox** — The tick box in column A of a source tab by
+which the owner selects which raw rows compile. Only ticked rows
+compile; an unticked row is left exactly as it is. It selects for
+import only — it does not mean the lead is taken, contacted, or
+saved.
+
+**Status write-back** — The outcome compile writes into column B of
+the source tab for each row it considered: `Imported`, `Flagged`,
+`Duplicate`, or `Not imported`. It is the source tab's record of
+what compile did, so the owner can see a row's fate without leaving
+the raw data. It is written by compile, never by hand, and is not
+CRM Status.
+
+**Field Map** — The feeder tab that declares how each source tab's
+headers translate to CRM fields: source tabs across the top, one CRM
+field per row down column A, each cell naming the source column(s)
+that supply that field. Blank means that source does not supply that
+field. The Field Map is the only place mapping lives — nothing about
+mapping touches the working sheet — and it is configuration the
+owner edits, not data: it survives a transfer wipe intact.
+
+**Header mapping** — The act, via the mapping dialogue, of deciding
+what an unmapped source header means: which existing CRM field it
+supplies, or that it becomes a new CRM field. The default is "add as
+new CRM field", because the rule is to import all fields if
+possible; a field is dropped only by an explicit choice, never by
+being unknown.
+
+**Compile** (verb) — Running the feeder's standardization pass:
+ticked source rows are translated through the Field Map into CRM
+shape, stamped with Customer Number, Brand, Lead Source, and
+Industry, checked against exclusions and duplicates, and placed on
+the Lead Compiler — with Status written back to each source row.
+Compile moves leads from raw to available; it does not take,
+contact, or save them.
+
+**Lead Compiler** — The feeder tab holding compiled, untaken leads
+in full CRM form, ready to be taken. It only ever shows fresh,
+untaken leads: a lead that has been taken, flagged, or found to be a
+duplicate never (re)appears here. It is the single list the brand
+page pulls from. Not a source tab (raw) and not Already Added
+(taken).
+
+**Flagged Leads** — The feeder tab holding compiled leads that a
+brand/industry exclusion bars from this brand (e.g. a brand that
+must never be sold into a given industry). Flagged leads are kept in
+full CRM form as a record and to stop them being re-imported as new;
+they are not offered on the brand page. Flagging is a routing
+decision by configuration, not a judgement on the lead's quality.
+
+**Brand Industry Exclusions** — The Settings table of
+brand/industry pairs that must not be sold into each other. A
+compiled lead matching a row is flagged instead of offered.
+Exclusions are configuration rows the owner adds, never rules in
+code, so the same system serves brands with different restrictions.
+
+**Duplicate** — A raw row whose lead identity already exists on the
+Lead Compiler, in Already Added, or in Flagged Leads. Duplicates are
+skipped at compile and marked as such in the Status write-back, so
+the same prospect is never offered twice and a taken lead is never
+resurrected by a re-import.
+
+## Working sheet: taking, calling, saving
+
+**Use checkbox** — The tick box in column A of a brand page.
+Ticking it *takes* the lead. Distinct from the Import? checkbox,
+which selects raw rows for compile in the feeder.
+
+**Taken lead** — A lead the owner has claimed for calling by ticking
+its Use checkbox. Taking copies the lead into the Action Dashboard
+call queue, removes it from the feeder's Lead Compiler, and saves it
+in full CRM form to the feeder's Already Added tab. A taken lead
+never reappears on the compiler or brand page. Taken means claimed
+for work, not yet contacted and not yet saved to the CRM.
+
+**Already Added** — The feeder tab that is the back-end record of
+taken leads, each kept in full CRM form, Customer Number and all.
+It is what guarantees taken leads never reappear and re-imports are
+recognized as duplicates. Despite the name it does not mean "added
+to the CRM" — a lead lands here when taken, before any call outcome
+is saved.
+
+**Brand-page Status** — Column B of a brand page: `new`, `in
+dashboard`, or `saved`, derived from whether the lead's Customer
+Number is found in the call queue or the master CRM. It is a
+read-only reflection of where the lead stands, never typed, and not
+any of the other statuses.
+
+**Action Dashboard** — The working sheet's main tab and main
+viewpoint: the dashboard form at the top, the call queue below it.
+It is where taken leads are worked. Not the master CRM (the
+permanent record) and not a brand page (untaken leads).
+
+**Dashboard form** — The call form at the top of the Action
+Dashboard: one lead's fields laid out for use during a call, placed
+according to the Dashboard Header Location table. It is a view onto
+the lead being worked, built from that table; editing the table and
+rebuilding changes the layout, not the data.
+
+**Dashboard Header Location table** — The Settings table (working
+sheet only) declaring which dashboard-form field sits in which cell
+and in which direction its value lies. It is the owner's layout
+specification for the form. It never belongs in a feeder — feeders
+have no dashboard.
+
+**Call queue** (calling queue) — The list of taken leads awaiting or
+undergoing calls, below the dashboard form on the Action Dashboard,
+in CRM-header shape. It is also what the sidebar / web-app calling
+app presents. A lead leaves the queue when its outcome is saved.
+Not the brand page: the queue holds only leads already taken.
+
+**Master CRM tab** (CRM) — The working sheet tab holding the
+permanent record of every saved lead across all brands, one row per
+lead, with the Brand column keeping each lead attributable. Saving a
+call outcome writes here, matched by Customer Number + Brand, so
+re-saving updates rather than duplicates. One master CRM across
+brands — there is no per-brand CRM.
+
+**CRM Sync** — The working-sheet tab carrying the same CRM headers,
+reserved for mirroring/exchanging rows with an external CRM. It is a
+sync surface, not a second master: the CRM tab is the record, and
+nothing is synced anywhere without the owner's explicit say-so.
+
+**Save outcome** — Recording the result of working a queued lead:
+the lead's row is written to the master CRM, notes and Last
+Contacted are stamped, any follow-up is booked, and the worked row
+leaves the call queue. Saving is the moment a taken lead becomes a
+saved lead.
+
+**Follow-up slot** — The next free appointment time inside the
+owner's working hours (Settings working-hours and call-length
+tables) at which a callback/follow-up is booked, with a Calendar
+event and Task created for it. "Next free" is bounded by working
+hours — a follow-up is never booked outside them by default.
+
+## Brands, settings, and setup
+
+**Brand list** (`USER_BRANDS`) — The Settings value naming the
+owner's brands, comma-separated; the single source of brands in the
+system. It seeds empty and is entered at setup; creating or
+connecting a feeder adds its brand automatically if new. One brand
+page and one set of Template Links rows exist per entry. No brand
+name exists in code or docs — if a brand is not in this list, the
+system does not know it.
+
+**Settings** — The tab in every copy holding configuration: the
+key/value table (with a Copy? flag per setting), dropdown lists,
+working-hours and call-length tables, Template Links, feeder URLs,
+Brand Industry Exclusions, and — working sheet only — the Dashboard
+Header Location table. Settings is where owner-specific facts live;
+code holds none of them. Not a data tab: no leads live here.
+
+**Copy? flag** — The per-setting tick box deciding whether that
+setting's value carries over when a copy is transferred to another
+salesperson. Ticked carries, unticked clears. Personal and
+brand-bearing settings default to not carrying.
+
+**Setup-complete flag** (`SETUP_COMPLETE`) — The Settings flag
+recording that first-open setup has finished for this copy. While it
+is unset, the setup dialogue opens by itself on open; once set, it
+stays out of the way. Resetting it (as a transfer wipe does) makes
+setup run again for the next owner.
+
+**First-open setup** — The guided dialogue a fresh copy runs by
+itself until setup completes: script authorization (bound script and
+library alike), role choice, the owner's details, and their brand
+list. It exists so a recipient can go from receiving a copy to a
+working system without instructions. Setup configures a copy; it
+does not import or move leads.
+
+**Connect feeder** — Linking a feeder to a brand on the working
+sheet: the feeder URL is saved in Settings, the brand joins the
+brand list if new, the brand page is generated with its live import,
+and the brand's Template Links rows are seeded. The two sheets then
+know each other both ways — the feeder likewise stores its brand and
+its working sheet's URL.
+
+**Allow access** — The one-time click Google requires before a brand
+page's live import from its feeder is permitted to run. One per
+feeder connection; part of the guided setup flow, not a recurring
+chore and not a sign anything is broken.
+
+**Transfer wipe** — Clearing a copy for handover to another
+salesperson: lead and CRM data cleared to headers, brand-bearing
+tables (Template Links, feeder URLs, exclusions, brand list)
+cleared, Settings values kept only where their Copy? flag is ticked,
+structure and the Field Map kept intact, and the setup-complete flag
+reset so the new owner's first open runs setup and they enter their
+own details and brands. A wipe prepares a copy for a new owner; it
+is not a delete of the system.
+
+## Email
+
+**Template key / title** — The name of an email's purpose, the same
+across every brand (Introduction, Voicemail Left, Pricing,
+Follow-up 1, …). The owner picks a key; the variant sent is the one
+for the lead's stamped Brand, chosen automatically, never picked by
+hand. Brand-specific product keys are extra keys the owner adds.
+The key names the purpose, not the brand and not the file.
+
+**Template Links** — The Settings table (Brand | Key | Link |
+Subject) pointing each brand-and-key pair at that brand's template
+file and its subject line. It is the registry of templates, not the
+templates themselves; the template text lives in the linked files,
+and editing an email in the send dialogue never changes the stored
+template.
+
+**Placeholder** — A bracketed token in a template (`[BRAND]`,
+`[FIRST_NAME]`, `[BOOKING_LINK]`, …) filled from the lead and
+Settings at send time. Placeholders are the only parts of template
+wording that vary per send; the rest of the wording is reproduced
+exactly as supplied.
+
+**Send-as alias** — A verified Gmail "Send mail as" address on the
+sending account, named per brand by a `SENDER_<BRAND>` setting, so
+each brand's mail goes out from that brand's address. The code picks
+the alias by the lead's Brand and falls back to the account address
+when none is set. An alias is a sending identity, not a separate
+mailbox the system reads.
+
+**Send token** — The one-send guard that blocks a duplicate send of
+the same email (e.g. a double-click). It protects a single send
+action; it is not a record of what was sent.
+
+## Code structure
+
+**Library** — The one shared Apps Script library holding all system
+logic, in four modules: *Blueprints* (configuration the library
+reads), *Shared* (settings, setup, transfer, slot-finding),
+*Feeder* (import, mapping, compile, take-lead), and *Working*
+(brand pages, queue, save, dashboard form, email). Every public
+library function is told which spreadsheet it is acting on; the
+library never assumes an active spreadsheet. One library deployment
+updates every sheet that pins it.
+
+**Bound script** — The small Apps Script project attached to each
+spreadsheet copy: role-gated menu, triggers, dialogue openers, the
+sidebar/web-app shells, and pass-throughs the HTML dialogues call.
+Deliberately a thin wrapper — all behaviour is library-side, and the
+bound files are identical in every copy. The web app is deployed
+from each spreadsheet's bound project, never from the library.
+
+**Blueprint** — The library-side configuration describing a role's
+structure: tab inventory, CRM headers, seed dropdown lists, template
+keys, working-hours/call-length defaults, the Settings seed, and the
+Dashboard Header Location table. Blueprints are read by the library
+to build and repair copies; updates are additive — existing copies
+gain missing tabs and headers, and data is never deleted. A
+blueprint describes structure, not any owner's brands or data.
+
+**Maintenance menu** — The submenu holding force/automatic
+functions (rebuild, repair, re-run) so the regular menu stays slim
+and everyday. Its contents differ by role. If a function is needed
+in normal daily work, it does not belong under Maintenance.
+
+**Library version pin** — The numbered deployed library version a
+bound project is set to use. Bound projects are always pinned to a
+numbered version, never to development mode; a library fix therefore
+means deploying a new version and bumping the pin on each bound
+project. See `docs/adr/0002-never-pin-library-development-mode.md`.

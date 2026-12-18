@@ -1,0 +1,714 @@
+'use strict';
+/** Working.js — one or more tests per function (29 functions). */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createEnv, loadLibrary, plain } = require('./helpers/harness');
+
+function setup(opts) {
+  const env = createEnv(opts);
+  env.addSpreadsheet('work1', 'Working Sheet');
+  const lib = loadLibrary(env);
+  return { env, lib, ss: env.spreadsheet('work1') };
+}
+function workingSetup(opts, brands) {
+  const ctx = setup(opts);
+  ctx.lib.runSetup('work1', 'working',
+    { brands: brands || ['Brand 1', 'Brand 2'] });
+  return ctx;
+}
+/** CRM-shaped row from a record, in CRM_HEADERS order. */
+function crmRow(lib, rec) {
+  return plain(lib.CRM_HEADERS).map((h) => rec[h] || '');
+}
+
+test('setupWorkingTabs builds tabs, CRM headers, form, brand pages', () => {
+  const { env, lib, ss } = setup();
+  lib.ensureSettings(ss);
+  lib.setSetting('work1', 'SHEET_ROLE', 'working');
+  lib.setBrands('work1', ['Brand 1']);
+  lib.setupWorkingTabs(ss);
+  ['Action Dashboard', 'CRM', 'CRM Sync', 'Settings', 'Brand 1']
+    .forEach((tab) => assert.ok(env.sheet('work1', tab), tab));
+  assert.deepEqual(env.grid('work1', 'CRM')[0], plain(lib.CRM_HEADERS));
+  assert.deepEqual(env.grid('work1', 'CRM Sync')[0],
+    plain(lib.CRM_HEADERS));
+  const dash = env.sheet('work1', 'Action Dashboard');
+  assert.equal(lib._queueHeaderRow_(dash), 40);
+  assert.equal(env.cell('work1', 'Action Dashboard', 'A39'),
+    'Call queue');
+  // Re-running keeps the built form (queue header already present).
+  lib.setupWorkingTabs(ss);
+  assert.equal(lib._queueHeaderRow_(dash), 40);
+});
+
+test('ensureBrandPage writes Use/Status, checkboxes, status formulas', () => {
+  const { env, lib, ss } = workingSetup();
+  const page = env.sheet('work1', 'Brand 1');
+  assert.equal(env.cell('work1', 'Brand 1', 'A1'), 'Use');
+  assert.equal(env.cell('work1', 'Brand 1', 'B1'), 'Status');
+  assert.equal(env.cell('work1', 'Brand 1', 'A2'), false);
+  const formula = page.getRange('B2').getFormula();
+  assert.ok(formula.includes('MATCH(C2,CRM!'), formula);
+  assert.ok(formula.includes('"saved"'), formula);
+  assert.ok(formula.includes('"in dashboard"'), formula);
+  assert.equal(page.frozenRows, 1);
+  assert.equal(page.columnWidths[1], 50);
+  // Written once: a changed B2 formula survives a re-run.
+  page.getRange('B2').setFormula('=CUSTOM()');
+  lib.ensureBrandPage(ss, 'Brand 1');
+  assert.equal(page.getRange('B2').getFormula(), '=CUSTOM()');
+});
+
+test('ensureBrandPage writes the import formula when a feeder is saved', () => {
+  const { env, lib, ss } = workingSetup();
+  lib.setFeederUrl('work1', 'Brand 1',
+    'https://docs.google.com/spreadsheets/d/feed1');
+  lib.ensureBrandPage(ss, 'Brand 1');
+  assert.equal(env.sheet('work1', 'Brand 1').getRange('C1').getFormula(),
+    '=IMPORTRANGE("https://docs.google.com/spreadsheets/d/feed1",' +
+    '"Lead Compiler!A1:AZ1000")');
+});
+
+test('writeImportFormula writes the exact IMPORTRANGE into C1', () => {
+  const { env, lib, ss } = setup();
+  const page = ss.insertSheet('Brand 3');
+  lib.writeImportFormula(page, 'https://example.com/feed3');
+  assert.equal(page.getRange('C1').getFormula(),
+    '=IMPORTRANGE("https://example.com/feed3",' +
+    '"Lead Compiler!A1:AZ1000")');
+  assert.equal(env.cell('work1', 'Brand 3', 'C1'), '',
+    'formula cells have no calculated value off-sheet');
+});
+
+test('connectFeeder validates, registers brand, page, URL, templates', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  assert.deepEqual(plain(lib.connectFeeder('work1', 'Brand 2', 'junk')),
+    { ok: false, message: 'That does not look like a spreadsheet address.' });
+  const feederId = 'feederSpreadsheetId123456';
+  const res = plain(lib.connectFeeder('work1', 'Brand 2',
+    'https://docs.google.com/spreadsheets/d/' + feederId + '/edit'));
+  assert.equal(res.ok, true);
+  assert.equal(res.brand, 'Brand 2');
+  assert.equal(res.url,
+    'https://docs.google.com/spreadsheets/d/' + feederId);
+  assert.ok(res.note.includes('Allow access'));
+  assert.deepEqual(plain(lib.getBrands('work1')), ['Brand 1', 'Brand 2']);
+  assert.equal(lib.getFeederUrl('work1', 'Brand 2'), res.url);
+  assert.ok(env.sheet('work1', 'Brand 2'));
+  assert.ok(env.sheet('work1', 'Brand 2').getRange('C1').getFormula()
+    .includes(feederId));
+  assert.ok(lib.templateRowFor('work1', 'Brand 2', 'Introduction'));
+});
+
+test('regenerateBrandPages rebuilds every brand page and templates', () => {
+  const { env, lib } = workingSetup();
+  env.sheet('work1', 'Brand 1').getRange('A1').setValue('Clobbered');
+  const res = plain(lib.regenerateBrandPages('work1'));
+  assert.deepEqual(res, { ok: true, brands: ['Brand 1', 'Brand 2'] });
+  assert.equal(env.cell('work1', 'Brand 1', 'A1'), 'Use');
+  assert.ok(lib.templateRowFor('work1', 'Brand 2', 'Pricing'));
+});
+
+test('seedTemplateLinks seeds 15 per brand, preserves links, compacts', () => {
+  const { env, lib, ss } = setup();
+  lib.ensureSettings(ss);
+  lib.setBrands('work1', ['Brand 1', 'Brand 2']);
+  assert.equal(lib.seedTemplateLinks(ss), 30);
+  // Idempotent.
+  assert.equal(lib.seedTemplateLinks(ss), 30);
+  // An owner link and an extra owner row survive; duplicates collapse.
+  const settings = env.sheet('work1', 'Settings');
+  settings.getRange(2, 25).setValue('https://example.com/intro');
+  env.write('work1', 'Settings', 40, 23, [
+    ['Brand 1', 'Introduction', 'https://example.com/dupe', 'Dupe'],
+    ['Brand 1', 'Owner Extra', 'https://example.com/extra', 'Extra'],
+  ]);
+  assert.equal(lib.seedTemplateLinks(ss), 31);
+  assert.equal(lib.templateRowFor('work1', 'Brand 1', 'Introduction').link,
+    'https://example.com/intro');
+  assert.equal(lib.templateRowFor('work1', 'Brand 1', 'Owner Extra').link,
+    'https://example.com/extra');
+  // Compacted: rows 2..32 filled, nothing left at row 40.
+  assert.equal(env.cell('work1', 'Settings', [40, 23]), '');
+  assert.ok(env.cell('work1', 'Settings', [32, 23]));
+});
+
+test('subjectForKey gives per-key defaults with a fallback', () => {
+  const { lib } = setup();
+  assert.equal(lib.subjectForKey('Brand 1', 'Introduction'),
+    'An introduction — Brand 1 for [SALON_NAME]');
+  assert.equal(lib.subjectForKey('Brand 1', 'Pricing'),
+    'Brand 1 pricing for [SALON_NAME]');
+  assert.equal(lib.subjectForKey('Brand 2', 'Product 1'),
+    'Product 1 — Brand 2 for [SALON_NAME]');
+});
+
+test('handleBrandPageEdit queues the lead and moves it in the feeder', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  env.addSpreadsheet('feed1', 'Brand 1 Feeder');
+  lib.runSetup('feed1', 'feeder', { feederBrand: 'Brand 1' });
+  const lead = {
+    'Customer Number': 'BRAN-1001', Brand: 'Brand 1',
+    Industry: 'Salons & Spas', 'Lead Source': 'Meta Leads',
+    'Customer Name': 'Ada', 'Company Name': 'Salon A',
+    Phone: '555-0100', Email: 'ada@example.com',
+  };
+  env.write('feed1', 'Lead Compiler', 2, 1, [crmRow(lib, lead)]);
+  lib.setFeederUrl('work1', 'Brand 1',
+    'https://docs.google.com/spreadsheets/d/feed1');
+  // Brand page: import spill headers at C1, lead at row 2.
+  env.write('work1', 'Brand 1', 1, 3, [plain(lib.CRM_HEADERS)]);
+  env.write('work1', 'Brand 1', 2, 3, [crmRow(lib, lead)]);
+  env.sheet('work1', 'Brand 1').getRange(3, 1).setValue(true);
+
+  const res = plain(lib.handleBrandPageEdit(
+    'work1', 'Brand 1', 2, 1, true));
+  assert.deepEqual(res, {
+    ok: true, customerNumber: 'BRAN-1001', movedToAlreadyAdded: true,
+  });
+  // Queued below the form (queue header row 40, first record row 41).
+  assert.equal(env.cell('work1', 'Action Dashboard', 'A41'), 'BRAN-1001');
+  assert.equal(env.cell('work1', 'Action Dashboard', 'F41'), 'Salon A');
+  // Gone from the compiler, present in Already Added.
+  assert.equal(env.cell('feed1', 'Lead Compiler', 'A2'), '');
+  assert.equal(env.cell('feed1', 'Already Added', 'A2'), 'BRAN-1001');
+  // Checkbox cells shifted up with their leads.
+  assert.equal(env.cell('work1', 'Brand 1', 'A2'), true);
+});
+
+test('handleBrandPageEdit ignores non-tick edits', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  assert.equal(lib.handleBrandPageEdit('work1', 'Brand 1', 2, 2, true),
+    null, 'not column A');
+  assert.equal(lib.handleBrandPageEdit('work1', 'Brand 1', 1, 1, true),
+    null, 'header row');
+  assert.equal(lib.handleBrandPageEdit('work1', 'Brand 1', 2, 1, false),
+    null, 'untick');
+  assert.equal(lib.handleBrandPageEdit('work1', 'CRM', 2, 1, true),
+    null, 'not a brand page');
+  // Ticked row with no Customer Number in the spill: no-op.
+  assert.equal(lib.handleBrandPageEdit('work1', 'Brand 1', 5, 1, true),
+    null);
+  assert.equal(env.cell('work1', 'Action Dashboard', 'A41'), '');
+});
+
+test('filterBrandPage applies, replaces and clears filters', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  assert.deepEqual(plain(lib.filterBrandPage(
+    'work1', 'Brand 9', 'Industry', 'Retail')),
+    { ok: false, message: 'No brand page: Brand 9' });
+  const res = plain(lib.filterBrandPage(
+    'work1', 'Brand 1', 'Industry', 'Salons & Spas'));
+  assert.deepEqual(res,
+    { ok: true, field: 'Industry', value: 'Salons & Spas' });
+  const page = env.sheet('work1', 'Brand 1');
+  const industryCol = 2 + plain(lib.CRM_HEADERS).indexOf('Industry') + 1;
+  assert.deepEqual(page.getFilter().criteria[industryCol],
+    { type: 'textEqualTo', value: 'Salons & Spas' });
+  // Status filters column B.
+  lib.filterBrandPage('work1', 'Brand 1', 'Status', 'new');
+  assert.deepEqual(page.getFilter().criteria[2],
+    { type: 'textEqualTo', value: 'new' });
+  // Blank field/value clears.
+  assert.deepEqual(plain(lib.filterBrandPage('work1', 'Brand 1', '', '')),
+    { ok: true, cleared: true });
+  assert.equal(page.getFilter(), null);
+});
+
+test('getQueue returns queue records, brands, lists, template keys', () => {
+  const { env, lib } = workingSetup();
+  env.write('work1', 'Action Dashboard', 41, 1, [
+    crmRow(lib, {
+      'Customer Number': 'BRAN-1001', Brand: 'Brand 1',
+      'Company Name': 'Salon A',
+    }),
+    crmRow(lib, { Brand: 'Brand 1' }), // no number: skipped
+    crmRow(lib, {
+      'Customer Number': 'BRAN-1002', Brand: 'Brand 2',
+      'Company Name': 'Barber B',
+    }),
+  ]);
+  const queue = plain(lib.getQueue('work1'));
+  assert.equal(queue.items.length, 2);
+  assert.equal(queue.items[0]['Customer Number'], 'BRAN-1001');
+  assert.equal(queue.items[0].dashboardRow, 41);
+  assert.equal(queue.items[1].dashboardRow, 43);
+  assert.deepEqual(queue.brands, ['Brand 1', 'Brand 2']);
+  assert.ok(queue.lists.status.includes('Save to CRM'));
+  assert.ok(queue.lists.followUp.includes('Callback tomorrow'));
+  assert.ok(queue.lists.newStatus.includes('Just Arrived'));
+  assert.ok(queue.lists.industries.includes('Unassigned'));
+  assert.equal(queue.templateKeys.length, 15);
+});
+
+test('getQueue with no dashboard gives an empty queue', () => {
+  const { lib } = setup();
+  const queue = plain(lib.getQueue('work1'));
+  assert.deepEqual(queue.items, []);
+  assert.equal(queue.templateKeys.length, 15);
+});
+
+test('saveOutcome inserts a new CRM row and removes the queue row', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  env.write('work1', 'Action Dashboard', 41, 1, [
+    crmRow(lib, { 'Customer Number': 'BRAN-1001', Brand: 'Brand 1' }),
+  ]);
+  const res = plain(lib.saveOutcome('work1', {
+    record: {
+      'Customer Number': 'BRAN-1001', Brand: 'Brand 1',
+      'Company Name': 'Salon A', Status: '-- In Progress --',
+      'New Status': 'Initial Contact', 'Follow-up': '-- None --',
+    },
+    notes: 'Left a voicemail',
+    dashboardRow: 41,
+  }));
+  assert.deepEqual(res, { ok: true, crmRow: 2, booking: null });
+  const headers = plain(lib.CRM_HEADERS);
+  const row = env.grid('work1', 'CRM')[1];
+  assert.equal(row[headers.indexOf('Company Name')], 'Salon A');
+  assert.match(row[headers.indexOf('Notes')],
+    /^\d{4}-\d{2}-\d{2}: Left a voicemail$/);
+  assert.equal(typeof row[headers.indexOf('Last Contacted')].getTime, 'function');
+  assert.equal(env.cell('work1', 'Action Dashboard', 'A41'), '',
+    'worked queue row removed');
+  assert.equal(env.calendarEvents.length, 0);
+});
+
+test('saveOutcome updates by Customer Number + Brand, blanks preserved', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1', 'Brand 2']);
+  const headers = plain(lib.CRM_HEADERS);
+  env.write('work1', 'CRM', 2, 1, [
+    crmRow(lib, {
+      'Customer Number': 'BRAN-1001', Brand: 'Brand 1',
+      'Company Name': 'Salon A', Phone: '555-0100',
+      Notes: '2026-12-01: first call',
+    }),
+    crmRow(lib, {
+      'Customer Number': 'BRAN-1001', Brand: 'Brand 2',
+      'Company Name': 'Same Number Other Brand',
+    }),
+  ]);
+  const res = plain(lib.saveOutcome('work1', {
+    record: {
+      'Customer Number': 'bran-1001', Brand: 'Brand 1',
+      'Company Name': '', 'New Status': 'Pricing Sent',
+      'Extra Field': 'kept',
+    },
+    notes: 'Sent pricing',
+  }));
+  assert.equal(res.crmRow, 2, 'matched the Brand 1 row, not Brand 2');
+  const grid = env.grid('work1', 'CRM');
+  assert.equal(grid[1][headers.indexOf('Company Name')], 'Salon A',
+    'blank payload field does not wipe the stored value');
+  assert.equal(grid[1][headers.indexOf('Phone')], '555-0100');
+  assert.equal(grid[1][headers.indexOf('New Status')], 'Pricing Sent');
+  assert.match(grid[1][headers.indexOf('Notes 2')],
+    /: Sent pricing$/, 'note goes to the first empty slot');
+  assert.equal(grid[2][headers.indexOf('Company Name')],
+    'Same Number Other Brand', 'other brand row untouched');
+  // Unknown payload fields grow the CRM headers (superset rule).
+  assert.ok(grid[0].includes('Extra Field'));
+  assert.equal(grid[1][grid[0].indexOf('Extra Field')], 'kept');
+});
+
+test('saveOutcome appends to Notes 3 when all note slots are full', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  env.write('work1', 'CRM', 2, 1, [crmRow(lib, {
+    'Customer Number': 'BRAN-1001', Brand: 'Brand 1',
+    Notes: 'one', 'Notes 2': 'two', 'Notes 3': 'three',
+  })]);
+  lib.saveOutcome('work1', {
+    record: { 'Customer Number': 'BRAN-1001', Brand: 'Brand 1' },
+    notes: 'four',
+  });
+  const headers = plain(lib.CRM_HEADERS);
+  const notes3 = env.grid('work1', 'CRM')[1][headers.indexOf('Notes 3')];
+  assert.ok(notes3.startsWith('three\n'), notes3);
+  assert.match(notes3, /: four$/);
+});
+
+test('saveOutcome books follow-up slot with Calendar event and Task', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  const res = lib.saveOutcome('work1', {
+    record: {
+      'Customer Number': 'BRAN-1001', Brand: 'Brand 1',
+      'Company Name': 'Salon A', Phone: '555-0100',
+      'Follow-up': 'Callback tomorrow',
+    },
+    notes: '',
+  });
+  assert.ok(res.booking, 'a slot was booked');
+  assert.equal(res.booking.minutes, 30);
+  assert.equal(env.calendarEvents.length, 1);
+  assert.equal(env.calendarEvents[0].title, 'Call Salon A (Brand 1)');
+  assert.equal(env.calendarEvents[0].start.toISOString(),
+    res.booking.start);
+  assert.equal(env.tasksInserted.length, 1);
+  assert.equal(env.tasksInserted[0].title, 'Call Salon A (Brand 1)');
+  const headers = plain(lib.CRM_HEADERS);
+  const row = env.grid('work1', 'CRM')[1];
+  assert.equal(row[headers.indexOf('Calendar Event ID')],
+    env.calendarEvents[0].id);
+  assert.equal(row[headers.indexOf('Task ID')], env.tasksInserted[0].id);
+  assert.equal(row[headers.indexOf('Follow-up date/time')].toISOString(), res.booking.start);
+});
+
+test('saveOutcome booking stands when Tasks fails; Custom books nothing', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  env.tasksThrow = true;
+  const res = lib.saveOutcome('work1', {
+    record: {
+      'Customer Number': 'BRAN-1001', Brand: 'Brand 1',
+      'Follow-up': 'Callback in 2 hours',
+    },
+  });
+  assert.ok(res.booking);
+  assert.equal(env.calendarEvents.length, 1);
+  assert.equal(env.tasksInserted.length, 0);
+  const custom = plain(lib.saveOutcome('work1', {
+    record: {
+      'Customer Number': 'BRAN-1002', Brand: 'Brand 1',
+      'Follow-up': 'Custom date/time',
+    },
+  }));
+  assert.equal(custom.booking, null);
+  assert.equal(env.calendarEvents.length, 1, 'no extra event');
+});
+
+test('templateRowFor finds rows case-insensitively or returns null', () => {
+  const { lib } = workingSetup(null, ['Brand 1']);
+  const row = plain(lib.templateRowFor('work1', 'brand 1', 'pricing'));
+  assert.equal(row.brand, 'Brand 1');
+  assert.equal(row.key, 'Pricing');
+  assert.equal(row.link, '');
+  assert.equal(row.subject, 'Brand 1 pricing for [SALON_NAME]');
+  assert.equal(lib.templateRowFor('work1', 'Brand 9', 'Pricing'), null);
+  const bare = setup();
+  assert.equal(bare.lib.templateRowFor('work1', 'Brand 1', 'Pricing'),
+    null);
+});
+
+test('_fillPlaceholders_ fills known tokens, leaves unknown', () => {
+  const { lib } = setup();
+  assert.equal(lib._fillPlaceholders_(
+    'Hi [FIRST_NAME] from [BRAND] [UNKNOWN] [BRAND]',
+    { FIRST_NAME: 'Ada', BRAND: 'Brand 1' }),
+    'Hi Ada from Brand 1 [UNKNOWN] Brand 1');
+  assert.equal(lib._fillPlaceholders_('', {}), '');
+  assert.equal(lib._fillPlaceholders_(null, {}), '');
+  assert.equal(lib._fillPlaceholders_('[EMPTY]', { EMPTY: '' }), '');
+});
+
+test('_escapeHtml_ escapes markup characters', () => {
+  const { lib } = setup();
+  assert.equal(lib._escapeHtml_('<a href="x">&</a>'),
+    '&lt;a href=&quot;x&quot;&gt;&amp;&lt;/a&gt;');
+  assert.equal(lib._escapeHtml_(''), '');
+});
+
+test('_htmlToText_ strips markup, keeps links and line breaks', () => {
+  const { lib } = setup();
+  const html = '<html><head><style>p{color:red}</style></head><body>' +
+    '<!-- note --><h1>Hello &amp; welcome</h1>' +
+    '<p>See <a href="https://example.com">our site</a> now.</p>' +
+    '<p>Line<br>break &nbsp;here &#39;quoted&#39;</p>' +
+    '<script>var x = 1;</script></body></html>';
+  const text = lib._htmlToText_(html);
+  assert.ok(text.includes('Hello & welcome'), text);
+  assert.ok(text.includes('our site (https://example.com)'), text);
+  assert.ok(text.includes('Line\nbreak here \'quoted\''), text);
+  assert.ok(!text.includes('color:red') && !text.includes('var x'));
+  assert.equal(lib._htmlToText_(''), '');
+});
+
+test('_textToHtml_ builds escaped paragraphs and linkifies URLs', () => {
+  const { lib } = setup();
+  const html = lib._textToHtml_(
+    'First <para>\nsecond line\n\nVisit https://example.com/x now');
+  assert.equal((html.match(/<p /g) || []).length, 2);
+  assert.ok(html.includes('First &lt;para&gt;<br>second line'), html);
+  assert.ok(html.includes(
+    '<a href="https://example.com/x">https://example.com/x</a>'), html);
+  assert.equal(lib._textToHtml_('   '), '');
+});
+
+test('_emailInsertPoint_ marker, header image, heading, body, none', () => {
+  const { lib } = setup();
+  const marker = '<p>head</p><!-- MS-CRM:INSERT --><p>body</p>';
+  assert.equal(lib._emailInsertPoint_(marker),
+    marker.indexOf('<p>body</p>'));
+  const table = '<table><tr><td><img src="h.png"></td></tr>' +
+    '<tr><td>body</td></tr></table>';
+  assert.equal(lib._emailInsertPoint_(table),
+    table.indexOf('<tr><td>body'));
+  const cellOnly = '<td><img src="h.png"></td><p>body</p>';
+  assert.equal(lib._emailInsertPoint_(cellOnly),
+    cellOnly.indexOf('<p>body</p>'));
+  const imgOnly = '<img src="h.png"><p>body</p>';
+  assert.equal(lib._emailInsertPoint_(imgOnly),
+    imgOnly.indexOf('<p>body</p>'));
+  const heading = '<h1>Title</h1><p>body</p>';
+  assert.equal(lib._emailInsertPoint_(heading),
+    heading.indexOf('<p>body</p>'));
+  const body = '<body class="x"><p>body</p>';
+  assert.equal(lib._emailInsertPoint_(body), body.indexOf('<p>body</p>'));
+  assert.equal(lib._emailInsertPoint_('<p>plain</p>'), 0);
+});
+
+test('_wrapInsertedText_ row inside open table, div otherwise', () => {
+  const { lib } = setup();
+  assert.equal(lib._wrapInsertedText_('', '<table>'), '');
+  assert.equal(lib._wrapInsertedText_('  ', ''), '');
+  const inTable = lib._wrapInsertedText_('Hello', '<table><tr><td>x');
+  assert.ok(inTable.startsWith('<tr><td'), inTable);
+  assert.ok(inTable.includes('Hello'));
+  const closed = lib._wrapInsertedText_('Hello', '<table></table>');
+  assert.ok(closed.startsWith('<div'), closed);
+});
+
+test('_closeOpenEmailTags_ closes tables, body and html', () => {
+  const { lib } = setup();
+  assert.equal(lib._closeOpenEmailTags_('<html><body><table><table>'),
+    '</table></table></body></html>');
+  assert.equal(lib._closeOpenEmailTags_('<table></table>'), '');
+  assert.equal(lib._closeOpenEmailTags_('<p>x</p>'), '');
+});
+
+test('prepareEmail fallback body fills placeholders from lead/settings', () => {
+  const { lib } = workingSetup(null, ['Brand 1']);
+  lib.setSetting('work1', 'USER_FULLNAME', 'Owner One');
+  lib.setSetting('work1', 'USER_MOBILE', '555-0199');
+  lib.setSetting('work1', 'BOOKING_LINK', 'https://example.com/book');
+  lib.setSetting('work1', 'USER_COMPANY', 'Company One');
+  const draft = plain(lib.prepareEmail('work1', 'Brand 1', 'Pricing', {
+    'Customer Name': 'Ada Lovelace', 'Company Name': 'Salon A',
+    Email: 'ada@example.com',
+  }));
+  assert.equal(draft.to, 'ada@example.com');
+  assert.equal(draft.from, 'owner@example.com');
+  assert.equal(draft.subject, 'Brand 1 pricing for Salon A');
+  assert.ok(draft.htmlBody.includes('Hello Salon A,'), draft.htmlBody);
+  assert.ok(draft.htmlBody.includes('https://example.com/book'));
+  assert.ok(draft.htmlBody.includes('555-0199'));
+  assert.ok(!draft.htmlBody.includes('[SALON_NAME]'));
+  assert.ok(draft.textBody.includes('Hello Salon A,'));
+  assert.ok(draft.editableText.includes('Following up on Brand 1'));
+  assert.equal(draft.brand, 'Brand 1');
+  assert.equal(draft.key, 'Pricing');
+});
+
+test('prepareEmail uses the linked Drive template and insert marker', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  const fileId = 'templatefileid1234567890abc';
+  env.addDriveFile(fileId,
+    '<html><body><table><tr><td><img src="h.png"></td></tr>' +
+    '<!-- MS-CRM:INSERT --><tr><td><p>Hi [FIRST_NAME] at ' +
+    '[SALON_NAME], from [BRAND].</p></td></tr></table></body></html>');
+  // Point the Introduction template link at the Drive file.
+  const settings = env.sheet('work1', 'Settings');
+  const grid = env.grid('work1', 'Settings');
+  const rowIdx = grid.findIndex((r) =>
+    r[22] === 'Brand 1' && r[23] === 'Introduction') + 1;
+  settings.getRange(rowIdx, 25)
+    .setValue('https://drive.google.com/file/d/' + fileId + '/view');
+  const draft = plain(lib.prepareEmail(
+    'work1', 'Brand 1', 'Introduction',
+    { 'Customer Name': 'Ada Lovelace', 'Company Name': 'Salon A',
+      Email: 'ada@example.com' },
+    { addedText: 'Great speaking earlier.' }));
+  assert.ok(draft.htmlBody.includes('Hi Ada at Salon A, from Brand 1.'),
+    draft.htmlBody);
+  // Added text lands right after the marker, wrapped as a table row.
+  const markerAt = draft.htmlBody.indexOf('<!-- MS-CRM:INSERT -->');
+  const addedAt = draft.htmlBody.indexOf('Great speaking earlier.');
+  const bodyAt = draft.htmlBody.indexOf('Hi Ada');
+  assert.ok(markerAt < addedAt && addedAt < bodyAt, draft.htmlBody);
+  assert.ok(draft.htmlBody.includes('<tr><td style="padding:20px'),
+    draft.htmlBody);
+});
+
+test('prepareEmail editedText rebuilds body, subject override wins', () => {
+  const { lib } = workingSetup(null, ['Brand 1']);
+  const lead = { 'Company Name': 'Salon A', Email: 'ada@example.com' };
+  const original = plain(lib.prepareEmail(
+    'work1', 'Brand 1', 'Pricing', lead));
+  const edited = plain(lib.prepareEmail(
+    'work1', 'Brand 1', 'Pricing', lead,
+    { editedText: 'Completely new wording.', subject: 'Custom subject' }));
+  assert.equal(edited.subject, 'Custom subject');
+  assert.ok(edited.htmlBody.includes('Completely new wording.'));
+  assert.ok(!edited.htmlBody.includes('Following up on'));
+  // Unchanged editable text sends the template exactly.
+  const untouched = plain(lib.prepareEmail(
+    'work1', 'Brand 1', 'Pricing', lead,
+    { editedText: original.editableText }));
+  assert.equal(untouched.htmlBody, original.htmlBody);
+});
+
+test('senderForBrand picks a verified alias, else the account', () => {
+  const { lib } = workingSetup(
+    { aliases: ['Brand1@Example.com', 'other@example.com'] },
+    ['Brand 1']);
+  assert.equal(lib.senderForBrand('work1', 'Brand 1'),
+    'owner@example.com');
+  lib.setSetting('work1', 'SENDER_BRAND_1', 'brand1@example.com');
+  assert.equal(lib.senderForBrand('work1', 'Brand 1'),
+    'Brand1@Example.com', 'returns the alias as Gmail lists it');
+  lib.setSetting('work1', 'SENDER_BRAND_1', 'unverified@example.com');
+  assert.equal(lib.senderForBrand('work1', 'Brand 1'),
+    'owner@example.com');
+});
+
+test('sendEmail sends via alias and blocks duplicate tokens', () => {
+  const { env, lib } = workingSetup(
+    { aliases: ['brand1@example.com'] }, ['Brand 1']);
+  lib.setSetting('work1', 'SENDER_BRAND_1', 'brand1@example.com');
+  lib.setSetting('work1', 'USER_FULLNAME', 'Owner One');
+  const lead = { 'Company Name': 'Salon A', Email: 'ada@example.com' };
+  const res = plain(lib.sendEmail(
+    'work1', 'Brand 1', 'Pricing', lead, 'token-1'));
+  assert.deepEqual(res, {
+    ok: true, to: 'ada@example.com', from: 'brand1@example.com',
+    subject: 'Brand 1 pricing for Salon A',
+  });
+  assert.equal(env.sentMail.length, 1);
+  assert.equal(env.sentMail[0].options.from, 'brand1@example.com');
+  assert.equal(env.sentMail[0].options.name, 'Owner One');
+  assert.ok(env.sentMail[0].options.htmlBody.includes('Salon A'));
+  const dupe = plain(lib.sendEmail(
+    'work1', 'Brand 1', 'Pricing', lead, 'token-1'));
+  assert.equal(dupe.ok, false);
+  assert.equal(dupe.duplicate, true);
+  assert.equal(env.sentMail.length, 1, 'duplicate not sent');
+  // A fresh token sends again.
+  assert.equal(lib.sendEmail(
+    'work1', 'Brand 1', 'Pricing', lead, 'token-2').ok, true);
+  assert.equal(env.sentMail.length, 2);
+});
+
+test('sendEmail without a lead email fails and keeps the token usable', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  const res = plain(lib.sendEmail('work1', 'Brand 1', 'Pricing',
+    { 'Company Name': 'Salon A' }, 'token-x'));
+  assert.deepEqual(res, { ok: false, message: 'Lead has no email.' });
+  assert.equal(env.sentMail.length, 0);
+  const retry = lib.sendEmail('work1', 'Brand 1', 'Pricing',
+    { 'Company Name': 'Salon A', Email: 'ada@example.com' }, 'token-x');
+  assert.equal(retry.ok, true);
+});
+
+test('listAliases returns the Gmail aliases', () => {
+  const { lib } = setup({ aliases: ['a@example.com', 'b@example.com'] });
+  assert.deepEqual(plain(lib.listAliases()),
+    ['a@example.com', 'b@example.com']);
+});
+
+test('prepareWorking seeds working tabs and template links', () => {
+  const { env, lib } = setup();
+  lib.setSetting('work1', 'SHEET_ROLE', 'working');
+  lib.setBrands('work1', ['Brand 1']);
+  assert.deepEqual(plain(lib.prepareWorking('work1')), { ok: true });
+  assert.ok(env.sheet('work1', 'Action Dashboard'));
+  assert.ok(env.sheet('work1', 'Brand 1'));
+  assert.ok(lib.templateRowFor('work1', 'Brand 1', 'Introduction'));
+});
+
+test('_parseA1_ parses cell references', () => {
+  const { lib } = setup();
+  assert.deepEqual(plain(lib._parseA1_('A1')), { row: 1, col: 1 });
+  assert.deepEqual(plain(lib._parseA1_('G12')), { row: 12, col: 7 });
+  assert.deepEqual(plain(lib._parseA1_('aa10')), { row: 10, col: 27 });
+  assert.equal(lib._parseA1_('Comments'), null);
+  assert.equal(lib._parseA1_(''), null);
+  assert.equal(lib._parseA1_('12A'), null);
+});
+
+test('_dashboardTable_ reads field, position and direction', () => {
+  const { env, lib, ss } = setup();
+  assert.deepEqual(plain(lib._dashboardTable_(ss)), []);
+  lib.ensureSettings(ss);
+  env.write('work1', 'Settings', 2, 30, [
+    ['Phone', 'D1', 'Down'],
+    ['Email', 'E1', 'sideways'],
+    ['Notes', 'E4', ''],
+    ['Comments', 'Comments', 'Down'],
+    ['', 'A1', 'Down'],
+  ]);
+  const table = plain(lib._dashboardTable_(ss));
+  assert.equal(table.length, 4, 'blank field rows skipped');
+  assert.deepEqual(table[0], {
+    field: 'Phone', ref: 'D1', pos: { row: 1, col: 4 },
+    direction: 'DOWN',
+  });
+  assert.equal(table[1].direction, 'DOWN', 'invalid direction defaults');
+  assert.equal(table[2].direction, 'DOWN', 'blank direction defaults');
+  assert.equal(table[3].pos, null, 'non-A1 location has no position');
+});
+
+test('_queueHeaderRow_ finds Customer Number in column A', () => {
+  const { env, lib, ss } = setup();
+  const dash = ss.insertSheet('Action Dashboard');
+  assert.equal(lib._queueHeaderRow_(dash), 0);
+  env.write('work1', 'Action Dashboard', 5, 1,
+    [['Customer Number', 'Brand']]);
+  assert.equal(lib._queueHeaderRow_(dash), 5);
+});
+
+test('buildDashboardForm places the seeded form and queue below it', () => {
+  const { env, lib, ss } = setup();
+  lib.ensureSettings(ss);
+  lib.setSetting('work1', 'SHEET_ROLE', 'working');
+  lib.ensureSettings(ss); // seeds the dashboard table
+  const res = plain(lib.buildDashboardForm(ss));
+  assert.equal(res.ok, true);
+  assert.equal(res.queueRow, 40);
+  assert.equal(res.queued, 0);
+  // 71 table rows - 2 with no cell - 1 collision - 2 duplicates.
+  assert.equal(res.placed, 66);
+  assert.equal(res.skipped.length, 3);
+  assert.ok(res.skipped.includes('Comments'));
+  assert.ok(res.skipped.includes('Purchase'));
+  assert.ok(res.skipped.some((s) =>
+    s.startsWith('Mobile Number (collides with Lead Source')),
+    JSON.stringify(res.skipped));
+  // Header at its location, value cell below it.
+  assert.equal(env.cell('work1', 'Action Dashboard', 'D1'), 'Phone');
+  const dash = env.sheet('work1', 'Action Dashboard');
+  assert.equal(dash.metaAt(2, 4).background, '#ffffff');
+  assert.equal(env.cell('work1', 'Action Dashboard', 'A39'),
+    'Call queue');
+  assert.deepEqual(
+    env.grid('work1', 'Action Dashboard')[39].slice(0, 4),
+    ['Customer Number', 'Brand', 'Industry', 'Lead Source']);
+  // Dropdown and checkbox value cells are wired.
+  const statusValue = dash.metaAt(2, 1); // Status A1 -> value A2
+  assert.ok(statusValue.validation.list.includes('Save to CRM'));
+  assert.equal(dash.metaAt(16, 1).checkboxes, true,
+    'Wants samples A15 -> checkbox at A16');
+});
+
+test('buildDashboardForm honours directions and preserves the queue', () => {
+  const { env, lib, ss } = workingSetup(null, ['Brand 1']);
+  env.write('work1', 'Action Dashboard', 41, 1, [
+    crmRow(lib, { 'Customer Number': 'BRAN-1001', Brand: 'Brand 1' }),
+  ]);
+  const res = plain(lib.buildDashboardForm(ss));
+  assert.equal(res.queued, 1);
+  assert.equal(env.cell('work1', 'Action Dashboard', 'A41'), 'BRAN-1001',
+    'existing queue record survives the rebuild');
+});
+
+test('buildDashboardForm with no table reports not ok', () => {
+  const { lib, ss } = setup();
+  assert.deepEqual(plain(lib.buildDashboardForm(ss)),
+    { ok: false, placed: 0 });
+});
+
+test('rebuildDashboardForm rebuilds via spreadsheet ID', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  env.sheet('work1', 'Action Dashboard').getRange('D1')
+    .setValue('Clobbered');
+  const res = plain(lib.rebuildDashboardForm('work1'));
+  assert.equal(res.ok, true);
+  assert.equal(env.cell('work1', 'Action Dashboard', 'D1'), 'Phone');
+});

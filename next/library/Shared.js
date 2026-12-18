@@ -51,9 +51,10 @@ function _headers_(sheet) {
  * @function _headerMap_
  * @description Builds a header-name to 0-based column index map; first occurrence of a duplicate header wins.
  * @param {string[]} headers  header names in column order
- * @returns {Object} map of header name to column index
+ * @returns {HeaderMap} map of header name to column index
  */
 function _headerMap_(headers) {
+  /** @type {HeaderMap} */
   var map = {};
   headers.forEach(function (h, i) { if (h && !(h in map)) map[h] = i; });
   return map;
@@ -63,6 +64,7 @@ function _headerMap_(headers) {
  * @description Writes bold headers into row 1 and freezes that row.
  * @param {GoogleAppsScript.Spreadsheet.Sheet} sheet  the sheet to write
  * @param {string[]} headers  header names in column order
+ * @returns {void}
  */
 function _setHeaders_(sheet, headers) {
   sheet.getRange(1, 1, 1, headers.length).setValues([headers])
@@ -99,7 +101,7 @@ function _ensureHeaders_(sheet, names) {
  * @function _rows_
  * @description Reads every data row (from row 2) of a sheet as a 2-D values array.
  * @param {GoogleAppsScript.Spreadsheet.Sheet} sheet  the sheet to read
- * @returns {Array<Array>} row values, empty when the sheet has no data rows
+ * @returns {SheetRow[]} row values, empty when the sheet has no data rows
  */
 function _rows_(sheet) {
   if (!sheet || sheet.getLastRow() < 2) return [];
@@ -122,14 +124,14 @@ function _idFromUrl_(urlOrId) {
 /**
  * @function _norm_
  * @description Normalizes a cell value to a trimmed string (null/undefined become empty).
- * @param {*} v  any cell value
+ * @param {CellValue|undefined} v  any cell value
  * @returns {string} trimmed string form
  */
 function _norm_(v) { return String(v == null ? '' : v).trim(); }
 /**
  * @function _key_
  * @description Normalizes a value to a trimmed lower-case comparison key.
- * @param {*} v  any cell value
+ * @param {CellValue|undefined} v  any cell value
  * @returns {string} trimmed lower-case string
  */
 function _key_(v) { return _norm_(v).toLowerCase(); }
@@ -154,6 +156,7 @@ function ensureSettings(ss) {
     sh.getRange(1, 1, 1, 3).setValues([['Setting', 'Value', 'Copy?']])
       .setFontWeight('bold');
   }
+  /** @type {Object.<string, number>} */
   var existing = {};
   _rows_(sh).forEach(function (r, i) {
     if (_norm_(r[0])) existing[_norm_(r[0])] = i + 2;
@@ -241,11 +244,12 @@ function ensureSettings(ss) {
  * @function getSettings
  * @description Reads the Settings key/value table into an object.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
- * @returns {Object} map of setting key to value (strings)
+ * @returns {SettingsMap} map of setting key to value (strings)
  */
 function getSettings(spreadsheetId) {
   var ss = _ss_(spreadsheetId);
   var sh = _sheet_(ss, SETTINGS_SHEET);
+  /** @type {SettingsMap} */
   var out = {};
   if (!sh) return out;
   _rows_(sh).forEach(function (r) {
@@ -268,7 +272,7 @@ function getSetting(spreadsheetId, key) {
  * @description Writes one setting value, appending a new Settings row (Copy? unticked) when the key is not present yet.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @param {string} key  setting key
- * @param {*} value  value to store
+ * @param {CellValue} value  value to store
  * @returns {boolean} true
  */
 function setSetting(spreadsheetId, key, value) {
@@ -295,7 +299,10 @@ function setSetting(spreadsheetId, key, value) {
 function _parseBrands_(brands) {
   var list = Array.isArray(brands) ? brands
     : String(brands || '').split(',');
-  var seen = {}, out = [];
+  /** @type {Object.<string, boolean>} */
+  var seen = {};
+  /** @type {string[]} */
+  var out = [];
   list.forEach(function (b) {
     var name = _norm_(b);
     if (name && !seen[_key_(name)]) {
@@ -318,15 +325,17 @@ function getBrands(spreadsheetId) {
  * @function _syncBrandListColumn_
  * @description Mirrors the USER_BRANDS list into the Settings 'Brands' dropdown-list column, clearing stale entries below it.
  * @param {GoogleAppsScript.Spreadsheet.Sheet} sh  the Settings sheet
+ * @returns {void}
  */
 function _syncBrandListColumn_(sh) {
   var headers = _headers_(sh);
   var col = headers.indexOf('Brands');
   if (col < 0) return;
+  /** @type {string[]} */
   var brands = [];
   _rows_(sh).forEach(function (r) {
     if (_norm_(r[0]) === 'USER_BRANDS') {
-      brands = _parseBrands_(r[1]);
+      brands = _parseBrands_(/** @type {string} */ (r[1]));
     }
   });
   var oldCount = Math.max(sh.getLastRow() - 1, 0);
@@ -381,6 +390,7 @@ function getBrandIndustryExclusions(spreadsheetId, brand) {
   var ss = _ss_(spreadsheetId);
   var sh = _sheet_(ss, SETTINGS_SHEET);
   if (!sh || sh.getLastRow() < 2) return [];
+  /** @type {string[]} */
   var out = [];
   sh.getRange(2, 34, sh.getLastRow() - 1, 2).getValues()
     .forEach(function (r) {
@@ -404,7 +414,7 @@ function getRole(spreadsheetId) {
  * @description Reads a named dropdown list from the Settings list columns, falling back to the seed list when the sheet/column/values are missing.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @param {string} name  list name as it appears in Settings row 1
- * @returns {string[]} the list values
+ * @returns {Array<string|number>} the list values (text from the sheet; seed durations are numbers)
  */
 function getList(spreadsheetId, name) {
   var ss = _ss_(spreadsheetId);
@@ -470,7 +480,7 @@ function setFeederUrl(spreadsheetId, brand, url) {
  * @function authorizeScopes
  * @description Touches each Google service (Sheets, Drive, Gmail, Calendar, Tasks) so Google shows the consent screen for the bound script and library scopes under the current owner. Called from the setup dialogue Authorize button.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
- * @returns {Object} { ok, email, aliases } for the authorized account
+ * @returns {AuthorizeResult} { ok, email, aliases } for the authorized account
  */
 function authorizeScopes(spreadsheetId) {
   var ss = _ss_(spreadsheetId);
@@ -478,7 +488,9 @@ function authorizeScopes(spreadsheetId) {
   DriveApp.getFileById(ss.getId()).getName();     // drive
   GmailApp.getAliases();                          // gmail
   CalendarApp.getDefaultCalendar().getName();     // calendar
-  try { Tasks.Tasklists.list(); } catch (e) {}    // tasks (advanced)
+  // Tasks advanced service is enabled in appsscript.json;
+  // @types marks it possibly undefined, hence the cast.
+  try { (/** @type {GoogleAppsScript.Tasks} */ (Tasks)).Tasklists.list(); } catch (e) {}    // tasks (advanced)
   return { ok: true, email: Session.getActiveUser().getEmail(),
            aliases: GmailApp.getAliases() };
 }
@@ -488,8 +500,8 @@ function authorizeScopes(spreadsheetId) {
  * @function applyBlueprint
  * @description Ensures Settings plus every tab in the role blueprint exists. Additive only; never deletes data.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
- * @param {string} role  'working' or 'feeder'
- * @returns {Object} the blueprint that was applied
+ * @param {SheetRole} role  'working' or 'feeder'
+ * @returns {WorkingBlueprint|FeederBlueprint} the blueprint that was applied
  */
 function applyBlueprint(ss, role) {
   ensureSettings(ss);
@@ -503,11 +515,11 @@ function applyBlueprint(ss, role) {
  * @function updateToBlueprint
  * @description Additive update to the current blueprint: missing tabs/headers only, never deletes data. Stamps BLUEPRINT_VERSION in Settings.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
- * @returns {Object} { ok, role, blueprint }, or { ok:false, message } when no role is set
+ * @returns {BlueprintUpdateResult} { ok, role, blueprint }, or { ok:false, message } when no role is set
  */
 function updateToBlueprint(spreadsheetId) {
   var ss = _ss_(spreadsheetId);
-  var role = getRole(spreadsheetId);
+  var role = /** @type {SheetRole|''} */ (getRole(spreadsheetId));
   if (!role) return { ok: false, message: 'No role set yet.' };
   applyBlueprint(ss, role);
   if (role === 'working') setupWorkingTabs(ss);
@@ -520,9 +532,9 @@ function updateToBlueprint(spreadsheetId) {
  * @function runSetup
  * @description First-open setup. Stores the role (and brands / feeder brand / working-sheet URL when given), builds the role tabs, seeds Template Links on a working sheet, and stamps SETUP_COMPLETE. With opts.wipe, data is cleared to headers first (transfer to a new rep).
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
- * @param {string} role  'working' or 'feeder'
- * @param {Object} [opts]  { brands, feederBrand, workingSheetUrl, wipe }
- * @returns {Object} { ok, role, url }
+ * @param {SheetRole} role  'working' or 'feeder'
+ * @param {SetupOptions} [opts]  { brands, feederBrand, workingSheetUrl, wipe }
+ * @returns {SetupResult} { ok, role, url }
  */
 function runSetup(spreadsheetId, role, opts) {
   opts = opts || {};
@@ -553,6 +565,7 @@ function runSetup(spreadsheetId, role, opts) {
  * @function wipeForTransfer
  * @description Clears a sheet copy for transfer to another salesperson: Settings values cleared except SHEET_ROLE and rows whose Copy? box is ticked, brand-bearing Settings tables (Template Links, Feeder URLs, Brand Industry Exclusions, Brands list) cleared, every other tab cleared to headers except the Field Map (standardized data, carries over intact), SETUP_COMPLETE reset so first-open setup runs again.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
+ * @returns {void}
  */
 function wipeForTransfer(ss) {
   var settings = _sheet_(ss, SETTINGS_SHEET);
@@ -560,7 +573,7 @@ function wipeForTransfer(ss) {
     var rows = _rows_(settings);
     rows.forEach(function (r, i) {
       if (r[2] !== true && _norm_(r[0]) !== 'SHEET_ROLE') {
-        settings.getRange(i + 2, 2).clearContent();
+        (/** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (settings)).getRange(i + 2, 2).clearContent();
       }
     });
   }
@@ -572,13 +585,13 @@ function wipeForTransfer(ss) {
     var wipeRows = settings.getLastRow() - 1;
     [23, 28, 34].forEach(function (col) {
       var width = col === 23 ? 4 : 2;
-      if (settings.getMaxColumns() >= col + width - 1) {
-        settings.getRange(2, col, wipeRows, width).clearContent();
+      if ((/** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (settings)).getMaxColumns() >= col + width - 1) {
+        (/** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (settings)).getRange(2, col, wipeRows, width).clearContent();
       }
     });
     var brandCol = _headers_(settings).indexOf('Brands');
     if (brandCol >= 0) {
-      settings.getRange(2, brandCol + 1, wipeRows, 1)
+      (/** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (settings)).getRange(2, brandCol + 1, wipeRows, 1)
         .clearContent();
     }
   }
@@ -601,10 +614,10 @@ function wipeForTransfer(ss) {
  * @function createSheetFromTemplate
  * @description Create-menu sheet creation: Drive-copies this template spreadsheet (bound script and library pin travel with the copy), wipes it to headers, runs setup for the chosen role, and — for a feeder created from a working sheet — records its URL against the brand, adds the brand to the USER_BRANDS settings list if new, and creates its brand page and Template Links rows.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
- * @param {string} role  'working' or 'feeder'
+ * @param {SheetRole} role  'working' or 'feeder'
  * @param {string} name  name for the new spreadsheet
- * @param {Object} [opts]  { brands, feederBrand }
- * @returns {Object} { ok, id, url, role } of the new sheet
+ * @param {CreateSheetOptions} [opts]  { brands, feederBrand }
+ * @returns {CreateSheetResult} { ok, id, url, role } of the new sheet
  */
 function createSheetFromTemplate(spreadsheetId, role, name, opts) {
   opts = opts || {};
@@ -642,7 +655,7 @@ function createSheetFromTemplate(spreadsheetId, role, name, opts) {
 /**
  * @function _parseTime_
  * @description Parses an HH:MM time into minutes after midnight; unparseable gives null.
- * @param {string} s  time text, e.g. 09:30
+ * @param {CellValue} s  time text, e.g. 09:30
  * @returns {number|null} minutes after midnight, or null
  */
 function _parseTime_(s) {
@@ -653,11 +666,12 @@ function _parseTime_(s) {
  * @function getWorkingHours
  * @description Reads the working-hours table (Settings N:R) into per-day start/lunch/end minutes.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
- * @returns {Object} map of day name to { start, lunchStart, lunchStop, end } in minutes
+ * @returns {WorkingHours} map of day name to { start, lunchStart, lunchStop, end } in minutes
  */
 function getWorkingHours(spreadsheetId) {
   var ss = _ss_(spreadsheetId);
   var sh = _sheet_(ss, SETTINGS_SHEET);
+  /** @type {WorkingHours} */
   var out = {};
   if (!sh) return out;
   sh.getRange(2, 14, 7, 5).getValues().forEach(function (r) {
@@ -692,8 +706,8 @@ function getCallLengthMinutes(spreadsheetId) {
  * @function findNextSlot
  * @description Finds the first free slot of the ticked call length inside working-hours windows (lunch excluded), searching 14 days in 15-minute steps against the default calendar.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
- * @param {Date|string} [fromDate]  earliest start; defaults to now
- * @returns {Object|null} { start, end, minutes } as ISO strings, or null when nothing is free
+ * @param {Date|string|null} [fromDate]  earliest start; defaults to now
+ * @returns {FollowUpSlot|null} { start, end, minutes } as ISO strings, or null when nothing is free
  */
 function findNextSlot(spreadsheetId, fromDate) {
   var hours = getWorkingHours(spreadsheetId);
