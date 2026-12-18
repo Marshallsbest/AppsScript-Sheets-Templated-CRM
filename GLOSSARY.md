@@ -16,6 +16,16 @@ later terms build on earlier ones.
 
 ## Sheets and roles
 
+**Multi Sheet CRM** — Luke's live daily system (Dec 18, 2026 naming):
+the workbook he calls from, with its bound engine, FIELD MAP, Setup
+sheet and lead sheets. Distinct from the Template CRM; changes to one
+never imply changes to the other.
+
+**Template CRM** — The new templating system still in progress
+(Dec 18, 2026 naming): the brand-agnostic library, feeder/working
+roles and template copy workflow described in this glossary and
+`SPEC.md`. Not yet Luke's daily system.
+
 **Template spreadsheet** — The one master spreadsheet that is
 Drive-copied to create every other sheet in the system. A copy
 carries the bound script, the HTML dialogues, and the library pin
