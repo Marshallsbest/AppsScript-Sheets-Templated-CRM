@@ -844,6 +844,7 @@ function createEnv(opts) {
         const builder = {
           forSpreadsheet() { return builder; },
           onOpen() { return builder; },
+          onEdit() { return builder; },
           create() {
             const trigger = { getHandlerFunction: () => handler };
             env.triggers.push(trigger);

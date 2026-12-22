@@ -1,5 +1,5 @@
 'use strict';
-/** Bound template scripts (Menu 62 + Sidebar 1 + WebApp 1 functions)
+/** Bound template scripts (Menu 64 + Sidebar 1 + WebApp 1 functions)
  * against a recording MSCRM stub and mocked Ui/HtmlService.
  * What this cannot cover off-sheet: real trigger firing, simple-
  * trigger auth limits, HTML dialogue rendering/client JS, and the
@@ -372,6 +372,8 @@ test('connected feeder arrives set up: no toast, operational menu', () => {
   const menu = env.menus.filter((m) => m.added).pop();
   assert.ok(menu.handlers().includes('menuCompile'),
     'operational feeder menu, not setup-only');
+  assert.ok(menu.handlers().includes('menuAddLeadSheet'),
+    'feeder menu offers Add a lead sheet (Luke, Dec 22)');
   assert.ok(!menu.labels().some((l) => l.startsWith('Set up this')),
     'no setup-only item (Maintenance Setup/authorize is fine)');
   assert.ok(mscrm.calls.some((c) => c.method === 'setSetting' &&
@@ -404,7 +406,8 @@ test('onOpenInstallable prepares by role once setup is complete', () => {
     { method: 'hasConnectedFeeder', args: ['bound1'] },
     { method: 'hasConnectedFeeder', args: ['bound1'] },
     { method: 'ensureWelcomeSheet', args: ['bound1', true, false] },
-    { method: 'prepareWorking', args: ['bound1'] }]);
+    { method: 'prepareWorking', args: ['bound1'] },
+    { method: 'takeTickedLeads', args: ['bound1'] }]);
   const incomplete = setup(null, SETTINGS('working', 'FALSE'));
   incomplete.ctx.onOpenInstallable();
   assert.deepEqual(plain(incomplete.mscrm.calls),
@@ -427,7 +430,21 @@ test('ensureSetupTrigger_ installs once; removeSetupTrigger_ deletes', () => {
     ['otherHandler']);
 });
 
-test('onEdit forwards ticks to the library and never blocks editing', () => {
+test('ensureEditTrigger_ installs the authorized tick trigger once', () => {
+  // Luke, Dec 22: brand-page ticks died in the simple onEdit
+  // trigger (unauthorized). The installable edit trigger is the
+  // only tick handler; removeSetupTrigger_ clears it too.
+  const { env, ctx } = setup();
+  ctx.ensureEditTrigger_();
+  ctx.ensureEditTrigger_();
+  assert.equal(env.triggers.length, 1);
+  assert.equal(env.triggers[0].getHandlerFunction(),
+    'onEditInstallable');
+  ctx.removeSetupTrigger_();
+  assert.equal(env.triggers.length, 0);
+});
+
+test('onEditInstallable forwards ticks, toasts result and failure', () => {
   const { ctx, mscrm } = setup();
   const event = (value) => ({
     range: {
@@ -436,11 +453,11 @@ test('onEdit forwards ticks to the library and never blocks editing', () => {
     },
     value,
   });
-  ctx.onEdit(event('TRUE'));
-  ctx.onEdit(event(true));
-  ctx.onEdit(event('FALSE'));
-  ctx.onEdit(null);
-  ctx.onEdit({});
+  ctx.onEditInstallable(event('TRUE'));
+  ctx.onEditInstallable(event(true));
+  ctx.onEditInstallable(event('FALSE'));
+  ctx.onEditInstallable(null);
+  ctx.onEditInstallable({});
   assert.deepEqual(plain(mscrm.calls), [
     { method: 'handleBrandPageEdit',
       args: ['bound1', 'Brand 1', 2, 1, true] },
@@ -452,7 +469,13 @@ test('onEdit forwards ticks to the library and never blocks editing', () => {
   const broken = setup({
     handleBrandPageEdit: new Error('library down'),
   });
-  broken.ctx.onEdit(event('TRUE')); // must not throw
+  broken.ctx.onEditInstallable(event('TRUE')); // must not throw
+  const toasts = broken.env.spreadsheet('bound1').toasts;
+  assert.equal(toasts.length, 1, 'failure is toasted, not silent');
+  assert.ok(toasts[0].message.includes('Lead transfer failed'));
+  assert.ok(toasts[0].message.includes('library down'));
+  // No simple onEdit handler remains to double-fire a tick.
+  assert.equal(ctx.onEdit, undefined);
 });
 
 test('_dialog_ opens the HTML file at the requested size', () => {
@@ -607,6 +630,33 @@ test('menuFeederStatus shows brand and counts', () => {
   assert.ok(unset.env.alerts[0].includes('(not set)'));
 });
 
+test('menuAddLeadSheet prompts, adds, and explains the flow', () => {
+  const { env, ctx, mscrm } = setup({
+    addSourceSheet: { ok: true, name: 'Website Leads', created: true },
+  });
+  env.promptQueue.push({ button: 'OK', text: 'Website Leads' });
+  ctx.menuAddLeadSheet();
+  assert.deepEqual(plain(mscrm.calls), [
+    { method: 'addSourceSheet', args: ['bound1', 'Website Leads'] }]);
+  assert.ok(env.alerts[0].includes(
+    '"Website Leads" is now a lead sheet'));
+  assert.ok(env.alerts[0].includes('column C'));
+  assert.ok(env.alerts[0].includes('Map source headers'));
+  // Cancel: nothing called, nothing alerted.
+  const cancelled = setup();
+  cancelled.env.promptQueue.push({ button: 'CANCEL', text: '' });
+  cancelled.ctx.menuAddLeadSheet();
+  assert.deepEqual(plain(cancelled.mscrm.calls), []);
+  assert.deepEqual(cancelled.env.alerts, []);
+  // Refusal is shown verbatim.
+  const refused = setup({
+    addSourceSheet: { ok: false, message: 'Already a lead sheet.' },
+  });
+  refused.env.promptQueue.push({ button: 'OK', text: 'Meta Leads' });
+  refused.ctx.menuAddLeadSheet();
+  assert.deepEqual(refused.env.alerts, ['Already a lead sheet.']);
+});
+
 test('menuRegenerate reports the brand pages ready', () => {
   const { env, ctx } = setup({
     regenerateBrandPages: { ok: true, brands: ['Brand 1', 'Brand 2'] },
@@ -629,7 +679,7 @@ test('menuUpdateBlueprint reports success and failure', () => {
   assert.deepEqual(bad.env.alerts, ['No role set yet.']);
 });
 
-test('apiAuthorize authorizes and installs the setup trigger', () => {
+test('apiAuthorize authorizes and installs setup + edit triggers', () => {
   const { env, ctx, mscrm } = setup({
     authorizeScopes: { ok: true, email: 'owner@example.com' },
   });
@@ -637,7 +687,8 @@ test('apiAuthorize authorizes and installs the setup trigger', () => {
   assert.equal(res.ok, true);
   assert.deepEqual(plain(mscrm.calls),
     [{ method: 'authorizeScopes', args: ['bound1'] }]);
-  assert.equal(env.triggers.length, 1);
+  assert.deepEqual(env.triggers.map((t) => t.getHandlerFunction()),
+    ['onOpenInstallable', 'onEditInstallable']);
 });
 
 // api* pass-throughs: exact library delegation with the bound ID.
@@ -697,7 +748,7 @@ test('apiConnectFeeder delegates, remembers feeder, guide hides, menu rebuilds',
   assert.equal(failed.ctx._hasRememberedFeeder_(), false);
 });
 
-test('apiRunSetup runs setup then ensures the trigger', () => {
+test('apiRunSetup runs setup then ensures the triggers', () => {
   const { env, ctx, mscrm } = setup({
     runSetup: { ok: true, role: 'working' },
   });
@@ -714,7 +765,8 @@ test('apiRunSetup runs setup then ensures the trigger', () => {
     // Menu rebuild after setup re-reads settings (no local role).
     { method: 'getSettings', args: ['bound1'] },
   ]);
-  assert.equal(env.triggers.length, 1);
+  assert.deepEqual(env.triggers.map((t) => t.getHandlerFunction()),
+    ['onOpenInstallable', 'onEditInstallable']);
   // Omitted opts default to an empty object.
   ctx.apiRunSetup('feeder');
   assert.deepEqual(plain(mscrm.calls[6].args), ['bound1', 'feeder', {}]);

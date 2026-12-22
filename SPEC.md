@@ -31,7 +31,13 @@ Deployment and live-testing remain Luke's gate.
 
 - Raw source sheets plus field mapping; no mapping on the working spreadsheet.
 - Field Map lives in the feeder: one mapping per source sheet. A new
-  lead source means a new sheet plus mapping rows.
+  lead source means a new sheet plus mapping rows, added from the
+  feeder menu (CRM Menu → Add a lead sheet…, Luke Dec 22): creates
+  or adopts the sheet, adds its Field Map column and Import?/Status
+  preparation; the sheet name is the Lead Source stamped at compile.
+  Brand-page tick transfer runs on an installable (authorized) edit
+  trigger (self-installed on open/authorize), never a simple onEdit;
+  already-ticked leads sweep into the dashboard queue on open.
 - The lead compiler outputs standardized rows whose headers are
   identical to the master CRM sheet headers, led by a generated
   Customer Number (stable ID keeping checkbox/status on the right

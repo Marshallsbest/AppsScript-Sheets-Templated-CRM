@@ -297,6 +297,15 @@
  * @property {string} [message] why compile could not run
  */
 /**
+ * Result of addSourceSheet: the lead sheet created or adopted.
+ * @typedef {Object} AddSourceSheetResult
+ * @property {boolean} ok
+ * @property {string} [name] lead sheet name now recognised
+ * @property {boolean} [created] true when the sheet was created,
+ *   false when an existing sheet was adopted as a lead sheet
+ * @property {string} [message] why it could not be added
+ */
+/**
  * Feeder row counts for the status dialogue.
  * @typedef {Object} FeederStatus
  * @property {string} brand feeder brand, '' when unset
@@ -354,6 +363,13 @@
  * @property {boolean} ok
  * @property {string} customerNumber taken lead's Customer Number
  * @property {boolean} movedToAlreadyAdded feeder row moved to Already Added
+ */
+/**
+ * Result of takeTickedLeads (already-ticked sweep on open).
+ * @typedef {Object} TakeTickedLeadsResult
+ * @property {boolean} ok
+ * @property {number} taken leads transferred to the dashboard queue
+ * @property {string[]} customerNumbers taken leads, in page order
  */
 /**
  * Result of filterBrandPage: applied filter, cleared filter, or

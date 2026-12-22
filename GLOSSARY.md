@@ -163,7 +163,11 @@ and all. Seeded categories include Meta Leads, Canadian Leads,
 American Leads, and Trade Show Leads; a new lead source means a new
 source sheet plus its Field Map column. Raw data is never edited into
 CRM shape here — standardization happens at compile. The sheet's name
-is the Lead Source stamped on every lead compiled from it.
+is the Lead Source stamped on every lead compiled from it. Added via
+CRM Menu → Add a lead sheet… in the feeder (Luke, Dec 22), which
+creates the sheet or adopts an existing sheet of that name and
+recognises it with a Field Map column plus Import?/Status columns;
+leads paste from column C, beside Import?/Status.
 
 **Import? checkbox** — The tick box in column A of a source sheet by
 which the owner selects which raw rows compile. Only ticked rows

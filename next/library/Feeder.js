@@ -714,3 +714,56 @@ function prepareFeeder(spreadsheetId) {
   }
   return { ok: true };
 }
+
+/**
+ * @function addSourceSheet
+ * @description Adds a lead sheet to a feeder (Luke, Dec 22): creates the sheet when it does not exist, or adopts an existing unrecognised sheet under that name, then recognises it as a lead source — a Field Map column under its name (which is what Map source headers, Prepare and Compile read) plus Import? checkboxes and a Status column. System sheets are refused, and a sheet already recognised is reported as such without changing anything. The new sheet is activated so the owner can paste leads straight away (headers + leads from column C, beside Import?/Status).
+ * @param {string} spreadsheetId  ID of the feeder spreadsheet (from the bound wrapper)
+ * @param {string} name  lead sheet name, e.g. "Website Leads"; becomes the Lead Source stamped at compile
+ * @returns {AddSourceSheetResult} { ok, name, created } or { ok:false, message }
+ */
+function addSourceSheet(spreadsheetId, name) {
+  var ss = _ss_(spreadsheetId);
+  var sheetName = _norm_(name);
+  if (!sheetName) {
+    return { ok: false, message: 'Give the lead sheet a name first.' };
+  }
+  if (sheetName.length > 100 || /[\[\]*\/\\?:]/.test(sheetName)) {
+    return { ok: false,
+      message: 'That name cannot be a sheet name. ' +
+        'Avoid [ ] * / \\ ? : and keep it under 100 characters.' };
+  }
+  var reserved = ['Lead Compiler', 'Already Added', 'Flagged Leads',
+    'Field Map', 'Settings', 'Welcome', 'Getting Started',
+    'Action Dashboard', 'CRM', 'CRM Sync'];
+  if (reserved.some(function (r) {
+    return _key_(r) === _key_(sheetName);
+  })) {
+    return { ok: false,
+      message: '"' + sheetName + '" is a system sheet, so it ' +
+        'cannot also be a lead sheet. Pick another name.' };
+  }
+  var fm = _ensureSheet_(ss, 'Field Map');
+  ensureFieldMapGrid(fm);
+  var recognised = _headers_(fm).slice(1).some(function (tab) {
+    return _key_(tab) === _key_(sheetName);
+  }) || BLUEPRINTS.feeder.sourceTabs.some(function (tab) {
+    return _key_(tab) === _key_(sheetName);
+  });
+  var existing = _sheet_(ss, sheetName);
+  if (recognised && existing) {
+    return { ok: false,
+      message: '"' + sheetName + '" is already a lead sheet ' +
+        'in this feeder.' };
+  }
+  var sh = existing || ss.insertSheet(sheetName);
+  if (!recognised) {
+    fm.getRange(1, fm.getLastColumn() + 1).setValue(sheetName)
+      .setFontWeight('bold');
+  }
+  // Import?/Status preparation now includes the new sheet,
+  // because prepareSourceTabs reads the Field Map columns.
+  prepareSourceTabs(ss);
+  try { sh.activate(); } catch (e) {}
+  return { ok: true, name: sheetName, created: !existing };
+}

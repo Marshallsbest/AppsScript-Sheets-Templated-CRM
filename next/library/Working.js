@@ -249,6 +249,50 @@ function handleBrandPageEdit(spreadsheetId, sheetName, row, col, value) {
 }
 
 /**
+ * @function takeTickedLeads
+ * @description Already-ticked sweep (Luke, Dec 22): transfers every lead already ticked in column A of any brand page to the Action Dashboard queue, through the same handleBrandPageEdit path as a fresh tick. Runs on open from the installable trigger, so a tick that could not transfer at click time (the old simple onEdit trigger ran unauthorized and died silently) still lands without unticking/reticking. Each transfer shifts checkbox/status and the import spill up, so the sweep snapshots ticked Customer Numbers and takes each by number, preserving page order in the queue.
+ * @param {string} spreadsheetId  ID of the working spreadsheet (from the bound wrapper)
+ * @returns {TakeTickedLeadsResult} { ok, taken, customerNumbers }
+ */
+function takeTickedLeads(spreadsheetId) {
+  var ss = _ss_(spreadsheetId);
+  /** @type {string[]} */
+  var taken = [];
+  getBrands(spreadsheetId).forEach(function (brand) {
+    var found = _sheet_(ss, brand);
+    if (!found) return;
+    var sh = /** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (found);
+    // Snapshot the ticked Customer Numbers in page order, then
+    // take each by number: every transfer shifts checkbox/
+    // status cells and the import spill up, so ticked row
+    // numbers from a snapshot would point at the wrong leads.
+    var ticks = sh.getRange(2, 1, 500, 1).getValues();
+    var numbers = sh.getRange(2, 3, 500, 1).getValues();
+    /** @type {string[]} */
+    var wanted = [];
+    ticks.forEach(function (t, i) {
+      var n = _norm_(numbers[i][0]);
+      if (t[0] === true && n) wanted.push(n);
+    });
+    wanted.forEach(function (customerNumber) {
+      var current = sh.getRange(2, 3, 500, 1).getValues();
+      var row = -1;
+      for (var i = 0; i < current.length; i++) {
+        if (_key_(current[i][0]) === _key_(customerNumber)) {
+          row = i + 2;
+          break;
+        }
+      }
+      if (row < 0) return;
+      var res = handleBrandPageEdit(spreadsheetId, brand,
+        row, 1, true);
+      if (res && res.ok) taken.push(res.customerNumber);
+    });
+  });
+  return { ok: true, taken: taken.length, customerNumbers: taken };
+}
+
+/**
  * @function filterBrandPage
  * @description Filters a brand page by Lead Source, Industry, or Status (exact text match), replacing any existing filter; blank field/value clears the filter; an unknown field is refused and any existing filter is left in place.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)

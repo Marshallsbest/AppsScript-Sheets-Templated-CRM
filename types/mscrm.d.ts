@@ -21,6 +21,8 @@ declare const MSCRM: {
   getSettings: typeof getSettings;
   setSetting: typeof setSetting;
   handleBrandPageEdit: typeof handleBrandPageEdit;
+  takeTickedLeads: typeof takeTickedLeads;
+  addSourceSheet: typeof addSourceSheet;
   listAliases: typeof listAliases;
   prepareEmail: typeof prepareEmail;
   prepareFeeder: typeof prepareFeeder;

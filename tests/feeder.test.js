@@ -1,5 +1,5 @@
 'use strict';
-/** Feeder.js — one or more tests per function (16 functions, plus
+/** Feeder.js — one or more tests per function (17 functions, plus
  * the inner count() helper exercised through feederStatus). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -567,4 +567,62 @@ test('prepareFeeder hides working tabs and clears dashboard table', () => {
   assert.equal(env.cell('feed1', 'Settings', [1, 30]), '');
   assert.equal(env.cell('feed1', 'Settings', [2, 30]), '');
   assert.ok(env.sheet('feed1', 'Lead Compiler'));
+});
+
+test('addSourceSheet creates/adopts a recognised lead sheet', () => {
+  // Luke, Dec 22: feeder menu option to add a sheet that is
+  // recognised as a lead sheet (Field Map column + Import?/
+  // Status), so Map source headers and Compile include it.
+  const { env, lib, ss } = feederSetup();
+  const res = plain(lib.addSourceSheet('feed1', 'Website Leads'));
+  assert.deepEqual(res,
+    { ok: true, name: 'Website Leads', created: true });
+  assert.ok(env.sheet('feed1', 'Website Leads'));
+  assert.ok(env.grid('feed1', 'Field Map')[0]
+    .includes('Website Leads'), 'Field Map column added');
+  assert.equal(env.cell('feed1', 'Website Leads', 'A1'), 'Import?');
+  assert.equal(env.cell('feed1', 'Website Leads', 'B1'), 'Status');
+  assert.equal(env.sheet('feed1', 'Website Leads')
+    .metaAt(2, 1).checkboxes, true);
+  // Paste leads from column C, tick, map, compile: recognised.
+  env.write('feed1', 'Website Leads', 1, 3,
+    [['full_name', 'email']]);
+  env.write('feed1', 'Website Leads', 2, 3,
+    [['Ada Lovelace', 'ada@example.com']]);
+  env.sheet('feed1', 'Website Leads').getRange(2, 1)
+    .setValue(true);
+  lib.saveHeaderMappings('feed1', [
+    { tab: 'Website Leads', sourceField: 'full_name',
+      crmField: 'Customer Name' },
+    { tab: 'Website Leads', sourceField: 'email',
+      crmField: 'Email' },
+  ]);
+  const compiled = plain(lib.compileLeads('feed1'));
+  assert.equal(compiled.compiled, 1);
+  const compiler = env.grid('feed1', 'Lead Compiler');
+  const sourceCol = compiler[0].indexOf('Lead Source');
+  assert.equal(compiler[1][sourceCol], 'Website Leads');
+  // Already recognised: reported, nothing changed.
+  const again = plain(lib.addSourceSheet('feed1', 'Website Leads'));
+  assert.equal(again.ok, false);
+  assert.ok(again.message.includes('already a lead sheet'));
+  // Existing unrecognised sheet is adopted, data kept.
+  ss.insertSheet('Partner Leads');
+  env.write('feed1', 'Partner Leads', 1, 1, [['biz', 'mail']]);
+  env.write('feed1', 'Partner Leads', 2, 1,
+    [['Salon A', 'a@example.com']]);
+  const adopted = plain(lib.addSourceSheet('feed1', 'Partner Leads'));
+  assert.deepEqual(adopted,
+    { ok: true, name: 'Partner Leads', created: false });
+  assert.equal(env.cell('feed1', 'Partner Leads', 'A1'), 'Import?');
+  assert.equal(env.cell('feed1', 'Partner Leads', 'C1'), 'biz',
+    'existing headers shifted beside Import?/Status, not lost');
+  assert.ok(env.grid('feed1', 'Field Map')[0]
+    .includes('Partner Leads'));
+  // System sheets and bad names are refused.
+  assert.equal(lib.addSourceSheet('feed1', 'Lead Compiler').ok,
+    false);
+  assert.equal(lib.addSourceSheet('feed1', 'Settings').ok, false);
+  assert.equal(lib.addSourceSheet('feed1', '  ').ok, false);
+  assert.equal(lib.addSourceSheet('feed1', 'Bad/Name').ok, false);
 });

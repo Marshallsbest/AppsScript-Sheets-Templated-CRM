@@ -359,6 +359,7 @@ function buildMenu_(settings) {
     menu.addSeparator().addSubMenu(maintenance);
   } else if (role === 'feeder') {
     menu.addItem('Compile leads', 'menuCompile')
+      .addItem('Add a lead sheet\u2026', 'menuAddLeadSheet')
       .addItem('Feeder status', 'menuFeederStatus')
       .addSeparator()
       .addItem('Show Getting Started page', 'openWelcome');
@@ -412,6 +413,10 @@ function onOpen() {
  */
 function onOpenInstallable() {
   var settings = _healStaleResetState_(_settings_());
+  // Authorized context: make sure the installable edit trigger
+  // exists (brand-page ticks need full authorization — Luke,
+  // Dec 22). Self-heals on the next open after an update.
+  try { ensureEditTrigger_(); } catch (e) {}
   try { buildMenu_(settings); } catch (e) {}
   _syncWelcome_();
   if (_roleFromSettings_(settings) === 'feeder' &&
@@ -423,6 +428,17 @@ function onOpenInstallable() {
       String(settings['SETUP_COMPLETE'] || '').toUpperCase() ===
         'TRUE') {
     try { MSCRM.prepareWorking(_ssId_()); } catch (e) {}
+    // Already-ticked sweep: a tick that could not transfer at
+    // click time still lands on open (Luke, Dec 22).
+    try {
+      var swept = MSCRM.takeTickedLeads(_ssId_());
+      if (swept && swept.taken) {
+        SpreadsheetApp.getActiveSpreadsheet().toast(
+          swept.taken + ' ticked lead(s) moved to the Action ' +
+          'Dashboard queue: ' +
+          swept.customerNumbers.join(', '), 'MS-CRM', 10);
+      }
+    } catch (e) {}
   }
   if (_firstRunState_(settings).firstRun) {
     try { openSetup(); } catch (e) {}
@@ -444,31 +460,61 @@ function ensureSetupTrigger_() {
   }
 }
 /**
+ * @function ensureEditTrigger_
+ * @description Installs the onEditInstallable trigger when it is not already present. Brand-page ticks must run authorized: the old simple onEdit trigger could not open spreadsheets by ID, so every tick died silently before transferring (Luke, Dec 22).
+ * @returns {void}
+ */
+function ensureEditTrigger_() {
+  var exists = ScriptApp.getProjectTriggers().some(function (t) {
+    return t.getHandlerFunction() === 'onEditInstallable';
+  });
+  if (!exists) {
+    ScriptApp.newTrigger('onEditInstallable')
+      .forSpreadsheet(SpreadsheetApp.getActiveSpreadsheet())
+      .onEdit().create();
+  }
+}
+/**
  * @function removeSetupTrigger_
- * @description Deletes every onOpenInstallable trigger on this spreadsheet.
+ * @description Deletes every onOpenInstallable and onEditInstallable trigger on this spreadsheet.
  * @returns {void}
  */
 function removeSetupTrigger_() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
-    if (t.getHandlerFunction() === 'onOpenInstallable') {
+    if (t.getHandlerFunction() === 'onOpenInstallable' ||
+        t.getHandlerFunction() === 'onEditInstallable') {
       ScriptApp.deleteTrigger(t);
     }
   });
 }
 
 /**
- * @function onEdit
- * @description Simple onEdit trigger: forwards brand-page checkbox ticks to the library; never blocks editing on error.
+ * @function onEditInstallable
+ * @description Installable onEdit trigger (full authorization, installed by ensureEditTrigger_): forwards brand-page checkbox ticks to the library, confirms the transfer by toast, and toasts the failure instead of swallowing it — the old simple onEdit trigger ran unauthorized, died opening spreadsheets by ID, and ticks silently never transferred (Luke, Dec 22). There is deliberately no simple onEdit handler, so a tick can never double-fire.
  * @param {SheetsEditEvent} e  Apps Script edit event
  * @returns {void}
  */
-function onEdit(e) {
+function onEditInstallable(e) {
   try {
     if (!e || !e.range) return;
-    MSCRM.handleBrandPageEdit(_ssId_(),
+    var res = MSCRM.handleBrandPageEdit(_ssId_(),
       e.range.getSheet().getName(), e.range.getRow(),
       e.range.getColumn(), e.value === 'TRUE' || e.value === true);
-  } catch (err) { /* never block editing */ }
+    if (res && res.ok) {
+      SpreadsheetApp.getActiveSpreadsheet().toast(
+        'Lead ' + res.customerNumber + ' moved to the Action ' +
+        'Dashboard queue.', 'MS-CRM', 5);
+    }
+  } catch (err) {
+    try {
+      SpreadsheetApp.getActiveSpreadsheet().toast(
+        'Lead transfer failed: ' +
+        (err && /** @type {Error} */ (err).message ?
+          /** @type {Error} */ (err).message : err) +
+        ' The tick stays on the brand page; reopening the ' +
+        'spreadsheet retries it.', 'MS-CRM', 10);
+    } catch (e2) {}
+  }
 }
 
 /**
@@ -636,6 +682,33 @@ function menuFeederStatus() {
     '\nFlagged: ' + s.flagged);
 }
 /**
+ * @function menuAddLeadSheet
+ * @description Menu action (feeder): asks for a lead sheet name and adds it as a recognised lead source in this feeder — created fresh, or an existing sheet of that name adopted — with a Field Map column and Import?/Status preparation, then explains the paste/tick/map/compile flow (Luke, Dec 22).
+ * @returns {void}
+ */
+function menuAddLeadSheet() {
+  var ui = SpreadsheetApp.getUi();
+  var answer = ui.prompt('Add a lead sheet',
+    'Name the new lead sheet (for example: Website Leads). ' +
+    'The name becomes the Lead Source stamped on its leads ' +
+    'when they compile. If a sheet with that name already ' +
+    'exists in this feeder, it is adopted as a lead sheet ' +
+    'instead of created.',
+    ui.ButtonSet.OK_CANCEL);
+  if (answer.getSelectedButton() !== ui.Button.OK) return;
+  var res = MSCRM.addSourceSheet(_ssId_(),
+    answer.getResponseText());
+  ui.alert(res.ok
+    ? '"' + res.name + '" is now a lead sheet in this feeder' +
+      (res.created ? ' (newly created).' : ' (existing sheet adopted).') +
+      '\n\nPaste your leads into it starting at column C ' +
+      '(header row first), beside the Import? checkboxes and ' +
+      'Status column. Tick the leads you want, then CRM Menu ' +
+      '\u2192 Maintenance \u2192 Map source headers\u2026 to map ' +
+      'its headers once, and Compile leads to bring them in.'
+    : /** @type {string} */ (res.message));
+}
+/**
  * @function menuRegenerate
  * @description Menu action (Maintenance): regenerates brand pages and reports the brands ready.
  * @returns {void}
@@ -674,6 +747,7 @@ function openWelcome() {
 function apiAuthorize() {
   var res = MSCRM.authorizeScopes(_ssId_());
   try { ensureSetupTrigger_(); } catch (e) {}
+  try { ensureEditTrigger_(); } catch (e) {}
   return res;
 }
 /**
@@ -696,6 +770,7 @@ function apiRunSetup(role, opts) {
   catch (e) {}
   _syncWelcome_();
   try { ensureSetupTrigger_(); } catch (e) {}
+  try { ensureEditTrigger_(); } catch (e) {}
   try { buildMenu_(_settings_()); } catch (e) {}
   return res;
 }

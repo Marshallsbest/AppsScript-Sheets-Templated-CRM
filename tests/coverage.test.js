@@ -14,9 +14,9 @@ const { ROOT } = require('./helpers/harness');
 
 const MODULES = [
   ['next/library/Shared.js', 'tests/shared.test.js', 57],
-  ['next/library/Feeder.js', 'tests/feeder.test.js', 16],
-  ['next/library/Working.js', 'tests/working.test.js', 29],
-  ['next/template/MS_CRM_Menu_Script.js', 'tests/template.test.js', 62],
+  ['next/library/Feeder.js', 'tests/feeder.test.js', 17],
+  ['next/library/Working.js', 'tests/working.test.js', 30],
+  ['next/template/MS_CRM_Menu_Script.js', 'tests/template.test.js', 64],
   ['next/template/MS_CRM_Sidebar_Script.js', 'tests/template.test.js', 1],
   ['next/template/MS_CRM_WebApp_Script.js', 'tests/template.test.js', 1],
 ];

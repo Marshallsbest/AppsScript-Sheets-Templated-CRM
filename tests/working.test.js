@@ -1,5 +1,5 @@
 'use strict';
-/** Working.js — one or more tests per function (29 functions). */
+/** Working.js — one or more tests per function (30 functions). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createEnv, loadLibrary, plain } = require('./helpers/harness');
@@ -190,6 +190,57 @@ test('handleBrandPageEdit ignores non-tick edits', () => {
   assert.equal(lib.handleBrandPageEdit('work1', 'Brand 1', 5, 1, true),
     null);
   assert.equal(env.cell('work1', 'Action Dashboard', 'A41'), '');
+});
+
+test('takeTickedLeads sweeps already-ticked brand-page leads', () => {
+  // Luke, Dec 22: VITA-1001 sat ticked because the simple
+  // onEdit trigger died unauthorized. The on-open sweep must
+  // transfer already-ticked leads without untick/retick, in
+  // page order, and leave unticked leads alone.
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  env.addSpreadsheet('feed1', 'Brand 1 Feeder');
+  lib.runSetup('feed1', 'feeder', { feederBrand: 'Brand 1' });
+  const leads = ['BRAN-1001', 'BRAN-1002', 'BRAN-1003'].map(
+    (n, i) => ({
+      'Customer Number': n, Brand: 'Brand 1',
+      'Customer Name': 'Lead ' + (i + 1),
+      Email: 'lead' + (i + 1) + '@example.com',
+    }));
+  leads.forEach((lead, i) => {
+    env.write('feed1', 'Lead Compiler', i + 2, 1,
+      [crmRow(lib, lead)]);
+  });
+  lib.setFeederUrl('work1', 'Brand 1',
+    'https://docs.google.com/spreadsheets/d/feed1');
+  env.write('work1', 'Brand 1', 1, 3, [plain(lib.CRM_HEADERS)]);
+  leads.forEach((lead, i) => {
+    env.write('work1', 'Brand 1', i + 2, 3, [crmRow(lib, lead)]);
+  });
+  const page = env.sheet('work1', 'Brand 1');
+  page.getRange(2, 1).setValue(true);
+  page.getRange(3, 1).setValue(false);
+  page.getRange(4, 1).setValue(true);
+  const res = plain(lib.takeTickedLeads('work1'));
+  assert.deepEqual(res, {
+    ok: true, taken: 2,
+    customerNumbers: ['BRAN-1001', 'BRAN-1003'],
+  });
+  assert.equal(env.cell('work1', 'Action Dashboard', 'A41'),
+    'BRAN-1001');
+  assert.equal(env.cell('work1', 'Action Dashboard', 'A42'),
+    'BRAN-1003');
+  assert.equal(env.cell('feed1', 'Already Added', 'A2'),
+    'BRAN-1001');
+  assert.equal(env.cell('feed1', 'Already Added', 'A3'),
+    'BRAN-1003');
+  assert.equal(env.cell('feed1', 'Lead Compiler', 'A2'),
+    'BRAN-1002', 'unticked lead stays on the compiler');
+  // Nothing ticked: nothing moves. (Ticks cleared by hand —
+  // the harness spill does not recalculate like IMPORTRANGE,
+  // so shifted checkboxes cannot be re-swept off-sheet.)
+  page.getRange(2, 1, 3, 1).setValues([[false], [false], [false]]);
+  assert.deepEqual(plain(lib.takeTickedLeads('work1')),
+    { ok: true, taken: 0, customerNumbers: [] });
 });
 
 test('filterBrandPage applies, replaces and clears filters', () => {

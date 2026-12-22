@@ -43,6 +43,12 @@ merged "<brand> leads" title screen, gridlines off), Lead Compiler,
 Already Added, Field Map, Settings, and lead source sheets
 (Meta / Canadian / American / Trade Show Leads, Flagged Leads).
 
+- CRM Menu → Add a lead sheet… (feeder, Luke Dec 22) creates a
+  new lead sheet or adopts an existing sheet of that name:
+  Field Map column plus Import?/Status preparation, so Map
+  source headers and Compile recognise it; its name becomes
+  the Lead Source stamped at compile. Paste leads from column
+  C, beside Import?/Status.
 - Raw leads are pasted into a source sheet exactly as they
   arrive. The Field Map (sources across the top, one CRM field
   per row) maps source headers to CRM fields; unmapped headers
@@ -131,8 +137,13 @@ every sheet:
   confirm; only its Settings record, brand-page import and
   remembered ID clear — feeder spreadsheet and leads untouched,
   menu restages), Filter brand page…, Create new working spreadsheet…, force
-  functions). Feeder menu likewise (Compile leads top-level,
-  manual items under Maintenance). A feeder created through
+  functions). Feeder menu likewise (Compile leads, Add a lead sheet… and
+  Feeder status top-level, manual items under Maintenance).
+  Brand-page ticks run on an installable (authorized) edit
+  trigger installed on open/authorize — never a simple onEdit,
+  which cannot open spreadsheets by ID and died silently
+  (Luke, Dec 22) — and already-ticked leads are swept into
+  the dashboard queue on open. A feeder created through
   Add a feeder arrives already set up for its creator
   (SETUP_COMPLETE stamped, personal flag recorded; a feeder
   with FEEDER_BRAND set and connected back to its working
