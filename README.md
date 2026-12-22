@@ -356,7 +356,8 @@ The second sheet is **Welcome** — on the working spreadsheet it
 describes what the system does, with the system overview and flow
 diagram seeded once at the top, gridlines off. On a feeder
 spreadsheet Welcome is instead a big merged title screen
-("<brand> leads", Arial 95, centred, gridlines off), seeded on
+("<brand> leads", Arial 95, centred, gridlines off,
+trimmed to exactly A1:J17), seeded on
 creation and migrated onto existing feeders whose Welcome is
 empty or holds only the seeded overview; owner content there is
 preserved. On open, any content on the default

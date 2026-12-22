@@ -65,7 +65,7 @@ owner's brands.
 
 **Feeder spreadsheet** (feeder) — One spreadsheet per brand, upstream of
 the working spreadsheet. Holds the Welcome title screen (big merged
-"<brand> leads", gridlines off), the lead source sheets, the Field Map,
+"<brand> leads", gridlines off, trimmed to A1:J17), the lead source sheets, the Field Map,
 the Lead Compiler, Already Added, Flagged Leads, and Settings. Raw leads
 enter here and leave standardized. A feeder knows its own brand and
 its working spreadsheet's URL; it is not where calls are made and holds no

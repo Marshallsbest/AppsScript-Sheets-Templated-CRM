@@ -349,6 +349,18 @@ class MockSheet {
     this.getRange(at, 1, 1, row.length).setValues([row]);
     return this;
   }
+  deleteRows(row, count) {
+    this.values.splice(row - 1, count);
+    this.formulas.splice(row - 1, count);
+    this.maxRows -= count;
+    return this;
+  }
+  deleteColumns(col, count) {
+    this.values.forEach((r) => { if (r) r.splice(col - 1, count); });
+    this.formulas.forEach((r) => { if (r) r.splice(col - 1, count); });
+    this.maxColumns -= count;
+    return this;
+  }
   deleteRow(row) {
     this.values.splice(row - 1, 1);
     this.formulas.splice(row - 1, 1);

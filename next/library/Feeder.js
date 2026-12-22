@@ -39,7 +39,7 @@ function setupFeederTabs(ss) {
 
 /**
  * @function ensureFeederWelcome_
- * @description Feeder Welcome screen (Luke, Dec 22, matching the ELIM Leads style genericised): one big merged title cell (A1:J17, Arial 95, centred both ways) naming the brand's leads in lowercase ("<brand> leads"), gridlines off. Seeds on a new feeder and migrates an existing feeder whose Welcome is empty or still holds only the seeded system overview; a Welcome with the owner's own content is left untouched apart from gridlines off.
+ * @description Feeder Welcome screen (Luke, Dec 22, matching the ELIM Leads style genericised): one big merged title cell (A1:J17, Arial 95, centred both ways) naming the brand's leads in lowercase ("<brand> leads"), gridlines off, sheet trimmed to exactly A1:J17 (rows beneath and columns after the merged block deleted, so it fits the Drive thumbnail). Seeds on a new feeder and migrates an existing feeder whose Welcome is empty or still holds only the seeded system overview; a Welcome with the owner's own content is left untouched apart from gridlines off.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
  * @returns {void}
  */
@@ -80,6 +80,22 @@ function ensureFeederWelcome_(ss) {
     .setFontFamily('Arial').setFontSize(95)
     .setHorizontalAlignment('center')
     .setVerticalAlignment('middle');
+  // Trim to exactly the merged block (Luke, Dec 22): delete every
+  // row beneath and column after A1:J17 so the sheet is the merged
+  // block's size and fits the Google Drive thumbnail. Only on this
+  // title-screen path, where content was empty / seeded overview /
+  // title-only and has just been cleared — owner content above
+  // returns earlier and is never trimmed.
+  try {
+    if (welcome.getMaxColumns() > 10) {
+      welcome.deleteColumns(11, welcome.getMaxColumns() - 10);
+    }
+  } catch (e) {}
+  try {
+    if (welcome.getMaxRows() > 17) {
+      welcome.deleteRows(18, welcome.getMaxRows() - 17);
+    }
+  } catch (e) {}
 }
 
 /* Source sheets carry Import? checkboxes (col A) and a Status

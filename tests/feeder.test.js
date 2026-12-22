@@ -520,11 +520,15 @@ test('ensureFeederWelcome_ seeds and migrates the big title screen', () => {
   ]);
   welcome.merged = [];
   welcome.meta.clear();
+  welcome.maxRows = 1000;
+  welcome.maxColumns = 26;
   welcome.hiddenGridlines = false;
   lib.ensureFeederWelcome_(ss);
   assert.equal(env.cell('feed1', 'Welcome', 'A1'), 'My notes');
   assert.equal(env.cell('feed1', 'Welcome', 'A3'), 'do not lose this');
   assert.equal(welcome.hiddenGridlines, true);
+  assert.ok(welcome.getMaxRows() > 17,
+    'owner-content Welcome is never trimmed');
 });
 
 test('prepareFeeder hides working tabs and clears dashboard table', () => {
