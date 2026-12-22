@@ -250,7 +250,7 @@ function handleBrandPageEdit(spreadsheetId, sheetName, row, col, value) {
 
 /**
  * @function filterBrandPage
- * @description Filters a brand page by Lead Source, Industry, or Status (exact text match), replacing any existing filter; blank field/value clears the filter.
+ * @description Filters a brand page by Lead Source, Industry, or Status (exact text match), replacing any existing filter; blank field/value clears the filter; an unknown field is refused and any existing filter is left in place.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @param {string} brand  brand page name
  * @param {string} field  CRM field name, or Status
@@ -261,12 +261,15 @@ function filterBrandPage(spreadsheetId, brand, field, value) {
   var ss = _ss_(spreadsheetId);
   var sh = _sheet_(ss, brand);
   if (!sh) return { ok: false, message: 'No brand page: ' + brand };
+  if (field && value && field !== 'Status' &&
+      CRM_HEADERS.indexOf(field) < 0) {
+    return { ok: false, message: 'Unknown field: ' + field };
+  }
   var existing = sh.getFilter();
   if (existing) existing.remove();
   if (!field || !value) return { ok: true, cleared: true };
   var col = field === 'Status' ? 2
     : 2 + CRM_HEADERS.indexOf(field) + 1; // C = first CRM header
-  if (col < 2) return { ok: false, message: 'Unknown field: ' + field };
   var range = sh.getRange(1, 1, 501, 2 + CRM_HEADERS.length);
   var filter = range.createFilter();
   filter.setColumnFilterCriteria(col,

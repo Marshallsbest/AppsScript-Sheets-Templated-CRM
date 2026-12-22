@@ -1,5 +1,5 @@
 'use strict';
-/** Bound template scripts (Menu 38 + Sidebar 1 + WebApp 1 functions)
+/** Bound template scripts (Menu 45 + Sidebar 1 + WebApp 1 functions)
  * against a recording MSCRM stub and mocked Ui/HtmlService.
  * What this cannot cover off-sheet: real trigger firing, simple-
  * trigger auth limits, HTML dialogue rendering/client JS, and the
@@ -54,6 +54,12 @@ test('_settings_ prefers local role, falls back to the library', () => {
   const broken = setup({ getSettings: new Error('library down') });
   assert.deepEqual(plain(broken.ctx._settings_()), {},
     'library failure gives the local (empty) settings');
+  // A non-object library return is guarded the same way.
+  for (const bad of [null, undefined, 'nope', 42, ['SHEET_ROLE']]) {
+    const guarded = setup({ getSettings: bad });
+    assert.deepEqual(plain(guarded.ctx._settings_()), {},
+      'non-object library return gives local settings: ' + String(bad));
+  }
 });
 
 test('buildMenu_ working menu is slim with Maintenance submenu', () => {
@@ -88,11 +94,11 @@ test('buildMenu_ feeder menu compiles, working actions absent', () => {
     assert.equal(typeof ctx[h], 'function', h));
 });
 
-test('buildMenu_ before setup offers only setup', () => {
+test('buildMenu_ before setup offers setup and Welcome', () => {
   const { env, ctx } = setup();
   ctx.buildMenu_({});
   const menu = env.menus.find((m) => m.added);
-  assert.deepEqual(menu.handlers(), ['openSetup']);
+  assert.deepEqual(menu.handlers(), ['openSetup', 'openWelcome']);
 });
 
 test('onOpen opens setup by itself until setup completes', () => {
@@ -102,7 +108,12 @@ test('onOpen opens setup by itself until setup completes', () => {
   assert.equal(incomplete.env.dialogs[0].html.file, 'SetupDialogue');
   const complete = setup(null, SETTINGS('working', 'TRUE'));
   complete.ctx.onOpen();
-  assert.equal(complete.env.dialogs.length, 0);
+  assert.equal(complete.env.dialogs.length, 1,
+    'setup complete but first run for this person: dialogue opens');
+  complete.ctx.apiClaimSheet();
+  complete.ctx.onOpen();
+  assert.equal(complete.env.dialogs.length, 1,
+    'flag present: normal open, no dialogue, no wipe');
   assert.ok(complete.env.menus.some((m) => m.added),
     'menu still built');
 });
@@ -118,18 +129,24 @@ test('onOpen falls back to a toast when the dialogue cannot open', () => {
 
 test('onOpenInstallable prepares by role once setup is complete', () => {
   const feeder = setup(null, SETTINGS('feeder', 'TRUE'));
+  feeder.ctx._markSetupDone_();
   feeder.ctx.onOpenInstallable();
-  assert.deepEqual(plain(feeder.mscrm.calls),
-    [{ method: 'prepareFeeder', args: ['bound1'] }]);
+  assert.deepEqual(plain(feeder.mscrm.calls), [
+    { method: 'ensureWelcomeSheet', args: ['bound1', false] },
+    { method: 'prepareFeeder', args: ['bound1'] }]);
   assert.equal(feeder.env.dialogs.length, 0);
   const working = setup(null, SETTINGS('working', 'TRUE'));
+  working.ctx._markSetupDone_();
   working.ctx.onOpenInstallable();
-  assert.deepEqual(plain(working.mscrm.calls),
-    [{ method: 'prepareWorking', args: ['bound1'] }]);
+  assert.deepEqual(plain(working.mscrm.calls), [
+    { method: 'ensureWelcomeSheet', args: ['bound1', false] },
+    { method: 'prepareWorking', args: ['bound1'] }]);
   const incomplete = setup(null, SETTINGS('working', 'FALSE'));
   incomplete.ctx.onOpenInstallable();
-  assert.equal(incomplete.mscrm.calls.length, 0,
-    'no preparation before setup completes');
+  assert.deepEqual(plain(incomplete.mscrm.calls),
+    [{ method: 'setTabVisibilityForFirstRun',
+       args: ['bound1', true] }],
+    'no preparation before setup completes; only Welcome shown');
   assert.equal(incomplete.env.dialogs.length, 1);
 });
 
@@ -396,14 +413,18 @@ test('apiRunSetup runs setup then ensures the trigger', () => {
   });
   const res = ctx.apiRunSetup('working', { brands: ['Brand 1'] });
   assert.equal(res.ok, true);
-  assert.deepEqual(plain(mscrm.calls), [{
-    method: 'runSetup',
-    args: ['bound1', 'working', { brands: ['Brand 1'] }],
-  }]);
+  assert.deepEqual(plain(mscrm.calls), [
+    { method: 'runSetup',
+      args: ['bound1', 'working', { brands: ['Brand 1'] }] },
+    { method: 'setTabVisibilityForFirstRun',
+      args: ['bound1', false] },
+    { method: 'getSettings', args: ['bound1'] },
+    { method: 'ensureWelcomeSheet', args: ['bound1', false] },
+  ]);
   assert.equal(env.triggers.length, 1);
   // Omitted opts default to an empty object.
   ctx.apiRunSetup('feeder');
-  assert.deepEqual(plain(mscrm.calls[1].args), ['bound1', 'feeder', {}]);
+  assert.deepEqual(plain(mscrm.calls[4].args), ['bound1', 'feeder', {}]);
 });
 
 test('apiCreateSheet delegates with defaulted opts', () => {
@@ -420,6 +441,58 @@ test('apiCreateSheet delegates with defaulted opts', () => {
     { method: 'createSheetFromTemplate',
       args: ['bound1', 'working', 'Second Rep', {}] },
   ]);
+});
+
+test('_firstRunKey_ _firstRunState_ _markSetupDone_ _syncWelcome_ apiFirstRunState apiClaimSheet openWelcome first-run detection', () => {
+  const fresh = setup(null, SETTINGS('working', 'TRUE'));
+  assert.equal(fresh.ctx._firstRunKey_('bound1'),
+    'MSCRM_SETUP_DONE_bound1');
+  assert.deepEqual(plain(fresh.ctx._firstRunState_()),
+    { firstRun: true, setupComplete: true, role: 'working' });
+  assert.deepEqual(plain(fresh.ctx.apiFirstRunState()),
+    { firstRun: true, setupComplete: true, role: 'working' });
+  fresh.ctx._syncWelcome_();
+  assert.deepEqual(plain(fresh.mscrm.calls),
+    [{ method: 'setTabVisibilityForFirstRun',
+       args: ['bound1', true] }],
+    'first run shows only Welcome');
+  // Claiming records the flag and changes nothing else.
+  const claimed = plain(fresh.ctx.apiClaimSheet());
+  assert.deepEqual(plain(fresh.mscrm.calls.slice(1)), [
+    { method: 'setTabVisibilityForFirstRun',
+      args: ['bound1', false] },
+    { method: 'ensureWelcomeSheet', args: ['bound1', false] },
+  ], 'claiming exposes tabs and hides Welcome');
+  assert.equal(claimed.firstRun, false);
+  assert.equal(fresh.ctx._firstRunState_().firstRun, false);
+  assert.ok(fresh.env.userProperties.has('MSCRM_SETUP_DONE_bound1'));
+  // A different document is still first-run for this person.
+  fresh.ctx._markSetupDone_('other9');
+  assert.ok(fresh.env.userProperties.has('MSCRM_SETUP_DONE_other9'));
+  fresh.ctx.openWelcome();
+  assert.deepEqual(plain(fresh.mscrm.calls[fresh.mscrm.calls.length - 1]),
+    { method: 'ensureWelcomeSheet', args: ['bound1', true] },
+    'Show Welcome page unhides Welcome');
+  // Properties failure never reports first-run (never wipes).
+  const broken = setup(null, SETTINGS('working', 'TRUE'));
+  broken.env.userPropertiesThrow = true;
+  assert.equal(broken.ctx._firstRunState_().firstRun, false);
+  broken.ctx._markSetupDone_(); // must not throw
+});
+
+test('apiRunSetup and apiCreateSheet record the setup flag', () => {
+  const { env, ctx } = setup({
+    runSetup: { ok: true, role: 'working' },
+    createSheetFromTemplate: { ok: true, id: 'copy7' },
+  }, SETTINGS('working', 'TRUE'));
+  assert.equal(ctx._firstRunState_().firstRun, true);
+  ctx.apiRunSetup('working', { brands: ['Brand 1'], wipe: true });
+  assert.equal(ctx._firstRunState_().firstRun, false,
+    'setup completion marks this person + document');
+  ctx.apiCreateSheet('feeder', 'Brand 2 Feeder',
+    { feederBrand: 'Brand 2' });
+  assert.ok(env.userProperties.has('MSCRM_SETUP_DONE_copy7'),
+    'creator is marked as set up on the sheet they created');
 });
 
 test('setupWorkingFromEditor keeps existing brands, tolerates failure', () => {

@@ -209,6 +209,13 @@ test('filterBrandPage applies, replaces and clears filters', () => {
   lib.filterBrandPage('work1', 'Brand 1', 'Status', 'new');
   assert.deepEqual(page.getFilter().criteria[2],
     { type: 'textEqualTo', value: 'new' });
+  // Unknown field is refused explicitly and the existing filter
+  // is left in place (never silently applied to Status).
+  assert.deepEqual(plain(lib.filterBrandPage(
+    'work1', 'Brand 1', 'No Such Field', 'new')),
+    { ok: false, message: 'Unknown field: No Such Field' });
+  assert.deepEqual(page.getFilter().criteria[2],
+    { type: 'textEqualTo', value: 'new' });
   // Blank field/value clears.
   assert.deepEqual(plain(lib.filterBrandPage('work1', 'Brand 1', '', '')),
     { ok: true, cleared: true });

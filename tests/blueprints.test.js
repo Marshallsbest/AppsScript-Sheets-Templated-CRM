@@ -31,7 +31,7 @@ test('Blueprints: CRM_HEADERS are unique and identity-led', () => {
 test('Blueprints: BLUEPRINTS tab inventories are consistent', () => {
   const bp = plain(lib.BLUEPRINTS);
   assert.deepEqual(bp.working.tabs,
-    ['Action Dashboard', 'CRM', 'CRM Sync', 'Settings']);
+    ['Welcome', 'Action Dashboard', 'CRM', 'CRM Sync', 'Settings']);
   assert.equal(bp.working.brandPagePerBrand, true);
   assert.equal(new Set(bp.feeder.tabs).size, bp.feeder.tabs.length);
   assert.equal(new Set(bp.working.tabs).size, bp.working.tabs.length);

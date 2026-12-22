@@ -1,0 +1,46 @@
+# 0006 — Per-person first-run detection and the Welcome sheet
+
+Date: December 2026
+Status: Accepted
+
+## Context
+
+The setup-complete flag lives in Settings, so it travels with a
+copy: a sheet set up by one person looks "already set up" to the
+next recipient, whose first open would show the previous owner's
+leads and details with no setup flow. Google also blocks dialogues
+before first authorization, so a recipient's first open cannot rely
+on the setup dialogue appearing by itself.
+
+## Decision
+
+First run is detected per person: UserProperties holds a setup
+flag keyed by spreadsheet ID. A new recipient has empty user
+properties, so no flag means first run for that person, whatever
+Settings says. First run opens the setup dialogue with an explicit
+choice — "New owner" wipes the previous owner's data (transfer
+wipe: structure, headers and Field Map kept) before setup;
+"Already mine" records the flag and changes nothing. Nothing is
+wiped silently, and a properties failure never counts as first
+run. Completing setup, claiming the sheet, or creating a sheet
+records the flag; later opens are normal.
+
+A Welcome sheet is the first tab and the landing resource:
+friendly step-by-step first-setup instructions, what authorization
+will ask, tutorials/FAQs, and a link to the project guide. While
+first run is pending it is the only visible tab; setup completion
+exposes the role tabs and hides Welcome (never deleted; CRM Menu
+→ Show Welcome page unhides it — cell-click links are not native
+in Sheets, so the menu item is the reliable trigger). It survives
+a transfer wipe. With the flag present, tab visibility is left
+as the owner left it, Welcome hidden by default.
+
+## Consequences
+
+- An existing owner opening a sheet after this ships sees the
+  first-run choice once and picks "Already mine"; no data is at
+  risk from the migration.
+- A recipient cannot accidentally work from the previous owner's
+  data: the choice is in front of them before setup completes.
+- Welcome must be seeded without overwriting owner edits, and
+  existing copies gain it on open without a data wipe.

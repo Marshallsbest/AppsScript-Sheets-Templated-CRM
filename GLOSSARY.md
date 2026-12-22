@@ -313,6 +313,25 @@ list. It exists so a recipient can go from receiving a copy to a
 working system without instructions. Setup configures a copy; it
 does not import or move leads.
 
+**First run (per person)** — Whether this person has completed
+setup for this document, recorded in UserProperties keyed by
+spreadsheet ID. No flag means first run for that person even on a
+copy someone else set up: the setup dialogue offers "New owner"
+(transfer wipe, then setup) or "Already mine" (record the flag,
+change nothing). Distinct from the setup-complete flag, which
+describes the copy, not the person. Nothing is ever wiped
+silently on detection.
+
+**Welcome sheet** — The first tab and landing resource: friendly
+first-setup steps, what authorization will ask, and a guide link,
+for the first open when Google blocks the setup dialogue. Visible
+and active while first run is pending — every other tab hidden
+until setup completes, when role tabs are exposed and Welcome
+hides. Hidden, never deleted, once set up; survives a transfer
+wipe; CRM Menu \u2192 Show Welcome page brings it back (tutorials
+and FAQs live on the page itself). With the flag present, tab
+visibility is otherwise left as the owner left it.
+
 **Connect feeder** — Linking a feeder to a brand on the working
 sheet: the feeder URL is saved in Settings, the brand joins the
 brand list if new, the brand page is generated with its live import,

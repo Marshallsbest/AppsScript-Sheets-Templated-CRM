@@ -380,6 +380,60 @@ test('runSetup with wipe clears data before setting up', () => {
   assert.equal(lib.getSetting('ss1', 'SETUP_COMPLETE'), 'TRUE');
 });
 
+test('ensureWelcomeSheet seeds first tab, shows, hides, keeps content', () => {
+  const { env, lib, ss } = setup();
+  lib.runSetup('ss1', 'working', { brands: ['Brand 1'] });
+  assert.deepEqual(plain(lib.ensureWelcomeSheet('ss1', true)),
+    { ok: true });
+  const welcome = env.sheet('ss1', 'Welcome');
+  assert.equal(ss.getSheets()[0].name, 'Welcome', 'first tab');
+  assert.equal(welcome.isSheetHidden(), false);
+  assert.equal(env.cell('ss1', 'Welcome', 'A1'),
+    'Welcome to your CRM');
+  const text = env.grid('ss1', 'Welcome').flat().join(' ');
+  assert.ok(text.includes('CRM Menu'));
+  assert.ok(text.includes('Authorize'));
+  assert.ok(text.includes('New owner'));
+  // Existing content is never overwritten; hiding keeps the sheet.
+  env.write('ss1', 'Welcome', 2, 1, [['Owner note']]);
+  lib.ensureWelcomeSheet('ss1', false);
+  assert.equal(welcome.isSheetHidden(), true);
+  assert.equal(env.cell('ss1', 'Welcome', 'A2'), 'Owner note');
+  lib.ensureWelcomeSheet('ss1', true);
+  assert.equal(welcome.isSheetHidden(), false);
+  // Transfer wipe keeps Welcome intact.
+  lib.wipeForTransfer(ss);
+  assert.equal(env.cell('ss1', 'Welcome', 'A1'),
+    'Welcome to your CRM');
+});
+
+test('setTabVisibilityForFirstRun hides all but Welcome, then exposes', () => {
+  const { env, lib, ss } = setup();
+  lib.runSetup('ss1', 'working', { brands: ['Brand 1'] });
+  lib.setTabVisibilityForFirstRun('ss1', true);
+  ss.getSheets().forEach((sh) => {
+    assert.equal(sh.isSheetHidden(), sh.getName() !== 'Welcome',
+      sh.getName() + ' visibility on first run');
+  });
+  assert.equal(ss.getSheets()[0].name, 'Welcome');
+  lib.setTabVisibilityForFirstRun('ss1', false);
+  ss.getSheets().forEach((sh) => {
+    assert.equal(sh.isSheetHidden(), sh.getName() === 'Welcome',
+      sh.getName() + ' visibility after setup');
+  });
+  const faq = env.grid('ss1', 'Welcome').flat().join(' ');
+  assert.ok(faq.includes('TUTORIALS & FAQs'));
+  assert.ok(faq.includes('Show Welcome page'));
+  // Feeder: working tabs stay hidden after setup completes.
+  const feeder = setup();
+  feeder.lib.runSetup('ss1', 'feeder', { feederBrand: 'Brand 1' });
+  feeder.ss.insertSheet('CRM');
+  feeder.lib.setTabVisibilityForFirstRun('ss1', false);
+  assert.equal(feeder.env.sheet('ss1', 'CRM').isSheetHidden(), true);
+  assert.equal(
+    feeder.env.sheet('ss1', 'Lead Compiler').isSheetHidden(), false);
+});
+
 test('wipeForTransfer keeps Copy? settings, role and Field Map only', () => {
   const { env, lib, ss } = setup();
   lib.runSetup('ss1', 'feeder', { feederBrand: 'Brand 1' });
@@ -489,9 +543,10 @@ test('findNextSlot finds the first working-hours slot', () => {
   assert.equal(new Date(slot.start).getMinutes(), 0);
   assert.equal(slot.minutes, 30);
   assert.equal(new Date(slot.end) - new Date(slot.start), 30 * 60000);
-  // Strictly after the cursor: asking at 09:00 gives 09:15.
+  // Exactly at the cursor is offered when free: 09:00 gives 09:00.
   const atNine = lib.findNextSlot('ss1', '2026-12-21T09:00:00');
-  assert.equal(new Date(atNine.start).getMinutes(), 15);
+  assert.equal(new Date(atNine.start).getHours(), 9);
+  assert.equal(new Date(atNine.start).getMinutes(), 0);
 });
 
 test('findNextSlot skips lunch, evenings and weekends', () => {

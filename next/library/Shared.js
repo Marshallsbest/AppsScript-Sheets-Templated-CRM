@@ -529,6 +529,128 @@ function updateToBlueprint(spreadsheetId) {
 }
 
 /**
+ * @function ensureWelcomeSheet
+ * @description Ensures the Welcome landing sheet exists as the first tab, seeded with friendly first-setup instructions when newly created (existing content is never overwritten), and shows/activates or hides it. Welcome is a resource: hidden after setup, never deleted, unhide any time.
+ * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
+ * @param {boolean} visible  true on first run for this person, false once set up
+ * @returns {OkResult} { ok }
+ */
+function ensureWelcomeSheet(spreadsheetId, visible) {
+  var ss = _ss_(spreadsheetId);
+  var sh = _sheet_(ss, 'Welcome');
+  var isNew = !sh;
+  if (isNew) sh = ss.insertSheet('Welcome', 0);
+  sh = /** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (sh);
+  if (isNew || !_norm_(sh.getRange(1, 1).getValue())) {
+    var rows = [
+      ['Welcome to your CRM'],
+      ['Start here — two minutes and this sheet is yours.'],
+      [''],
+      ['STEP 1 — Open the setup dialogue'],
+      ['Click CRM Menu (in the menu bar above) \u2192 ' +
+       'Set up this sheet\u2026'],
+      ['Google cannot open that dialogue by itself the very ' +
+       'first time, which is why this page is here.'],
+      [''],
+      ['STEP 2 — Authorize'],
+      ['The dialogue asks you to authorize the scripts. Google ' +
+       'will ask permission for spreadsheets, Gmail, Calendar, ' +
+       'Tasks and Drive — that is so the CRM can file leads, ' +
+       'send your template emails, and book follow-ups under ' +
+       'your own account. Nothing runs until you approve it.'],
+      [''],
+      ['STEP 3 — Tell it what this sheet is'],
+      ['Example: your main calling sheet is a working sheet. ' +
+       'A sheet collecting raw leads for one brand is a ' +
+       'feeder sheet.'],
+      ['If this sheet came from someone else, choose ' +
+       '"New owner" in the dialogue: their leads and personal ' +
+       'details are wiped first, structure and headers stay. ' +
+       'If it is already yours, choose "Already mine" and ' +
+       'nothing is changed.'],
+      [''],
+      ['STEP 4 — Add your brands and details'],
+      ['Enter the brands you work and your contact details. ' +
+       'Everything lives in Settings and can be changed later ' +
+       'with checkboxes and dropdowns — no code needed.'],
+      [''],
+      ['After setup this page hides itself. It is not deleted: ' +
+       'right-click any tab \u2192 Unhide sheet \u2192 Welcome ' +
+       'brings it back whenever you want it.'],
+      [''],
+      [''],
+      ['TUTORIALS & FAQs'],
+      ['How do I add leads? Paste them into a feeder source ' +
+       'tab with whatever headers they arrived with, tick ' +
+       'Import?, then CRM Menu \u2192 Compile leads. Unmatched ' +
+       'headers open the mapping dialogue; unknown fields ' +
+       'become new CRM fields, nothing is dropped.'],
+      ['How do I work a lead? Tick its checkbox on the brand ' +
+       'page; it moves to the Action Dashboard call queue and ' +
+       'the feeder Already Added record. Open the calling ' +
+       'sidebar, call, save the outcome — follow-ups book ' +
+       'themselves into Calendar and Tasks.'],
+      ['How do emails work? CRM Menu \u2192 Send a brand ' +
+       'email\u2026 shows the exact template with a live ' +
+       'preview. Subject and message are editable for that ' +
+       'send; untouched sends the template exactly.'],
+      ['Where are my settings? The Settings tab: brands, ' +
+       'working hours, call length, dropdown lists, template ' +
+       'links and exclusions — checkboxes and dropdowns, ' +
+       'no code.'],
+      ['Can I see this page again? CRM Menu \u2192 Show ' +
+       'Welcome page, any time.'],
+      [''],
+      ['Guides and source (public, brand-agnostic):'],
+      ['=HYPERLINK("https://github.com/Marshallsbest/' +
+       'AppsScript-Sheets-Templated-CRM","Open the project guide")']
+    ];
+    sh.getRange(1, 1, rows.length, 1).setValues(rows);
+    sh.setColumnWidth(1, 720);
+    sh.getRange(1, 1, rows.length, 1).setWrap(true);
+    sh.getRange(1, 1).setFontSize(20).setFontWeight('bold');
+    var welcome = sh;
+    [4, 8, 12, 18].forEach(function (r) {
+      welcome.getRange(r, 1).setFontWeight('bold');
+    });
+  }
+  try { ss.setActiveSheet(sh); ss.moveActiveSheet(0); } catch (e) {}
+  if (visible) {
+    sh.showSheet();
+    try { sh.activate(); } catch (e) {}
+  } else if (!sh.isSheetHidden()) {
+    sh.hideSheet();
+  }
+  return { ok: true };
+}
+
+/**
+ * @function setTabVisibilityForFirstRun
+ * @description First-run tab visibility: while first run is pending only Welcome is visible and every other tab is hidden; when setup completes the role tabs are exposed and Welcome hides. On a feeder, working-sheet tabs stay hidden. Tabs are never deleted.
+ * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
+ * @param {boolean} firstRun  true while first run is pending for this person
+ * @returns {OkResult} { ok }
+ */
+function setTabVisibilityForFirstRun(spreadsheetId, firstRun) {
+  var ss = _ss_(spreadsheetId);
+  ensureWelcomeSheet(spreadsheetId, firstRun);
+  var role = getRole(spreadsheetId);
+  ss.getSheets().forEach(function (sh) {
+    var name = sh.getName();
+    if (name === 'Welcome') return;
+    if (firstRun) {
+      if (!sh.isSheetHidden()) sh.hideSheet();
+    } else if (role === 'feeder' &&
+        ['Action Dashboard', 'CRM', 'CRM Sync'].indexOf(name) >= 0) {
+      if (!sh.isSheetHidden()) sh.hideSheet();
+    } else if (sh.isSheetHidden()) {
+      sh.showSheet();
+    }
+  });
+  return { ok: true };
+}
+
+/**
  * @function runSetup
  * @description First-open setup. Stores the role (and brands / feeder brand / working-sheet URL when given), builds the role tabs, seeds Template Links on a working sheet, and stamps SETUP_COMPLETE. With opts.wipe, data is cleared to headers first (transfer to a new rep).
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
@@ -597,7 +719,8 @@ function wipeForTransfer(ss) {
   }
   ss.getSheets().forEach(function (sh) {
     var name = sh.getName();
-    if (name === SETTINGS_SHEET || name === 'Field Map') return;
+    if (name === SETTINGS_SHEET || name === 'Field Map' ||
+        name === 'Welcome') return;
     if (sh.getLastRow() > 1) {
       sh.getRange(2, 1, sh.getLastRow() - 1,
         Math.max(sh.getLastColumn(), 1)).clearContent();
@@ -704,7 +827,7 @@ function getCallLengthMinutes(spreadsheetId) {
 }
 /**
  * @function findNextSlot
- * @description Finds the first free slot of the ticked call length inside working-hours windows (lunch excluded), searching 14 days in 15-minute steps against the default calendar.
+ * @description Finds the first free slot of the ticked call length inside working-hours windows (lunch excluded), searching 14 days in 15-minute steps, offering a slot that starts exactly at the cursor when it is free against the default calendar.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @param {Date|string|null} [fromDate]  earliest start; defaults to now
  * @returns {FollowUpSlot|null} { start, end, minutes } as ISO strings, or null when nothing is free
@@ -733,7 +856,7 @@ function findNextSlot(spreadsheetId, fromDate) {
         var start = new Date(day.getFullYear(), day.getMonth(),
           day.getDate(), Math.floor(t / 60), t % 60);
         var end = new Date(start.getTime() + len * 60000);
-        if (start > cursor) {
+        if (start >= cursor) {
           var clash = events.some(function (ev) {
             return start.getTime() < ev[1] && end.getTime() > ev[0];
           });

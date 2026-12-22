@@ -21,12 +21,12 @@ var CRM_HEADERS = [
 /** @type {Blueprints} */
 var BLUEPRINTS = {
   working: {
-    tabs: ['Action Dashboard', 'CRM', 'CRM Sync', 'Settings'],
+    tabs: ['Welcome', 'Action Dashboard', 'CRM', 'CRM Sync', 'Settings'],
     // Brand pages are generated per USER_BRANDS entry, named by brand.
     brandPagePerBrand: true
   },
   feeder: {
-    tabs: ['Lead Compiler', 'Already Added', 'Field Map', 'Settings',
+    tabs: ['Welcome', 'Lead Compiler', 'Already Added', 'Field Map', 'Settings',
            'Meta Leads', 'Canadian Leads', 'American Leads',
            'Trade Show Leads', 'Flagged Leads'],
     sourceTabs: ['Meta Leads', 'Canadian Leads', 'American Leads',

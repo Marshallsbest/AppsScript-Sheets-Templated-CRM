@@ -106,6 +106,24 @@ Deployment and live-testing remain Luke's gate.
   one-time IMPORTRANGE Allow-access click per feeder is part of the
   same guided flow.
 
+- Per-person first run (Luke, Dec 22): setup state is also stored
+  in UserProperties keyed by spreadsheet ID. No flag for this
+  person + document means first run, even on a set-up copy: the
+  setup dialogue offers "New owner" (transfer wipe before setup)
+  or "Already mine" (record flag, change nothing). Never wipe
+  silently; a properties failure is never first run.
+- Welcome sheet (Luke, Dec 22): first tab, friendly first-setup
+  instructions and authorization explanation, visible/active
+  while first run is pending, hidden (not deleted) after setup,
+  seeded by blueprint so copies and existing sheets gain it
+  without a data wipe. While first run is pending only Welcome
+  is visible (all other tabs hidden); setup completion exposes
+  the role tabs and hides Welcome. Tutorials/FAQs live on
+  Welcome; CRM Menu → Show Welcome page unhides it on request
+  (cell-click links are not native in Sheets, so the menu item
+  is the trigger). Flag present = visibility left as the owner
+  left it, Welcome hidden by default. See ADR 0006.
+
 ## Creation and updates
 
 - Creation code is library-side. Sheet blueprints (tab inventories,

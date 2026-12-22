@@ -31,4 +31,6 @@ declare const MSCRM: {
   saveOutcome: typeof saveOutcome;
   sendEmail: typeof sendEmail;
   updateToBlueprint: typeof updateToBlueprint;
+  ensureWelcomeSheet: typeof ensureWelcomeSheet;
+  setTabVisibilityForFirstRun: typeof setTabVisibilityForFirstRun;
 };

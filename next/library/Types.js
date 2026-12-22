@@ -162,6 +162,16 @@
  * @property {boolean} [wipe] clear data to headers before setup
  */
 /**
+ * Per-person first-run state for one spreadsheet: whether this
+ * user has completed setup for this document before (stored in
+ * UserProperties keyed by spreadsheet ID), plus the sheet's own
+ * setup-complete flag and role from Settings.
+ * @typedef {Object} FirstRunState
+ * @property {boolean} firstRun no setup flag for this user + document
+ * @property {boolean} setupComplete SETUP_COMPLETE is TRUE in Settings
+ * @property {string} role SHEET_ROLE from Settings ('' when unset)
+ */
+/**
  * Create-sheet-from-template options.
  * @typedef {Object} CreateSheetOptions
  * @property {string|string[]} [brands] brand list for the new sheet

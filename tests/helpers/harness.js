@@ -331,6 +331,7 @@ class MockSheet {
     return this;
   }
   hideSheet() { this.hidden = true; return this; }
+  activate() { this.activated = true; return this; }
   showSheet() { this.hidden = false; return this; }
   isSheetHidden() { return this.hidden; }
   setFrozenRows(n) { this.frozenRows = n; return this; }
@@ -360,13 +361,21 @@ class MockSpreadsheet {
   getSheetByName(name) {
     return this.sheets.find((s) => s.name === name) || null;
   }
-  insertSheet(name) {
+  insertSheet(name, index) {
     if (this.getSheetByName(name)) {
       throw new Error('Sheet already exists: ' + name);
     }
     const sheet = new MockSheet(name);
-    this.sheets.push(sheet);
+    if (index == null) this.sheets.push(sheet);
+    else this.sheets.splice(index, 0, sheet);
     return sheet;
+  }
+  setActiveSheet(sheet) { this.activeSheet = sheet; return sheet; }
+  moveActiveSheet(index) {
+    const sheet = this.activeSheet;
+    if (!sheet) return;
+    this.sheets = this.sheets.filter((s) => s !== sheet);
+    this.sheets.splice(index, 0, sheet);
   }
   getSheets() { return this.sheets.slice(); }
   toast(message, title, seconds) {
@@ -452,6 +461,8 @@ function createEnv(opts) {
     tasksInserted: [],
     tasksThrow: false,
     scriptProperties: new Map(),
+    userProperties: new Map(),
+    userPropertiesThrow: false,
     triggers: [],
     menus: [],
     alerts: [],
@@ -656,6 +667,17 @@ function createEnv(opts) {
       formatDate: (date, tz, pattern) => formatDate(date, pattern),
     },
     PropertiesService: {
+      getUserProperties: () => {
+        if (env.userPropertiesThrow) {
+          throw new Error('user properties unavailable');
+        }
+        return {
+          getProperty: (k) => env.userProperties.has(k)
+            ? env.userProperties.get(k) : null,
+          setProperty: (k, v) => { env.userProperties.set(k, v); },
+          deleteProperty: (k) => { env.userProperties.delete(k); },
+        };
+      },
       getScriptProperties: () => ({
         getProperty: (k) => env.scriptProperties.has(k)
           ? env.scriptProperties.get(k) : null,

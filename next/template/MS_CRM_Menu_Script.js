@@ -29,13 +29,75 @@ function _readSettingsLocal_() {
 }
 /**
  * @function _settings_
- * @description Settings for menu building: local read first, library read as fallback when the local copy has no role yet.
+ * @description Settings for menu building: local read first, library read as fallback when the local copy has no role yet; a non-object library return falls back to the local read.
  * @returns {SettingsMap} map of setting key to value
  */
 function _settings_() {
   var local = _readSettingsLocal_();
   if (local['SHEET_ROLE']) return local;
-  try { return MSCRM.getSettings(_ssId_()); } catch (e) { return local; }
+  try {
+    var fromLibrary = MSCRM.getSettings(_ssId_());
+    if (fromLibrary && typeof fromLibrary === 'object' &&
+        !Array.isArray(fromLibrary)) return fromLibrary;
+    return local;
+  } catch (e) { return local; }
+}
+/**
+ * @function _firstRunKey_
+ * @description UserProperties key recording that this person has completed setup for this document. Per-user storage means a new recipient has no flag even on a copy of a set-up sheet.
+ * @param {string} spreadsheetId  ID of the spreadsheet
+ * @returns {string} properties key for this document
+ */
+function _firstRunKey_(spreadsheetId) {
+  return 'MSCRM_SETUP_DONE_' + spreadsheetId;
+}
+/**
+ * @function _firstRunState_
+ * @description Per-person first-run detection: firstRun is true when this user has no setup flag saved for this document. A properties failure reports firstRun false, so detection trouble can never trigger a wipe.
+ * @returns {FirstRunState} { firstRun, setupComplete, role }
+ */
+function _firstRunState_() {
+  var settings = _settings_();
+  var firstRun = false;
+  try {
+    firstRun = !PropertiesService.getUserProperties()
+      .getProperty(_firstRunKey_(_ssId_()));
+  } catch (e) { firstRun = false; }
+  return {
+    firstRun: firstRun,
+    setupComplete:
+      String(settings['SETUP_COMPLETE'] || '').toUpperCase() === 'TRUE',
+    role: String(settings['SHEET_ROLE'] || '')
+  };
+}
+/**
+ * @function _markSetupDone_
+ * @description Records in UserProperties that this person has completed setup for this document, so later opens are normal and never wipe.
+ * @param {string} [spreadsheetId]  document to mark (defaults to this sheet)
+ * @returns {void}
+ */
+function _markSetupDone_(spreadsheetId) {
+  try {
+    PropertiesService.getUserProperties().setProperty(
+      _firstRunKey_(spreadsheetId || _ssId_()),
+      new Date().toISOString());
+  } catch (e) {}
+}
+/**
+ * @function _syncWelcome_
+ * @description Shows and activates the Welcome landing sheet on first run for this person, hides it once set up. Failures are swallowed so opening the sheet never breaks.
+ * @returns {void}
+ */
+function _syncWelcome_() {
+  try {
+    if (_firstRunState_().firstRun) {
+      MSCRM.setTabVisibilityForFirstRun(_ssId_(), true);
+    } else {
+      // Flag present: leave tab visibility as the owner left
+      // it; only Welcome defaults to hidden.
+      MSCRM.ensureWelcomeSheet(_ssId_(), false);
+    }
+  } catch (e) {}
 }
 /**
  * @function buildMenu_
@@ -58,7 +120,9 @@ function buildMenu_(settings) {
       .addItem('Filter brand page\u2026', 'openFilterPrompt')
       .addSeparator()
       .addItem('Create new feeder sheet\u2026', 'openCreateFeeder')
-      .addItem('Create new working sheet\u2026', 'openCreateWorking');
+      .addItem('Create new working sheet\u2026', 'openCreateWorking')
+      .addSeparator()
+      .addItem('Show Welcome page', 'openWelcome');
     maintenance
       .addItem('Prepare working sheet', 'menuPrepareWorking')
       .addItem('Rebuild dashboard form', 'menuRebuildDashboard')
@@ -71,7 +135,9 @@ function buildMenu_(settings) {
       .addItem('Feeder status', 'menuFeederStatus')
       .addSeparator()
       .addItem('Create new working sheet\u2026', 'openCreateWorking')
-      .addItem('Create new feeder sheet\u2026', 'openCreateFeeder');
+      .addItem('Create new feeder sheet\u2026', 'openCreateFeeder')
+      .addSeparator()
+      .addItem('Show Welcome page', 'openWelcome');
     maintenance
       .addItem('Map source headers\u2026', 'openMapHeaders')
       .addItem('Prepare source tabs (checkboxes + status)',
@@ -80,7 +146,8 @@ function buildMenu_(settings) {
       .addItem('Setup / authorize\u2026', 'openSetup');
     menu.addSeparator().addSubMenu(maintenance);
   } else {
-    menu.addItem('Set up this sheet\u2026', 'openSetup');
+    menu.addItem('Set up this sheet\u2026', 'openSetup')
+      .addItem('Show Welcome page', 'openWelcome');
   }
   menu.addToUi();
   return menuName;
@@ -93,7 +160,9 @@ function buildMenu_(settings) {
 function onOpen() {
   var settings = _settings_();
   var menuName = buildMenu_(settings);
-  if (String(settings['SETUP_COMPLETE'] || '').toUpperCase() !== 'TRUE') {
+  _syncWelcome_();
+  if (String(settings['SETUP_COMPLETE'] || '').toUpperCase() !== 'TRUE' ||
+      _firstRunState_().firstRun) {
     try { openSetup(); } catch (e) {
       try {
         SpreadsheetApp.getActiveSpreadsheet().toast(
@@ -116,6 +185,7 @@ function onOpen() {
 function onOpenInstallable() {
   var settings = _settings_();
   try { buildMenu_(settings); } catch (e) {}
+  _syncWelcome_();
   if (String(settings['SHEET_ROLE'] || '').toLowerCase() ===
         'feeder' &&
       String(settings['SETUP_COMPLETE'] || '').toUpperCase() ===
@@ -128,7 +198,8 @@ function onOpenInstallable() {
         'TRUE') {
     try { MSCRM.prepareWorking(_ssId_()); } catch (e) {}
   }
-  if (String(settings['SETUP_COMPLETE'] || '').toUpperCase() !== 'TRUE') {
+  if (String(settings['SETUP_COMPLETE'] || '').toUpperCase() !== 'TRUE' ||
+      _firstRunState_().firstRun) {
     try { openSetup(); } catch (e) {}
   }
 }
@@ -324,6 +395,14 @@ function menuUpdateBlueprint() {
 
 /* Thin pass-throughs for dialogues / sidebar / web app. */
 /**
+ * @function openWelcome
+ * @description Menu action: unhides and activates the Welcome page (tutorials/FAQs) without changing first-run state; it hides again on a later open once set up.
+ * @returns {void}
+ */
+function openWelcome() {
+  try { MSCRM.ensureWelcomeSheet(_ssId_(), true); } catch (e) {}
+}
+/**
  * @function apiAuthorize
  * @description Dialogue pass-through: authorize Google scopes through the library and install the setup trigger.
  * @returns {AuthorizeResult} library authorizeScopes result
@@ -348,8 +427,30 @@ function apiGetSettings() { return MSCRM.getSettings(_ssId_()); }
  */
 function apiRunSetup(role, opts) {
   var res = MSCRM.runSetup(_ssId_(), role, opts || {});
+  _markSetupDone_();
+  try { MSCRM.setTabVisibilityForFirstRun(_ssId_(), false); }
+  catch (e) {}
+  _syncWelcome_();
   try { ensureSetupTrigger_(); } catch (e) {}
   return res;
+}
+/**
+ * @function apiFirstRunState
+ * @description Dialogue pass-through: per-person first-run state for this document.
+ * @returns {FirstRunState} { firstRun, setupComplete, role }
+ */
+function apiFirstRunState() { return _firstRunState_(); }
+/**
+ * @function apiClaimSheet
+ * @description Dialogue pass-through: this sheet is already mine — record setup as done for this person without wiping or changing anything.
+ * @returns {FirstRunState} state after claiming (firstRun false)
+ */
+function apiClaimSheet() {
+  _markSetupDone_();
+  try { MSCRM.setTabVisibilityForFirstRun(_ssId_(), false); }
+  catch (e) {}
+  _syncWelcome_();
+  return _firstRunState_();
 }
 /**
  * @function apiConnectFeeder
@@ -370,7 +471,9 @@ function apiConnectFeeder(brand, url) {
  * @returns {CreateSheetResult} library createSheetFromTemplate result
  */
 function apiCreateSheet(role, name, opts) {
-  return MSCRM.createSheetFromTemplate(_ssId_(), role, name, opts || {});
+  var res = MSCRM.createSheetFromTemplate(_ssId_(), role, name, opts || {});
+  if (res && res.id) _markSetupDone_(res.id);
+  return res;
 }
 /**
  * @function apiGetQueue

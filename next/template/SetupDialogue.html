@@ -27,6 +27,19 @@ this sheet is for.</p>
 <div class="ex"><b>Example:</b> your main calling sheet is a
 <b>working sheet</b>. A sheet that collects raw leads for one of
 your brands is a <b>feeder sheet</b>.</div>
+<div id="firstRunFields" style="display:none">
+<label>First time opening this sheet?</label>
+<p style="margin:0 0 8px;font-size:13px;color:#5f5a52">This sheet
+has no setup record for you yet. If it came from someone else,
+their leads and personal details should be wiped before you use
+it — structure, headers and the field map stay.</p>
+<div class="radio">
+<label><input type="radio" name="owner" value="new" checked>New owner
+<small>Wipe the previous owner's data, then set up as mine.</small></label>
+<label><input type="radio" name="owner" value="mine">Already mine
+<small>Keep everything exactly as it is; just record that I have set this sheet up.</small></label>
+</div>
+</div>
 <button class="primary" id="authBtn" onclick="authorize()">1. Authorize</button>
 <span id="authState"></span>
 <label>2. This sheet is a…</label>
@@ -69,6 +82,13 @@ function addBrandRow(value){
  remove.onclick=function(){
   row.parentNode.removeChild(row);
   if(!document.querySelectorAll('.brandInput').length)addBrandRow('');
+var firstRun=false;
+google.script.run.withSuccessHandler(function(state){
+ if(state&&state.firstRun){
+  firstRun=true;
+  document.getElementById('firstRunFields').style.display='block';
+ }
+}).withFailureHandler(function(){}).apiFirstRunState();
  };
  row.appendChild(input);row.appendChild(remove);
  document.getElementById('brandRows').appendChild(row);
@@ -115,9 +135,30 @@ function authorize(){
 }
 function setup(){
  var role=document.querySelector('input[name=role]:checked').value;
+ var owner=document.querySelector('input[name=owner]:checked');
+ if(firstRun&&owner&&owner.value==='mine'){
+  document.getElementById('setupBtn').disabled=true;
+  google.script.run.withSuccessHandler(function(){
+   document.body.innerHTML=
+    '<div style="text-align:center;padding:18px 6px">'+
+    '<div style="font-size:44px;color:#2e7d32">\u2713</div>'+
+    '<h2>All yours</h2>'+
+    '<p>Nothing was changed or wiped. This sheet is recorded '+
+    'as set up for you, so this will not appear again.</p>'+
+    '<button class="primary" onclick="google.script.host.close()">'+
+    'Close</button></div>';
+   setTimeout(function(){google.script.host.close();},10000);
+  }).withFailureHandler(function(e){
+   document.getElementById('setupBtn').disabled=false;
+   document.getElementById('msg').textContent=
+    'Could not record that: '+(e&&e.message?e.message:JSON.stringify(e));
+  }).apiClaimSheet();
+  return;
+ }
  var opts={brands:collectBrands(),
   feederBrand:document.getElementById('feederBrand').value,
-  workingSheetUrl:document.getElementById('workingUrl').value};
+  workingSheetUrl:document.getElementById('workingUrl').value,
+  wipe:!!(firstRun&&owner&&owner.value==='new')};
  var stages=(role==='feeder')
   ?['Creating feeder tabs','Seeding settings','Building lead compiler and field map','Finishing touches']
   :['Creating tabs','Seeding settings','Building brand pages','Seeding email templates','Finishing touches'];
@@ -153,7 +194,7 @@ function setup(){
    '<div style="text-align:center;padding:18px 6px">'+
    '<div style="font-size:44px;color:#2e7d32">\u2713</div>'+
    '<h2>Setup complete</h2>'+
-   '<p>This is now your '+r.role+' sheet.</p>'+
+   '<p>This is now your '+r.role+' sheet.</p>'+(opts.wipe?'<p>The previous owner\'s data was wiped; structure, headers and the field map were kept.</p>':'')+
    '<p>Reload the page to see the menu.</p>'+
    '<button class="primary" onclick="google.script.host.close()">'+
    'Close</button>'+
