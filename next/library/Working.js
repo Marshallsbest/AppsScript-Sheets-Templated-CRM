@@ -182,10 +182,197 @@ function subjectForKey(brand, key) {
   return map[key] || (key + ' — ' + brand + ' for [SALON_NAME]');
 }
 
+/* -------- Call queue: A:G summary + hidden Queue Data -------- *
+ * Luke, Dec 22: the queue on the Action Dashboard is no wider
+ * than column G (one scrolling direction only); full lead
+ * records live on the hidden Queue Data sheet, and the first
+ * queued lead loads straight into the form viewport. */
+/** @type {string[]} */
+var QUEUE_DISPLAY_HEADERS = ['Customer Number', 'Brand',
+  'Company Name', 'Customer Name', 'Phone', 'Email',
+  'Lead Source'];
+var QUEUE_DATA_SHEET = 'Queue Data';
+
+/**
+ * @function _queueData_
+ * @description Ensures the hidden Queue Data sheet holding full queued lead records (CRM headers, growing for extra fields), so the visible Action Dashboard queue can stay A:G wide.
+ * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the working spreadsheet
+ * @returns {GoogleAppsScript.Spreadsheet.Sheet} the Queue Data sheet
+ */
+function _queueData_(ss) {
+  var data = _ensureSheet_(ss, QUEUE_DATA_SHEET);
+  if (!_headers_(data).filter(Boolean).length) {
+    _setHeaders_(data, CRM_HEADERS);
+  }
+  try { if (!data.isSheetHidden()) data.hideSheet(); } catch (e) {}
+  return data;
+}
+
+/**
+ * @function _ensureQueue_
+ * @description Ensures the call queue shape (Luke, Dec 22): builds the dashboard form when missing, migrates any legacy wide queue records (full CRM headers across the dashboard) into hidden Queue Data without losing a field, rewrites the visible queue as the A:G summary (Customer Number, Brand, Company Name, Customer Name, Phone, Email, Lead Source), and deletes dashboard columns beyond G so the sheet scrolls one way only.
+ * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the working spreadsheet
+ * @returns {QueueState} { dash, qRow, data, dataHeaders }
+ */
+function _ensureQueue_(ss) {
+  var dash = _ensureSheet_(ss, 'Action Dashboard');
+  if (!_queueHeaderRow_(dash)) buildDashboardForm(ss);
+  var qRow = _queueHeaderRow_(dash);
+  var data = _queueData_(ss);
+  var dataHeaders = _headers_(data).filter(Boolean);
+  // Migrate legacy wide queue records into Queue Data.
+  var legacyHeaders = dash.getRange(qRow, 1, 1,
+    Math.max(dash.getLastColumn(), 1)).getValues()[0]
+    .map(function (h) { return String(h || '').trim(); });
+  // Adopt every visible queue row not yet on Queue Data —
+  // legacy wide rows keep every field; A:G summary rows keep
+  // their display fields. Nothing queued is ever wiped.
+  if (dash.getLastRow() > qRow) {
+    /** @type {Object.<string, boolean>} */
+    var existing = {};
+    _rows_(data).forEach(function (r) {
+      var map = _headerMap_(dataHeaders);
+      existing[_key_(r[map['Customer Number']]) + '|' +
+        _key_(r[map['Brand']])] = true;
+    });
+    var legacyRows = dash.getRange(qRow + 1, 1,
+      dash.getLastRow() - qRow,
+      Math.max(dash.getLastColumn(), 1)).getValues();
+    legacyRows.forEach(function (r) {
+      /** @type {LeadRecord} */
+      var rec = {};
+      legacyHeaders.forEach(function (h, i) {
+        if (h) rec[h] = r[i];
+      });
+      if (!_norm_(rec['Customer Number'])) return;
+      var key = _key_(rec['Customer Number']) + '|' +
+        _key_(rec['Brand']);
+      if (existing[key]) return;
+      existing[key] = true;
+      dataHeaders = _ensureHeaders_(data, Object.keys(rec));
+      data.getRange(data.getLastRow() + 1, 1, 1,
+        dataHeaders.length).setValues([dataHeaders.map(
+          function (h) { return rec[h] != null ? rec[h] : ''; })]);
+    });
+  }
+  // Rewrite the visible queue as the A:G summary of Queue Data.
+  var map2 = _headerMap_(dataHeaders);
+  var records = _rows_(data).filter(function (r) {
+    return _norm_(r[map2['Customer Number']]);
+  });
+  var clearRows = Math.max(dash.getLastRow() - qRow, 0);
+  if (clearRows) {
+    dash.getRange(qRow + 1, 1, clearRows,
+      Math.max(dash.getLastColumn(), 7)).clearContent();
+  }
+  dash.getRange(qRow, 1, 1, 7)
+    .setValues([QUEUE_DISPLAY_HEADERS]).setFontWeight('bold');
+  if (records.length) {
+    dash.getRange(qRow + 1, 1, records.length, 7).setValues(
+      records.map(function (r) {
+        return QUEUE_DISPLAY_HEADERS.map(function (h) {
+          return map2[h] != null ? r[map2[h]] : '';
+        });
+      }));
+  }
+  // One scrolling direction: nothing beyond column G.
+  if (dash.getMaxColumns() > 7) {
+    try { dash.deleteColumns(8, dash.getMaxColumns() - 7); }
+    catch (e) {}
+  }
+  return { dash: dash, qRow: qRow, data: data,
+           dataHeaders: dataHeaders };
+}
+
+/**
+ * @function _loadDashboardForm_
+ * @description Loads a queued lead into the Action Dashboard form viewport (value cells from the Dashboard Header Location table; Full name reads Customer Name, Mobile/Mobile Number read Phone, City & Province joins City and Province/State), or clears every form value cell when passed null. Ticking a lead loads it in the same click — no extra step (Luke, Dec 22).
+ * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the working spreadsheet
+ * @param {LeadRecord|null} rec  lead record to load, or null to clear
+ * @returns {void}
+ */
+function _loadDashboardForm_(ss, rec) {
+  var dash = _ensureSheet_(ss, 'Action Dashboard');
+  var checkboxFields = getList(ss.getId(), 'Checkbox fields');
+  _dashboardTable_(ss).forEach(function (e) {
+    if (!e.pos) return;
+    var vRow = e.pos.row + (e.direction === 'DOWN' ? 1
+      : e.direction === 'UP' ? -1 : 0);
+    var vCol = e.pos.col + (e.direction === 'RIGHT' ? 1
+      : e.direction === 'LEFT' ? -1 : 0);
+    if (vRow < 1 || vCol < 1 || vCol > 7) return;
+    /** @type {CellValue} */
+    var value = '';
+    if (rec) {
+      if (e.field === 'Full name') {
+        value = rec['Customer Name'] || rec['Full name'] || '';
+      } else if (e.field === 'Mobile' ||
+          e.field === 'Mobile Number') {
+        value = rec['Phone'] || rec[e.field] || '';
+      } else if (e.field === 'City & Province') {
+        value = [_norm_(rec['City']),
+          _norm_(rec['Province/State'])].filter(Boolean).join(', ');
+      } else {
+        value = rec[e.field] != null ? rec[e.field] : '';
+      }
+    }
+    var cell = dash.getRange(vRow, vCol);
+    if (checkboxFields.indexOf(e.field) >= 0) {
+      cell.setValue(value === true ||
+        _norm_(value).toUpperCase() === 'TRUE');
+    } else {
+      cell.setValue(value);
+    }
+  });
+}
+
+/**
+ * @function handleDashboardFormEdit
+ * @description Form edit write-back (bound installable onEdit forwards Action Dashboard edits here): typing in a form value cell writes through to the first queued lead's full record on Queue Data (and its A:G summary row), so the form is a real working surface and the sidebar save sees the same values. Edits outside form value cells, or with an empty queue, are ignored.
+ * @param {string} spreadsheetId  ID of the working spreadsheet (from the bound wrapper)
+ * @param {number} row  edited row (1-based)
+ * @param {number} col  edited column (1-based)
+ * @param {CellValue} value  new cell value
+ * @returns {OkResult|null} { ok } when written back, else null
+ */
+function handleDashboardFormEdit(spreadsheetId, row, col, value) {
+  var ss = _ss_(spreadsheetId);
+  var field = '';
+  _dashboardTable_(ss).forEach(function (e) {
+    if (!e.pos || field) return;
+    var vRow = e.pos.row + (e.direction === 'DOWN' ? 1
+      : e.direction === 'UP' ? -1 : 0);
+    var vCol = e.pos.col + (e.direction === 'RIGHT' ? 1
+      : e.direction === 'LEFT' ? -1 : 0);
+    if (vRow === row && vCol === col) field = e.field;
+  });
+  if (!field || field === 'City & Province') return null;
+  var q = _ensureQueue_(ss);
+  var map = _headerMap_(q.dataHeaders);
+  var rows = _rows_(q.data);
+  var target = -1;
+  for (var i = 0; i < rows.length; i++) {
+    if (_norm_(rows[i][map['Customer Number']])) { target = i; break; }
+  }
+  if (target < 0) return null;
+  var recordField = field === 'Full name' ? 'Customer Name'
+    : (field === 'Mobile' || field === 'Mobile Number')
+      ? 'Phone' : field;
+  var headers = _ensureHeaders_(q.data, [recordField]);
+  var colIdx = headers.indexOf(recordField);
+  q.data.getRange(target + 2, colIdx + 1).setValue(value);
+  var displayIdx = QUEUE_DISPLAY_HEADERS.indexOf(recordField);
+  if (displayIdx >= 0) {
+    q.dash.getRange(q.qRow + 1 + target, displayIdx + 1)
+      .setValue(value);
+  }
+  return { ok: true };
+}
+
 /* -------- Taking a lead (brand-page checkbox) -------- */
 /**
  * @function handleBrandPageEdit
- * @description Brand-page tick handler (bound onEdit forwards here): ticking column A copies the lead to the Action Dashboard queue (growing queue headers for extra fields), removes it from the feeder compiler into Already Added, and shifts the checkbox/status cells up so they stay with their leads.
+ * @description Brand-page tick handler (bound installable onEdit forwards here): ticking column A copies the lead into hidden Queue Data plus the A:G Action Dashboard queue summary, loads it straight into the form viewport when it is first in queue (one click, no extra step — Luke, Dec 22), removes it from the feeder compiler into Already Added, and shifts the checkbox/status cells up so they stay with their leads.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @param {string} sheetName  edited sheet name; must be a brand page
  * @param {number} row  edited row (1-based)
@@ -213,26 +400,17 @@ function handleBrandPageEdit(spreadsheetId, sheetName, row, col, value) {
   if (!customerNumber) return null;
   if (!_norm_(rec['Brand'])) rec['Brand'] = sheetName;
 
-  var dash = _ensureSheet_(ss, 'Action Dashboard');
-  if (!_queueHeaderRow_(dash)) buildDashboardForm(ss);
-  var qRow = _queueHeaderRow_(dash);
-  var dashHeaders = dash.getRange(qRow, 1, 1,
-    dash.getLastColumn()).getValues()[0]
-    .map(function (h) { return String(h || '').trim(); })
-    .filter(Boolean);
-  var missing = pageHeaders.filter(function (h) {
-    return dashHeaders.indexOf(h) < 0;
+  var q = _ensureQueue_(ss);
+  var wasEmpty = !_rows_(q.data).some(function (r) {
+    return _norm_(r[0]);
   });
-  if (missing.length) {
-    dash.getRange(qRow, dashHeaders.length + 1, 1, missing.length)
-      .setValues([missing]).setFontWeight('bold');
-    dashHeaders = dashHeaders.concat(missing);
-  }
-  var record = dashHeaders.map(function (h) {
-    return rec[h] != null ? rec[h] : '';
-  });
-  dash.getRange(Math.max(dash.getLastRow(), qRow) + 1, 1, 1,
-    dashHeaders.length).setValues([record]);
+  var dataHeaders = _ensureHeaders_(q.data, pageHeaders);
+  q.data.getRange(q.data.getLastRow() + 1, 1, 1,
+    dataHeaders.length).setValues([dataHeaders.map(
+      function (h) { return rec[h] != null ? rec[h] : ''; })]);
+  // Refresh the A:G summary and load the form when first in queue.
+  _ensureQueue_(ss);
+  if (wasEmpty) _loadDashboardForm_(ss, rec);
 
   var feederUrl = getFeederUrl(spreadsheetId, sheetName);
   var moved = null;
@@ -325,29 +503,23 @@ function filterBrandPage(spreadsheetId, brand, field, value) {
 /* -------- Calling queue + save -------- */
 /**
  * @function getQueue
- * @description Returns the calling queue for the sidebar/web app: Action Dashboard queue records (each with its dashboardRow), brand list, dropdown lists, and template keys.
+ * @description Returns the calling queue for the sidebar/web app: full queued lead records from hidden Queue Data (each with its A:G summary dashboardRow), brand list, dropdown lists, and template keys. Ensures/migrates the queue shape first.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @returns {QueueResult} { items, brands, lists, templateKeys }
  */
 function getQueue(spreadsheetId) {
   var ss = _ss_(spreadsheetId);
-  var dash = _sheet_(ss, 'Action Dashboard');
   /** @type {QueueItem[]} */
   var items = [];
-  if (dash) {
-    var qRow = _queueHeaderRow_(dash);
-    var qHeaders = qRow ? dash.getRange(qRow, 1, 1,
-      dash.getLastColumn()).getValues()[0]
-      .map(function (h) { return String(h || '').trim(); }) : [];
-    var map = _headerMap_(qHeaders);
-    var qRows = (qRow && dash.getLastRow() > qRow)
-      ? dash.getRange(qRow + 1, 1, dash.getLastRow() - qRow,
-          Math.max(dash.getLastColumn(), 1)).getValues() : [];
-    qRows.forEach(function (r, i) {
+  if (_sheet_(ss, 'Action Dashboard')) {
+    var q = _ensureQueue_(ss);
+    var map = _headerMap_(q.dataHeaders);
+    _rows_(q.data).forEach(function (r, i) {
       if (!_norm_(r[map['Customer Number']])) return;
-      var rec = /** @type {QueueItem} */ ({ dashboardRow: qRow + 1 + i });
-      Object.keys(map).forEach(function (h) {
-        rec[h] = String(r[map[h]] || '');
+      var rec = /** @type {QueueItem} */ ({
+        dashboardRow: q.qRow + 1 + items.length });
+      q.dataHeaders.forEach(function (h) {
+        rec[h] = String(r[map[h]] == null ? '' : r[map[h]]);
       });
       items.push(rec);
     });
@@ -442,10 +614,47 @@ function saveOutcome(spreadsheetId, payload) {
       booking = slot;
     }
   }
-  if (payload.dashboardRow) {
-    var dash = _sheet_(ss, 'Action Dashboard');
-    if (dash && payload.dashboardRow <= dash.getLastRow()) {
-      dash.deleteRow(payload.dashboardRow);
+  // Remove the worked lead from Queue Data + A:G summary
+  // (matched by Customer Number + Brand, so a stale
+  // dashboardRow cannot delete the wrong lead), then load the
+  // next queued lead into the form, or clear it.
+  if (_sheet_(ss, 'Action Dashboard')) {
+    var q = _ensureQueue_(ss);
+    var qMap = _headerMap_(q.dataHeaders);
+    var qRows = _rows_(q.data);
+    for (var qi = qRows.length - 1; qi >= 0; qi--) {
+      if (_key_(qRows[qi][qMap['Customer Number']]) ===
+            _key_(rec['Customer Number']) &&
+          _key_(qRows[qi][qMap['Brand']]) === _key_(rec['Brand'])) {
+        q.data.deleteRow(qi + 2);
+      }
+    }
+    // Clear the worked lead's summary row before re-ensuring,
+    // so queue adoption cannot resurrect it from the dashboard.
+    if (q.dash.getLastRow() > q.qRow) {
+      var summary = q.dash.getRange(q.qRow + 1, 1,
+        q.dash.getLastRow() - q.qRow,
+        Math.max(q.dash.getLastColumn(), 7)).getValues();
+      summary.forEach(function (r, i) {
+        if (_key_(r[0]) === _key_(rec['Customer Number'])) {
+          q.dash.getRange(q.qRow + 1 + i, 1, 1,
+            Math.max(q.dash.getLastColumn(), 7)).clearContent();
+        }
+      });
+    }
+    q = _ensureQueue_(ss);
+    var nextRows = _rows_(q.data).filter(function (r) {
+      return _norm_(r[qMap['Customer Number']]);
+    });
+    if (nextRows.length) {
+      /** @type {LeadRecord} */
+      var next = {};
+      q.dataHeaders.forEach(function (h) {
+        next[h] = nextRows[0][qMap[h]];
+      });
+      _loadDashboardForm_(ss, next);
+    } else {
+      _loadDashboardForm_(ss, null);
     }
   }
   return { ok: true, crmRow: targetRow, booking: booking };
@@ -741,7 +950,7 @@ function listAliases() { return GmailApp.getAliases(); }
 
 /**
  * @function prepareWorking
- * @description Bound-callable working-sheet preparation on open: seeds working spreadsheets/Settings and Template Links.
+ * @description Bound-callable working-sheet preparation on open: seeds working spreadsheets/Settings and Template Links, migrates/trims the call queue to A:G with full records on hidden Queue Data, and loads the first queued lead into the form viewport.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @returns {OkResult} { ok }
  */
@@ -749,6 +958,19 @@ function prepareWorking(spreadsheetId) {
   var ss = _ss_(spreadsheetId);
   setupWorkingTabs(ss);
   seedTemplateLinks(ss);
+  // Migrate/trim the queue and load the first queued lead into
+  // the form viewport on open (Luke, Dec 22).
+  var q = _ensureQueue_(ss);
+  var qMap = _headerMap_(q.dataHeaders);
+  var first = _rows_(q.data).filter(function (r) {
+    return _norm_(r[qMap['Customer Number']]);
+  })[0];
+  if (first) {
+    /** @type {LeadRecord} */
+    var rec = {};
+    q.dataHeaders.forEach(function (h) { rec[h] = first[qMap[h]]; });
+    _loadDashboardForm_(ss, rec);
+  }
   return { ok: true };
 }
 
@@ -814,7 +1036,7 @@ function _queueHeaderRow_(dash) {
 }
 /**
  * @function buildDashboardForm
- * @description Builds the Action Dashboard call form from the Dashboard Header Location table (header at its Location, value cell in the Field Position direction, checkboxes/dropdowns applied), preserving existing queue records and rebuilding the call queue below the form. Fields with no cell location, or colliding with another field value cell, are skipped and reported.
+ * @description Builds the Action Dashboard call form from the Dashboard Header Location table (header at its Location, value cell in the Field Position direction, checkboxes/dropdowns applied), preserving existing queue records on hidden Queue Data and rebuilding the A:G call queue below the form, deleting dashboard columns beyond G and loading the first queued lead into the form. Fields with no cell location, or colliding with another field value cell, are skipped and reported.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
  * @returns {DashboardBuildResult} { ok, placed, skipped, queueRow, queued }
  */
@@ -915,18 +1137,62 @@ function buildDashboardForm(ss) {
     }
     placed++;
   });
-  // Queue below the form.
+  // Queue below the form: A:G summary only (Luke, Dec 22);
+  // full records preserved on hidden Queue Data.
+  var data = _queueData_(ss);
+  var dataHeaders = _headers_(data).filter(Boolean);
+  var dataMap = _headerMap_(dataHeaders);
+  /** @type {Object.<string, boolean>} */
+  var existingKeys = {};
+  _rows_(data).forEach(function (r) {
+    existingKeys[_key_(r[dataMap['Customer Number']]) + '|' +
+      _key_(r[dataMap['Brand']])] = true;
+  });
+  queueRecords.forEach(function (r) {
+    /** @type {LeadRecord} */
+    var rec = {};
+    queueHeaders.forEach(function (h, i) { rec[h] = r[i]; });
+    if (!_norm_(rec['Customer Number'])) return;
+    var key = _key_(rec['Customer Number']) + '|' +
+      _key_(rec['Brand']);
+    if (existingKeys[key]) return;
+    existingKeys[key] = true;
+    dataHeaders = _ensureHeaders_(data, Object.keys(rec));
+    data.getRange(data.getLastRow() + 1, 1, 1,
+      dataHeaders.length).setValues([dataHeaders.map(
+        function (h) { return rec[h] != null ? rec[h] : ''; })]);
+  });
+  dataMap = _headerMap_(dataHeaders);
+  var allRecords = _rows_(data).filter(function (r) {
+    return _norm_(r[dataMap['Customer Number']]);
+  });
   dash.getRange(queueRow - 1, 1).setValue('Call queue')
     .setFontWeight('bold').setFontSize(12);
-  dash.getRange(queueRow, 1, 1, queueHeaders.length)
-    .setValues([queueHeaders]).setFontWeight('bold');
-  if (queueRecords.length) {
-    dash.getRange(queueRow + 1, 1, queueRecords.length,
-      queueHeaders.length).setValues(queueRecords);
+  dash.getRange(queueRow, 1, 1, 7)
+    .setValues([QUEUE_DISPLAY_HEADERS]).setFontWeight('bold');
+  if (allRecords.length) {
+    dash.getRange(queueRow + 1, 1, allRecords.length, 7)
+      .setValues(allRecords.map(function (r) {
+        return QUEUE_DISPLAY_HEADERS.map(function (h) {
+          return dataMap[h] != null ? r[dataMap[h]] : '';
+        });
+      }));
+  }
+  if (dash.getMaxColumns() > 7) {
+    try { dash.deleteColumns(8, dash.getMaxColumns() - 7); }
+    catch (e) {}
   }
   dash.setFrozenRows(0);
+  if (allRecords.length) {
+    /** @type {LeadRecord} */
+    var first = {};
+    dataHeaders.forEach(function (h) {
+      first[h] = allRecords[0][dataMap[h]];
+    });
+    _loadDashboardForm_(ss, first);
+  }
   return { ok: true, placed: placed, skipped: skipped,
-           queueRow: queueRow, queued: queueRecords.length };
+           queueRow: queueRow, queued: allRecords.length };
 }
 /**
  * @function rebuildDashboardForm

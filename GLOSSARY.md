@@ -276,9 +276,15 @@ specification for the form. It never belongs in a feeder — feeders
 have no dashboard.
 
 **Call queue** (calling queue) — The list of taken leads awaiting or
-undergoing calls, below the dashboard form on the Action Dashboard,
-in CRM-header shape. It is also what the sidebar / web-app calling
-app presents. A lead leaves the queue when its outcome is saved.
+undergoing calls, below the dashboard form on the Action Dashboard.
+Visible queue is an A:G summary only (Customer Number, Brand,
+Company Name, Customer Name, Phone, Email, Lead Source; dashboard
+columns beyond G deleted — one scrolling direction, Luke Dec 22);
+full queued records live on the hidden **Queue Data** sheet, which
+is what the sidebar / web-app calling app presents. The first
+queued lead loads into the dashboard form on tick, on open and
+after each save; form value edits write back to its Queue Data
+record. A lead leaves the queue when its outcome is saved.
 Not the brand page: the queue holds only leads already taken.
 
 **Master CRM sheet** (CRM) — The working spreadsheet's sheet holding the

@@ -365,6 +365,15 @@
  * @property {boolean} movedToAlreadyAdded feeder row moved to Already Added
  */
 /**
+ * Ensured call-queue state: dashboard sheet, queue header row,
+ * hidden Queue Data sheet and its full-record headers.
+ * @typedef {Object} QueueState
+ * @property {GoogleAppsScript.Spreadsheet.Sheet} dash Action Dashboard
+ * @property {number} qRow queue header row on the dashboard
+ * @property {GoogleAppsScript.Spreadsheet.Sheet} data Queue Data sheet
+ * @property {string[]} dataHeaders full-record headers on Queue Data
+ */
+/**
  * Result of takeTickedLeads (already-ticked sweep on open).
  * @typedef {Object} TakeTickedLeadsResult
  * @property {boolean} ok

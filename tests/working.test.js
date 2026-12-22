@@ -1,5 +1,5 @@
 'use strict';
-/** Working.js — one or more tests per function (30 functions). */
+/** Working.js — one or more tests per function (34 functions). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createEnv, loadLibrary, plain } = require('./helpers/harness');
@@ -168,7 +168,17 @@ test('handleBrandPageEdit queues the lead and moves it in the feeder', () => {
   });
   // Queued below the form (queue header row 40, first record row 41).
   assert.equal(env.cell('work1', 'Action Dashboard', 'A41'), 'BRAN-1001');
-  assert.equal(env.cell('work1', 'Action Dashboard', 'F41'), 'Salon A');
+  assert.equal(env.cell('work1', 'Action Dashboard', 'C41'), 'Salon A',
+    'A:G summary: Company Name in column C');
+  assert.equal(env.cell('work1', 'Action Dashboard', 'F41'),
+    'ada@example.com', 'A:G summary: Email in column F');
+  // One click loads the form viewport too (Luke, Dec 22).
+  assert.equal(env.cell('work1', 'Action Dashboard', 'C2'),
+    'Salon A', 'Company Name C1 -> value C2 loaded');
+  assert.equal(env.cell('work1', 'Action Dashboard', 'D2'),
+    '555-0100', 'Phone D1 -> value D2 loaded');
+  assert.equal(env.cell('work1', 'Action Dashboard', 'B2'),
+    'Ada', 'Full name B1 -> value B2 reads Customer Name');
   // Gone from the compiler, present in Already Added.
   assert.equal(env.cell('feed1', 'Lead Compiler', 'A2'), '');
   assert.equal(env.cell('feed1', 'Already Added', 'A2'), 'BRAN-1001');
@@ -290,7 +300,8 @@ test('getQueue returns queue records, brands, lists, template keys', () => {
   assert.equal(queue.items.length, 2);
   assert.equal(queue.items[0]['Customer Number'], 'BRAN-1001');
   assert.equal(queue.items[0].dashboardRow, 41);
-  assert.equal(queue.items[1].dashboardRow, 43);
+  assert.equal(queue.items[1].dashboardRow, 42,
+    'summary rows compact under the queue header');
   assert.deepEqual(queue.brands, ['Brand 1', 'Brand 2']);
   assert.ok(queue.lists.status.includes('Save to CRM'));
   assert.ok(queue.lists.followUp.includes('Callback tomorrow'));
@@ -736,8 +747,12 @@ test('buildDashboardForm places the seeded form and queue below it', () => {
   assert.equal(env.cell('work1', 'Action Dashboard', 'A39'),
     'Call queue');
   assert.deepEqual(
-    env.grid('work1', 'Action Dashboard')[39].slice(0, 4),
-    ['Customer Number', 'Brand', 'Industry', 'Lead Source']);
+    env.grid('work1', 'Action Dashboard')[39].slice(0, 7),
+    ['Customer Number', 'Brand', 'Company Name', 'Customer Name',
+     'Phone', 'Email', 'Lead Source'],
+    'queue summary is A:G only (Luke, Dec 22)');
+  assert.equal(dash.getMaxColumns(), 7,
+    'dashboard columns beyond G deleted');
   // Dropdown and checkbox value cells are wired.
   const statusValue = dash.metaAt(2, 1); // Status A1 -> value A2
   assert.ok(statusValue.validation.list.includes('Save to CRM'));
@@ -769,4 +784,81 @@ test('rebuildDashboardForm rebuilds via spreadsheet ID', () => {
   const res = plain(lib.rebuildDashboardForm('work1'));
   assert.equal(res.ok, true);
   assert.equal(env.cell('work1', 'Action Dashboard', 'D1'), 'Phone');
+});
+
+test('_queueData_/_ensureQueue_ migrate legacy queue to A:G + Queue Data', () => {
+  const { env, lib, ss } = workingSetup(null, ['Brand 1']);
+  // Legacy wide queue: full CRM headers + record across dashboard.
+  env.write('work1', 'Action Dashboard', 40, 1,
+    [plain(lib.CRM_HEADERS)]);
+  env.write('work1', 'Action Dashboard', 41, 1, [crmRow(lib, {
+    'Customer Number': 'BRAN-1001', Brand: 'Brand 1',
+    Industry: 'Salons & Spas', 'Lead Source': 'Meta Leads',
+    'Customer Name': 'Ada', 'Company Name': 'Salon A',
+    Phone: '555-0100', Email: 'ada@example.com',
+    Website: 'salon.example.com',
+  })]);
+  const q = lib._ensureQueue_(ss);
+  assert.equal(q.qRow, 40);
+  assert.equal(env.sheet('work1', 'Queue Data').isSheetHidden(), true);
+  assert.equal(lib._queueData_(ss).getName(), 'Queue Data');
+  // Full record preserved on Queue Data, Website included.
+  const data = env.grid('work1', 'Queue Data');
+  assert.equal(data[1][data[0].indexOf('Website')],
+    'salon.example.com');
+  // Visible queue is the A:G summary; columns beyond G deleted.
+  assert.deepEqual(env.grid('work1', 'Action Dashboard')[39],
+    ['Customer Number', 'Brand', 'Company Name', 'Customer Name',
+     'Phone', 'Email', 'Lead Source']);
+  assert.deepEqual(env.grid('work1', 'Action Dashboard')[40],
+    ['BRAN-1001', 'Brand 1', 'Salon A', 'Ada', '555-0100',
+     'ada@example.com', 'Meta Leads']);
+  assert.equal(env.sheet('work1', 'Action Dashboard')
+    .getMaxColumns(), 7);
+  // Idempotent: second ensure does not duplicate the record.
+  lib._ensureQueue_(ss);
+  assert.equal(env.grid('work1', 'Queue Data').length, 2);
+});
+
+test('_loadDashboardForm_ loads and clears the form viewport', () => {
+  const { env, lib, ss } = workingSetup(null, ['Brand 1']);
+  lib._loadDashboardForm_(ss, {
+    'Customer Name': 'Ada', 'Company Name': 'Salon A',
+    Phone: '555-0100', Email: 'ada@example.com',
+    City: 'Fergus', 'Province/State': 'ON', Brand: 'Brand 1',
+  });
+  assert.equal(env.cell('work1', 'Action Dashboard', 'B2'), 'Ada');
+  assert.equal(env.cell('work1', 'Action Dashboard', 'C2'), 'Salon A');
+  assert.equal(env.cell('work1', 'Action Dashboard', 'D2'), '555-0100');
+  assert.equal(env.cell('work1', 'Action Dashboard', 'E2'),
+    'ada@example.com');
+  assert.equal(env.cell('work1', 'Action Dashboard', 'F9'),
+    'Fergus, ON', 'City & Province F8 -> value F9');
+  lib._loadDashboardForm_(ss, null);
+  assert.equal(env.cell('work1', 'Action Dashboard', 'B2'), '');
+  assert.equal(env.cell('work1', 'Action Dashboard', 'C2'), '');
+});
+
+test('handleDashboardFormEdit writes form edits back to the queue', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  env.write('work1', 'Action Dashboard', 41, 1, [crmRow(lib, {
+    'Customer Number': 'BRAN-1001', Brand: 'Brand 1',
+    'Company Name': 'Salon A', Phone: '555-0100',
+  })]);
+  lib.getQueue('work1'); // migrate into Queue Data
+  // Phone value cell D2, Company Name value cell C2.
+  assert.deepEqual(plain(lib.handleDashboardFormEdit(
+    'work1', 2, 4, '555-0199')), { ok: true });
+  assert.deepEqual(plain(lib.handleDashboardFormEdit(
+    'work1', 2, 3, 'Salon B')), { ok: true });
+  const item = plain(lib.getQueue('work1')).items[0];
+  assert.equal(item.Phone, '555-0199');
+  assert.equal(item['Company Name'], 'Salon B');
+  assert.equal(env.cell('work1', 'Action Dashboard', 'C41'),
+    'Salon B', 'summary row follows the form edit');
+  assert.equal(env.cell('work1', 'Action Dashboard', 'E41'),
+    '555-0199');
+  // Non-form cells are ignored.
+  assert.equal(lib.handleDashboardFormEdit('work1', 39, 1, 'x'),
+    null);
 });

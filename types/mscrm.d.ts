@@ -23,6 +23,7 @@ declare const MSCRM: {
   handleBrandPageEdit: typeof handleBrandPageEdit;
   takeTickedLeads: typeof takeTickedLeads;
   addSourceSheet: typeof addSourceSheet;
+  handleDashboardFormEdit: typeof handleDashboardFormEdit;
   listAliases: typeof listAliases;
   prepareEmail: typeof prepareEmail;
   prepareFeeder: typeof prepareFeeder;

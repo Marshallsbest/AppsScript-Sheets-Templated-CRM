@@ -25,10 +25,16 @@ page per brand in the settings list.
   from its feeder's Lead Compiler (`IMPORTRANGE` in C1; column A
   tick-to-use, column B used/saved status).
 - Ticking a lead loads it into the Action Dashboard call form
-  (built at the top of the sheet from the Dashboard Header
-  Location table in Settings, call queue below it) and moves it
+  in the same click (built at the top of the sheet from the
+  Dashboard Header Location table in Settings) and moves it
   to the feeder's Already Added sheet, so taken leads never
-  reappear.
+  reappear. The call queue below the form is an A:G summary
+  only (Customer Number, Brand, Company Name, Customer Name,
+  Phone, Email, Lead Source; dashboard columns beyond G are
+  deleted — one scrolling direction, Luke Dec 22); full queued
+  records live on the hidden Queue Data sheet. First queued
+  lead loads into the form on open and after each save; form
+  value edits write back to the queued record.
 - Saving a call outcome writes one surgical row to the master
   CRM sheet (matched by Customer Number + Brand), stamps notes
   and Last Contacted, and books the follow-up at the next free

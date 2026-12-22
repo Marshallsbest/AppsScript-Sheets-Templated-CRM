@@ -497,8 +497,16 @@ function removeSetupTrigger_() {
 function onEditInstallable(e) {
   try {
     if (!e || !e.range) return;
+    var sheetName = e.range.getSheet().getName();
+    if (sheetName === 'Action Dashboard') {
+      // Form value edits write back to the queued lead.
+      MSCRM.handleDashboardFormEdit(_ssId_(),
+        e.range.getRow(), e.range.getColumn(),
+        /** @type {CellValue} */ (e.value));
+      return;
+    }
     var res = MSCRM.handleBrandPageEdit(_ssId_(),
-      e.range.getSheet().getName(), e.range.getRow(),
+      sheetName, e.range.getRow(),
       e.range.getColumn(), e.value === 'TRUE' || e.value === true);
     if (res && res.ok) {
       SpreadsheetApp.getActiveSpreadsheet().toast(

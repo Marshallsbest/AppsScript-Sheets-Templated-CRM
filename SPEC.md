@@ -46,8 +46,16 @@ Deployment and live-testing remain Luke's gate.
   Already Added list, it goes on the compiler list; if it is, it
   never reappears there. The compiler page therefore only ever
   shows fresh, untaken leads.
-- Taking a lead (Luke, Dec 14): ticking the brand-page checkbox
-  copies the lead into the working spreadsheet's Action Dashboard, and
+- Taking a lead (Luke, Dec 14; form load Dec 22): ticking the
+  brand-page checkbox copies the lead into the working
+  spreadsheet's call queue and loads it straight into the Action
+  Dashboard form viewport in the same click — no extra step. The
+  visible queue is A:G only (Customer Number, Brand, Company Name,
+  Customer Name, Phone, Email, Lead Source), dashboard columns
+  beyond G deleted; full records live on hidden Queue Data. First
+  queued lead loads on open and after each save; form edits write
+  back to the queued record. The lead is then removed from the
+  feeder's Lead Compiler and saved to
   the lead is removed from the feeder's Lead Compiler and saved to
   the feeder's Already Added sheet — in full CRM form, Customer
   Number and all — as the back-end record. Because the removal is
