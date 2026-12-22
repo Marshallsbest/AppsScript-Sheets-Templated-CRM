@@ -884,6 +884,8 @@ test('createSheetFromTemplate feeder joins the working spreadsheet', () => {
   assert.equal(lib.getSetting(res.id, 'FEEDER_BRAND'), 'Brand 2');
   assert.equal(lib.getSetting(res.id, 'WORKING_SHEET_URL'),
     'https://docs.google.com/spreadsheets/d/ss1');
+  assert.equal(lib.getSetting(res.id, 'SETUP_COMPLETE'), 'TRUE',
+    'created feeder arrives already set up for its creator');
   assert.ok(env.sheet(res.id, 'Lead Compiler'));
   // Working spreadsheet gained the brand, its page, feeder URL, templates.
   assert.deepEqual(plain(lib.getBrands('ss1')), ['Brand 1', 'Brand 2']);

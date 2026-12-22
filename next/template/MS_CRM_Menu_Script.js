@@ -53,7 +53,7 @@ function _firstRunKey_(spreadsheetId) {
 }
 /**
  * @function _firstRunState_
- * @description First-run detection for setup staging: firstRun is true when this user has no setup flag saved for this document OR the spreadsheet itself is stamped SETUP_COMPLETE=FALSE (reset / not yet set up), whichever applies — so after a reset the setup dialogue starts blank (no saved brands pre-filled) even if the personal flag still reads set. A properties failure alone never reports first-run on a set-up spreadsheet, so detection trouble can never trigger a wipe.
+ * @description First-run detection for setup staging: firstRun is true when this user has no setup flag saved for this document OR the spreadsheet itself is stamped SETUP_COMPLETE=FALSE (reset / not yet set up), whichever applies — so after a reset the setup dialogue starts blank (no saved brands pre-filled) even if the personal flag still reads set. Exception (Luke, Dec 22): a feeder created through Add a feeder arrives already set up for its creator — FEEDER_BRAND set and connected back to its working spreadsheet (WORKING_SHEET_URL set) counts as set up, never first-run, so no setup toast/dialogue and the operational feeder menu shows. A properties failure alone never reports first-run on a set-up spreadsheet, so detection trouble can never trigger a wipe.
  * @param {SettingsMap} [knownSettings]  settings already read, to avoid a second read
  * @returns {FirstRunState} { firstRun, setupComplete, role }
  */
@@ -68,9 +68,17 @@ function _firstRunState_(knownSettings) {
     String(settings['SETUP_COMPLETE'] || '').toUpperCase() === 'TRUE';
   var stampedIncomplete =
     String(settings['SETUP_COMPLETE'] || '').toUpperCase() === 'FALSE';
+  // Created-feeder migration: brand set + connected to its
+  // working spreadsheet = already set up for the creator,
+  // whatever the flag/stamp say (older copies can carry
+  // SETUP_COMPLETE=FALSE and no personal flag).
+  var connectedFeeder =
+    String(settings['SHEET_ROLE'] || '').toLowerCase() === 'feeder' &&
+    !!String(settings['FEEDER_BRAND'] || '').trim() &&
+    !!String(settings['WORKING_SHEET_URL'] || '').trim();
   return {
-    firstRun: flagAbsent || stampedIncomplete,
-    setupComplete: setupComplete,
+    firstRun: !connectedFeeder && (flagAbsent || stampedIncomplete),
+    setupComplete: setupComplete || connectedFeeder,
     role: String(settings['SHEET_ROLE'] || '')
   };
 }
@@ -195,12 +203,25 @@ function _hasFeeder_() {
 }
 /**
  * @function _healStaleResetState_
- * @description Self-heal a pre-v34 reset state on open: the personal setup flag was cleared and every feeder disconnected, but SETUP_COMPLETE was never stamped FALSE, so staging landed on the feeder-only menu with every sheet visible (Luke, Dec 22). When the flag is definitively absent (read succeeds, no flag — never on a throwing read, so a claimed user is not locked out) AND no feeder is connected (none remembered for this person and the Settings record definitively empty — a throwing library check also blocks the heal), stamp SETUP_COMPLETE FALSE in Settings and in the settings map in hand, so the menu built next is setup-only and _syncWelcome_ hides every sheet behind Getting Started. A set-up spreadsheet with a feeder connected is untouched: a new person's first run there still goes through the setup dialogue without un-completing the owner's setup.
+ * @description Self-heals on open. Created feeder first: a feeder with FEEDER_BRAND set and connected back to its working spreadsheet (WORKING_SHEET_URL set) arrives already set up for its creator (Luke, Dec 22) — stamp SETUP_COMPLETE TRUE and record this person's setup flag, so no setup toast/dialogue ever shows on it and the operational feeder menu builds. Then the pre-v34 reset state: the personal setup flag was cleared and every feeder disconnected, but SETUP_COMPLETE was never stamped FALSE, so staging landed on the feeder-only menu with every sheet visible (Luke, Dec 22). When the flag is definitively absent (read succeeds, no flag — never on a throwing read, so a claimed user is not locked out) AND no feeder is connected (none remembered for this person and the Settings record definitively empty — a throwing library check also blocks the heal), stamp SETUP_COMPLETE FALSE in Settings and in the settings map in hand, so the menu built next is setup-only and _syncWelcome_ hides every sheet behind Getting Started. A set-up spreadsheet with a feeder connected is untouched: a new person's first run there still goes through the setup dialogue without un-completing the owner's setup.
  * @param {SettingsMap} settings  Settings key/value map, mutated when healed
  * @returns {SettingsMap} the settings map to build the menu from
  */
 function _healStaleResetState_(settings) {
   try {
+    if (String(settings['SHEET_ROLE'] || '').toLowerCase() ===
+          'feeder' &&
+        String(settings['FEEDER_BRAND'] || '').trim() &&
+        String(settings['WORKING_SHEET_URL'] || '').trim()) {
+      if (String(settings['SETUP_COMPLETE'] || '')
+            .toUpperCase() !== 'TRUE') {
+        try { MSCRM.setSetting(_ssId_(), 'SETUP_COMPLETE', 'TRUE'); }
+        catch (e) {}
+        settings['SETUP_COMPLETE'] = 'TRUE';
+      }
+      _markSetupDone_();
+      return settings;
+    }
     if (String(settings['SETUP_COMPLETE'] || '')
           .toUpperCase() !== 'TRUE') return settings;
     if (!_setupFlagAbsent_()) return settings;
@@ -223,9 +244,7 @@ function _healStaleResetState_(settings) {
 function _syncWelcome_() {
   try {
     var settings = _settings_();
-    if (_firstRunState_(settings).firstRun ||
-        String(settings['SETUP_COMPLETE'] || '')
-          .toUpperCase() === 'FALSE') {
+    if (_firstRunState_(settings).firstRun) {
       MSCRM.setTabVisibilityForFirstRun(_ssId_(), true);
     } else if (SpreadsheetApp.getActiveSpreadsheet()
         .getSheetByName('Getting Started') &&
@@ -268,9 +287,7 @@ function buildMenu_(settings) {
   // staging right even if the per-person flag read is stale or
   // throws (simple-trigger limited auth), which otherwise left
   // a feeder-only menu after reset (Luke, Dec 22).
-  if (_firstRunState_(settings).firstRun ||
-      String(settings['SETUP_COMPLETE'] || '')
-        .toUpperCase() === 'FALSE') {
+  if (_firstRunState_(settings).firstRun) {
     menu.addItem('Set up this spreadsheet\u2026', 'openSetup')
       .addItem('Show Getting Started page', 'openWelcome');
     menu.addToUi();
@@ -336,8 +353,7 @@ function onOpen() {
   var settings = _healStaleResetState_(_settings_());
   var menuName = buildMenu_(settings);
   _syncWelcome_();
-  if (String(settings['SETUP_COMPLETE'] || '').toUpperCase() !== 'TRUE' ||
-      _firstRunState_().firstRun) {
+  if (_firstRunState_(settings).firstRun) {
     try { openSetup(); } catch (e) {
       try {
         SpreadsheetApp.getActiveSpreadsheet().toast(
@@ -373,8 +389,7 @@ function onOpenInstallable() {
         'TRUE') {
     try { MSCRM.prepareWorking(_ssId_()); } catch (e) {}
   }
-  if (String(settings['SETUP_COMPLETE'] || '').toUpperCase() !== 'TRUE' ||
-      _firstRunState_().firstRun) {
+  if (_firstRunState_(settings).firstRun) {
     try { openSetup(); } catch (e) {}
   }
 }
@@ -750,6 +765,11 @@ function apiCreateSheet(role, name, opts) {
   var res = MSCRM.createSheetFromTemplate(_ssId_(), role, name, opts || {});
   if (res && res.id) _markSetupDone_(res.id);
   if (role === 'feeder' && res && res.id) {
+    // The new feeder arrives already set up for its creator:
+    // stamp it complete (personal flag marked above), so
+    // opening it never shows the setup toast/dialogue.
+    try { MSCRM.setSetting(res.id, 'SETUP_COMPLETE', 'TRUE'); }
+    catch (e) {}
     _rememberFeeder_((opts && opts.feederBrand) || '', res.id);
     // First feeder created: Getting Started hides on this
     // spreadsheet (guide duty done), sheets stay exposed,

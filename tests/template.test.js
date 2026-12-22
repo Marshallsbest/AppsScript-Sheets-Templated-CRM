@@ -313,6 +313,40 @@ test('onOpen falls back to a toast when the dialogue cannot open', () => {
   assert.ok(toasts[0].message.includes('needs setup'));
 });
 
+test('connected feeder arrives set up: no toast, operational menu', () => {
+  // Luke Dec 22: VITAMAN Feeder showed the setup toast. A feeder
+  // with FEEDER_BRAND set and connected back to its working
+  // spreadsheet counts as set up even with SETUP_COMPLETE=FALSE
+  // and no personal flag (older created copies).
+  const rows = SETTINGS('feeder', 'FALSE').concat([
+    ['FEEDER_BRAND', 'Brand 1', false],
+    ['WORKING_SHEET_URL',
+      'https://docs.google.com/spreadsheets/d/work1', false],
+  ]);
+  const { env, ctx, mscrm } = setup(null, rows);
+  env.htmlThrows = true; // dialogue cannot open: toast would show
+  ctx.onOpen();
+  assert.equal(env.spreadsheet('bound1').toasts.length, 0,
+    'no setup toast on a connected feeder');
+  assert.equal(env.dialogs.length, 0, 'no setup dialogue either');
+  const menu = env.menus.filter((m) => m.added).pop();
+  assert.ok(menu.handlers().includes('menuCompile'),
+    'operational feeder menu, not setup-only');
+  assert.ok(!menu.labels().some((l) => l.startsWith('Set up this')),
+    'no setup-only item (Maintenance Setup/authorize is fine)');
+  assert.ok(mscrm.calls.some((c) => c.method === 'setSetting' &&
+    c.args[1] === 'SETUP_COMPLETE' && c.args[2] === 'TRUE'),
+    'heal stamps SETUP_COMPLETE TRUE');
+  assert.ok(env.userProperties.has('MSCRM_SETUP_DONE_bound1'),
+    'personal setup flag recorded for the creator');
+  assert.equal(ctx._firstRunState_().firstRun, false);
+  // Unconnected feeder (no working URL) still first-runs.
+  const bare = setup(null, SETTINGS('feeder', 'FALSE').concat([
+    ['FEEDER_BRAND', 'Brand 1', false],
+  ]));
+  assert.equal(bare.ctx._firstRunState_().firstRun, true);
+});
+
 test('onOpenInstallable prepares by role once setup is complete', () => {
   const feeder = setup(null, SETTINGS('feeder', 'TRUE'));
   feeder.ctx._markSetupDone_();
@@ -658,6 +692,8 @@ test('apiCreateSheet delegates, feeder creation hides Getting Started', () => {
     { method: 'createSheetFromTemplate',
       args: ['bound1', 'feeder', 'Brand 2 Feeder',
         { feederBrand: 'Brand 2' }] },
+    // New feeder arrives set up for its creator: stamped complete.
+    { method: 'setSetting', args: ['copy1', 'SETUP_COMPLETE', 'TRUE'] },
     // First feeder exists now: Getting Started guide hides.
     { method: 'setTabVisibilityForFirstRun',
       args: ['bound1', false] },

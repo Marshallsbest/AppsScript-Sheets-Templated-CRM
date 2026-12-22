@@ -1647,6 +1647,12 @@ function createSheetFromTemplate(spreadsheetId, role, name, opts) {
     feederBrand: opts.feederBrand || '',
     workingSheetUrl: role === 'feeder' ? ss.getUrl() : ''
   });
+  // A feeder created here arrives already set up for its
+  // creator (Luke, Dec 22): stamp it complete explicitly, so
+  // opening it never shows the setup toast/dialogue.
+  if (role === 'feeder') {
+    setSetting(copyId, 'SETUP_COMPLETE', 'TRUE');
+  }
   if (role === 'feeder' && opts.feederBrand) {
     setFeederUrl(spreadsheetId, opts.feederBrand, copySs.getUrl());
     if (getRole(spreadsheetId) === 'working') {

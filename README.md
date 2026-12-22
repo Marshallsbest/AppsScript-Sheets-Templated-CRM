@@ -44,8 +44,8 @@ Already Added, Field Map, Settings, and lead source sheets
 (Meta / Canadian / American / Trade Show Leads, Flagged Leads).
 
 - Raw leads are pasted into a source sheet exactly as they
-  arrive. The Field Map (CRM field headers across the top row,
-  one source sheet per row) maps source headers to CRM fields; unmapped headers
+  arrive. The Field Map (sources across the top, one CRM field
+  per row) maps source headers to CRM fields; unmapped headers
   open a mapping dialogue, defaulting to "add as new CRM
   field" so all fields import. Unknown fields become real CRM
   fields flowing compiler → brand page → dashboard → CRM.
@@ -129,7 +129,13 @@ every sheet:
   CRM Menu → Maintenance — Add a feeder spreadsheet…,
   Filter brand page…, Create new working spreadsheet…, force
   functions). Feeder menu likewise (Compile leads top-level,
-  manual items under Maintenance). Feeder spreadsheet IDs are
+  manual items under Maintenance). A feeder created through
+  Add a feeder arrives already set up for its creator
+  (SETUP_COMPLETE stamped, personal flag recorded; a feeder
+  with FEEDER_BRAND set and connected back to its working
+  spreadsheet counts as set up) — opening it shows the
+  operational feeder menu, never the setup toast/dialogue.
+  Feeder spreadsheet IDs are
   also remembered per person in UserProperties, keyed by
   working spreadsheet ID + brand, as an additional
   feeder-exists signal alongside Settings AB:AC (the shared

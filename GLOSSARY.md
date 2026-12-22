@@ -157,7 +157,7 @@ three live near the lead they describe.
 leads of one category/route, pasted exactly as they arrive, headers
 and all. Seeded categories include Meta Leads, Canadian Leads,
 American Leads, and Trade Show Leads; a new lead source means a new
-source sheet plus its Field Map row. Raw data is never edited into
+source sheet plus its Field Map column. Raw data is never edited into
 CRM shape here — standardization happens at compile. The sheet's name
 is the Lead Source stamped on every lead compiled from it.
 
@@ -175,9 +175,9 @@ the raw data. It is written by compile, never by hand, and is not
 CRM Status.
 
 **Field Map** — The feeder spreadsheet that declares how each source sheet's
-headers translate to CRM fields: CRM field headers across the top
-row, one source sheet per row down column A, each cell naming the
-source column(s)
+headers translate to CRM fields: source sheets across the top,
+one CRM field per row down column A, each cell naming the source
+column(s)
 that supply that field. Blank means that source does not supply that
 field. The Field Map is the only place mapping lives — nothing about
 mapping touches the working spreadsheet — and it is configuration the

@@ -238,7 +238,7 @@
 /* ---- Feeder: field map, compile, status ---- */
 
 /**
- * One source sheet's Field Map row read as a lookup: lower-case
+ * One source sheet's Field Map column read as a lookup: lower-case
  * source header name to the CRM field it supplies.
  * @typedef {Object.<string, string>} SourceFieldMap
  */
