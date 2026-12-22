@@ -64,8 +64,9 @@ feeders. Not a per-brand sheet: one working spreadsheet serves all of the
 owner's brands.
 
 **Feeder spreadsheet** (feeder) — One spreadsheet per brand, upstream of
-the working spreadsheet. Holds the lead source sheets, the Field Map, the
-Lead Compiler, Already Added, Flagged Leads, and Settings. Raw leads
+the working spreadsheet. Holds the Welcome title screen (big merged
+"<brand> leads", gridlines off), the lead source sheets, the Field Map,
+the Lead Compiler, Already Added, Flagged Leads, and Settings. Raw leads
 enter here and leave standardized. A feeder knows its own brand and
 its working spreadsheet's URL; it is not where calls are made and holds no
 call outcomes.
@@ -156,7 +157,7 @@ three live near the lead they describe.
 leads of one category/route, pasted exactly as they arrive, headers
 and all. Seeded categories include Meta Leads, Canadian Leads,
 American Leads, and Trade Show Leads; a new lead source means a new
-source sheet plus its Field Map column. Raw data is never edited into
+source sheet plus its Field Map row. Raw data is never edited into
 CRM shape here — standardization happens at compile. The sheet's name
 is the Lead Source stamped on every lead compiled from it.
 
@@ -174,8 +175,9 @@ the raw data. It is written by compile, never by hand, and is not
 CRM Status.
 
 **Field Map** — The feeder spreadsheet that declares how each source sheet's
-headers translate to CRM fields: source sheets across the top, one CRM
-field per row down column A, each cell naming the source column(s)
+headers translate to CRM fields: CRM field headers across the top
+row, one source sheet per row down column A, each cell naming the
+source column(s)
 that supply that field. Blank means that source does not supply that
 field. The Field Map is the only place mapping lives — nothing about
 mapping touches the working spreadsheet — and it is configuration the

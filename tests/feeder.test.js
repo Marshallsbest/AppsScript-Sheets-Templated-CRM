@@ -1,5 +1,5 @@
 'use strict';
-/** Feeder.js — one or more tests per function (15 functions, plus
+/** Feeder.js — one or more tests per function (17 functions, plus
  * the inner count() helper exercised through feederStatus). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -7,7 +7,7 @@ const { createEnv, loadLibrary, plain } = require('./helpers/harness');
 
 function setup() {
   const env = createEnv();
-  env.addSpreadsheet('feed1', 'Brand 1 Feeder');
+  env.addSpreadsheet('feed1', 'brand 1 feeder');
   const lib = loadLibrary(env);
   return { env, lib, ss: env.spreadsheet('feed1') };
 }
@@ -51,11 +51,21 @@ test('setupFeederTabs builds feeder tabs with CRM headers', () => {
   const meta = env.grid('feed1', 'Meta Leads')[0];
   assert.deepEqual(meta.slice(0, 4),
     ['Import?', 'Status', 'full_name', 'business_name']);
-  // Field Map grid: CRM fields down column A, sources across the top.
+  // Field Map grid: CRM field headers across the top row, one
+  // source sheet per row down column A (Luke, Dec 22).
   const fm = env.grid('feed1', 'Field Map');
-  assert.equal(fm[0][0], 'CRM Field');
-  assert.ok(fm[0].includes('Meta Leads'));
-  assert.equal(fm[1][0], 'Customer Number');
+  assert.equal(fm[0][0], 'Source Sheet');
+  assert.equal(fm[0][1], 'Customer Number');
+  assert.ok(fm[0].includes('Email'));
+  assert.equal(fm[1][0], 'Meta Leads');
+  // Feeder Welcome: big merged title, gridlines off.
+  const welcome = env.sheet('feed1', 'Welcome');
+  assert.equal(env.cell('feed1', 'Welcome', 'A1'), 'brand 1 feeder');
+  assert.deepEqual(welcome.merged, [[1, 1, 17, 10]]);
+  assert.equal(welcome.metaAt(1, 1).fontSize, 95);
+  assert.equal(welcome.metaAt(1, 1).hAlign, 'center');
+  assert.equal(welcome.metaAt(1, 1).vAlign, 'middle');
+  assert.equal(welcome.hiddenGridlines, true);
 });
 
 test('setupFeederTabs repairs a clobbered compiler header row', () => {
@@ -97,9 +107,9 @@ test('prepareSourceTabs also prepares custom Field Map source tabs', () => {
     ['Company Name', 'Email'],
     ['Salon P', 'p@example.com'],
   ]);
-  // Register the custom tab in the Field Map header row.
+  // Register the custom tab as a Field Map source row.
   const fm = env.sheet('feed1', 'Field Map');
-  fm.getRange(1, fm.getLastColumn() + 1).setValue('Partner Leads');
+  fm.getRange(fm.getLastRow() + 1, 1).setValue('Partner Leads');
   lib.prepareSourceTabs(ss);
   assert.deepEqual(env.grid('feed1', 'Partner Leads')[0],
     ['Import?', 'Status', 'Company Name', 'Email']);
@@ -113,17 +123,17 @@ test('ensureFieldMapGrid seeds aliases and repairs an existing grid', () => {
   const map = lib._fieldMapFor_(ss, 'Meta Leads');
   assert.equal(map['full_name'], 'Customer Name');
   assert.equal(map['phone_number'], 'Phone');
-  // Damage the grid: drop a CRM row's label and a source column.
+  // Damage the grid: drop a CRM header and a source row label.
   const grid = env.grid('feed1', 'Field Map');
-  const emailRow = grid.findIndex((r) => r[0] === 'Email') + 1;
-  fm.getRange(emailRow, 1).setValue('');
-  fm.getRange(1, 5).setValue('Renamed Tab');
+  const emailCol = grid[0].indexOf('Email') + 1;
+  fm.getRange(1, emailCol).setValue('');
+  fm.getRange(5, 1).setValue('Renamed Tab');
   lib.ensureFieldMapGrid(fm);
   const repaired = env.grid('feed1', 'Field Map');
-  assert.ok(repaired.some((r) => r[0] === 'Email'),
-    'missing CRM-field row re-added');
-  assert.ok(repaired[0].includes('Trade Show Leads'),
-    'missing source column re-added');
+  assert.ok(repaired[0].includes('Email'),
+    'missing CRM-field header re-added');
+  assert.ok(repaired.some((r) => r[0] === 'Trade Show Leads'),
+    'missing source row re-added');
 });
 
 test('ensureFieldMapGrid migrates the old three-column layout', () => {
@@ -137,8 +147,8 @@ test('ensureFieldMapGrid migrates the old three-column layout', () => {
   ]);
   lib.ensureFieldMapGrid(env.sheet('feed1', 'Field Map'));
   const grid = env.grid('feed1', 'Field Map');
-  assert.equal(grid[0][0], 'CRM Field');
-  assert.ok(grid[0].includes('Partner Leads'),
+  assert.equal(grid[0][0], 'Source Sheet');
+  assert.ok(grid.some((r) => r[0] === 'Partner Leads'),
     'custom source tab carried into the grid');
   assert.equal(lib._fieldMapFor_(ss, 'Meta Leads')['lead_email'],
     'Email');
@@ -307,8 +317,8 @@ test('compileLeads turns unmapped headers into new CRM fields', () => {
   // The field exists on all three standardized tabs and the Field Map.
   ['Lead Compiler', 'Already Added', 'Flagged Leads'].forEach((tab) =>
     assert.ok(env.grid('feed1', tab)[0].includes('loyalty_tier'), tab));
-  assert.ok(env.grid('feed1', 'Field Map')
-    .some((r) => r[0] === 'loyalty_tier'));
+  assert.ok(env.grid('feed1', 'Field Map')[0]
+    .includes('loyalty_tier'));
 });
 
 test('compileLeads skips ticked rows with no contact identity', () => {
@@ -402,7 +412,7 @@ test('getHeaderMappingState reports mapping and suggestions per tab', () => {
     'Import?/Status are not mapping candidates');
 });
 
-test('saveHeaderMappings moves a source field between CRM rows', () => {
+test('saveHeaderMappings moves a source field between CRM columns', () => {
   const { lib, ss } = feederSetup();
   const res = plain(lib.saveHeaderMappings('feed1', [
     { tab: 'Meta Leads', sourceField: 'email', crmField: 'Notes' },
@@ -429,18 +439,92 @@ test('saveHeaderMappings creates fields/tabs and unmaps on blank', () => {
     'Loyalty Tier');
   assert.equal(lib._fieldMapFor_(ss, 'Meta Leads')['website'],
     undefined);
-  assert.ok(env.grid('feed1', 'Field Map')[0].includes('Partner Leads'));
   assert.ok(env.grid('feed1', 'Field Map')
-    .some((r) => r[0] === 'Loyalty Tier'));
+    .some((r) => r[0] === 'Partner Leads'));
+  assert.ok(env.grid('feed1', 'Field Map')[0].includes('Loyalty Tier'));
   // Saving the same mapping twice does not duplicate the alias.
   lib.saveHeaderMappings('feed1', [
     { tab: 'Meta Leads', sourceField: 'loyalty', crmField: 'Loyalty Tier' },
   ]);
-  const row = env.grid('feed1', 'Field Map')
-    .find((r) => r[0] === 'Loyalty Tier');
-  assert.equal(row.filter((c) => c === 'loyalty').length, 1);
+  const fmGrid = env.grid('feed1', 'Field Map');
+  const loyaltyCol = fmGrid[0].indexOf('Loyalty Tier');
+  const metaRow = fmGrid.find((r) => r[0] === 'Meta Leads');
+  assert.equal(metaRow[loyaltyCol], 'loyalty',
+    'alias saved once, not duplicated');
   assert.deepEqual(plain(lib.saveHeaderMappings('feed1', [])),
     { ok: true, saved: 0 });
+});
+
+
+test('ensureFieldMapGrid transposes the previous layout in place', () => {
+  const { env, lib, ss } = setup();
+  // Previous layout (Luke's Dec 22 screenshot): CRM Field in A1,
+  // sources across the top, CRM fields down column A.
+  env.seed('feed1', 'Field Map', [
+    ['CRM Field', 'Meta Leads', 'Partner Leads'],
+    ['Customer Name', 'full_name, Full Name', 'contact'],
+    ['Email', 'email, email_1, Email', ''],
+    ['Loyalty Tier', 'loyalty', 'tier'],
+  ]);
+  lib.ensureFieldMapGrid(env.sheet('feed1', 'Field Map'));
+  const grid = env.grid('feed1', 'Field Map');
+  assert.equal(grid[0][0], 'Source Sheet');
+  assert.equal(grid[0][1], 'Customer Number',
+    'CRM headers across the top');
+  assert.ok(grid[0].includes('Loyalty Tier'),
+    'custom CRM field header preserved');
+  assert.equal(grid[1][0], 'Meta Leads');
+  assert.ok(grid.some((r) => r[0] === 'Partner Leads'));
+  assert.ok(grid.some((r) => r[0] === 'Trade Show Leads'),
+    'missing standard sources added as rows');
+  const map = lib._fieldMapFor_(ss, 'Meta Leads');
+  assert.equal(map['full_name'], 'Customer Name');
+  assert.equal(map['email_1'], 'Email');
+  assert.equal(map['loyalty'], 'Loyalty Tier');
+  assert.equal(lib._fieldMapFor_(ss, 'Partner Leads')['contact'],
+    'Customer Name');
+  // Idempotent: a second pass changes nothing.
+  const before = JSON.stringify(env.grid('feed1', 'Field Map'));
+  lib.ensureFieldMapGrid(env.sheet('feed1', 'Field Map'));
+  assert.equal(JSON.stringify(env.grid('feed1', 'Field Map')), before);
+});
+
+test('_fieldMapSourceTabs_ lists Field Map source rows', () => {
+  const { env, lib } = feederSetup();
+  assert.deepEqual(
+    plain(lib._fieldMapSourceTabs_(env.sheet('feed1', 'Field Map'))),
+    ['Meta Leads', 'Canadian Leads', 'American Leads',
+     'Trade Show Leads']);
+});
+
+test('ensureFeederWelcome_ seeds and migrates the big title screen', () => {
+  const { env, lib, ss } = feederSetup();
+  // Brand known: title names the brand's leads.
+  lib.ensureFeederWelcome_(ss);
+  assert.equal(env.cell('feed1', 'Welcome', 'A1'), 'brand 1 leads');
+  const welcome = env.sheet('feed1', 'Welcome');
+  assert.equal(welcome.hiddenGridlines, true);
+  assert.equal(welcome.metaAt(1, 1).fontSize, 95);
+  // Existing feeder still holding the seeded overview migrates.
+  env.seed('feed1', 'Welcome', [
+    ['Welcome'], ['HOW THIS SYSTEM WORKS'], ['overview text'],
+  ]);
+  welcome.merged = [];
+  welcome.meta.clear();
+  lib.ensureFeederWelcome_(ss);
+  assert.equal(env.cell('feed1', 'Welcome', 'A1'), 'brand 1 leads');
+  assert.deepEqual(welcome.merged, [[1, 1, 17, 10]]);
+  // Owner content is preserved, gridlines still off.
+  env.seed('feed1', 'Welcome', [
+    ['My notes'], ['call the salon'], ['do not lose this'],
+  ]);
+  welcome.merged = [];
+  welcome.meta.clear();
+  welcome.hiddenGridlines = false;
+  lib.ensureFeederWelcome_(ss);
+  assert.equal(env.cell('feed1', 'Welcome', 'A1'), 'My notes');
+  assert.equal(env.cell('feed1', 'Welcome', 'A3'), 'do not lose this');
+  assert.equal(welcome.hiddenGridlines, true);
 });
 
 test('prepareFeeder hides working tabs and clears dashboard table', () => {

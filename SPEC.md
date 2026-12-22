@@ -27,7 +27,8 @@ Deployment and live-testing remain Luke's gate.
 
 - Raw source sheets plus field mapping; no mapping on the working spreadsheet.
 - Field Map lives in the feeder: one mapping per source sheet. A new
-  lead source means a new sheet plus mapping rows.
+  lead source means a new sheet plus a Field Map row (CRM field
+  headers run across the Field Map's top row).
 - The lead compiler outputs standardized rows whose headers are
   identical to the master CRM sheet headers, led by a generated
   Customer Number (stable ID keeping checkbox/status on the right

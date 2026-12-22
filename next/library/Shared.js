@@ -920,6 +920,10 @@ function _welcomeOverviewRows_() {
  */
 function _ensureWelcomeOverview_(welcome) {
   try { welcome.setHiddenGridlines(true); } catch (e) {}
+  // Feeder big merged title screen: never seed the overview over it.
+  try {
+    if (welcome.getRange(1, 1).getFontSize() >= 50) return;
+  } catch (e) {}
   // Presentable page layout every pass, not only when seeding:
   // one wide wrapped column A (Luke, Dec 22).
   try { welcome.setColumnWidth(1, 720); } catch (e) {}
@@ -1056,6 +1060,10 @@ function _moveSheet1ToWelcome_(ss) {
  */
 function _reflowWelcomeContent_(welcome) {
   try { welcome.setHiddenGridlines(true); } catch (e) {}
+  // Feeder big merged title screen: no wide-column reflow.
+  try {
+    if (welcome.getRange(1, 1).getFontSize() >= 50) return;
+  } catch (e) {}
   try { welcome.setColumnWidth(1, 720); } catch (e) {}
   var lastRow = welcome.getLastRow();
   var lastCol = welcome.getLastColumn();

@@ -38,13 +38,14 @@ page per brand in the settings list.
   automatically, stamped by the feeder compiler, never picked
   by hand.
 
-**Feeder spreadsheet** (one per brand) — sheets: Lead Compiler,
+**Feeder spreadsheet** (one per brand) — sheets: Welcome (big
+merged "<brand> leads" title screen, gridlines off), Lead Compiler,
 Already Added, Field Map, Settings, and lead source sheets
 (Meta / Canadian / American / Trade Show Leads, Flagged Leads).
 
 - Raw leads are pasted into a source sheet exactly as they
-  arrive. The Field Map (sources across the top, one CRM field
-  per row) maps source headers to CRM fields; unmapped headers
+  arrive. The Field Map (CRM field headers across the top row,
+  one source sheet per row) maps source headers to CRM fields; unmapped headers
   open a mapping dialogue, defaulting to "add as new CRM
   field" so all fields import. Unknown fields become real CRM
   fields flowing compiler → brand page → dashboard → CRM.
@@ -351,9 +352,14 @@ return without a manual Settings edit. If a
 Settings link will not jump while Getting Started is hidden, show it
 first, then click the setting name again.
 
-The second sheet is **Welcome** — it describes what the system
-does, with the system overview and flow diagram seeded once at
-the top, gridlines off. On open, any content on the default
+The second sheet is **Welcome** — on the working spreadsheet it
+describes what the system does, with the system overview and flow
+diagram seeded once at the top, gridlines off. On a feeder
+spreadsheet Welcome is instead a big merged title screen
+("<brand> leads", Arial 95, centred, gridlines off), seeded on
+creation and migrated onto existing feeders whose Welcome is
+empty or holds only the seeded overview; owner content there is
+preserved. On open, any content on the default
 Sheet1 is moved into Welcome (appended below existing content
 under a separator, verified by readback) and Sheet1 deleted. Getting Started was formerly named Welcome;
 the rename happens in place so content and Settings-guide

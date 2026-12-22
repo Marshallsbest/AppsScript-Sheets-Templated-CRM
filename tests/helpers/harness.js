@@ -217,6 +217,23 @@ class MockRange {
   setDataValidation(v) { return this._meta('validation', v); }
   setNumberFormat(v) { return this._meta('numberFormat', v); }
   setHorizontalAlignment(v) { return this._meta('hAlign', v); }
+  setVerticalAlignment(v) { return this._meta('vAlign', v); }
+  getFontSize() {
+    return this.sheet.metaAt(this.row, this.col).fontSize || 10;
+  }
+  merge() {
+    this.sheet.merged = this.sheet.merged || [];
+    this.sheet.merged.push([this.row, this.col,
+      this.numRows, this.numCols]);
+    return this;
+  }
+  breakApart() {
+    if (this.sheet.merged) {
+      this.sheet.merged = this.sheet.merged.filter((m) =>
+        !(m[0] === this.row && m[1] === this.col));
+    }
+    return this;
+  }
   setWrap(v) { return this._meta('wrap', v); }
   setRichTextValue(v) {
     this.sheet._setCell(this.row, this.col, v.text);

@@ -8,7 +8,7 @@
 
 /**
  * @function setupFeederTabs
- * @description Builds/repairs the feeder spreadsheets: Settings, blueprint sheets, Lead Compiler / Already Added / Flagged Leads with CRM headers (clobbered core header row repaired, extras kept), Field Map grid, source sheets with starter headers, and Import?/Status preparation.
+ * @description Builds/repairs the feeder spreadsheets: Settings, blueprint sheets, Lead Compiler / Already Added / Flagged Leads with CRM headers (clobbered core header row repaired, extras kept), Field Map grid, big merged Welcome screen, source sheets with starter headers, and Import?/Status preparation.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
  */
 function setupFeederTabs(ss) {
@@ -33,7 +33,53 @@ function setupFeederTabs(ss) {
       _setHeaders_(sh, SOURCE_TAB_HEADERS[name]);
     }
   });
+  ensureFeederWelcome_(ss);
   prepareSourceTabs(ss);
+}
+
+/**
+ * @function ensureFeederWelcome_
+ * @description Feeder Welcome screen (Luke, Dec 22, matching the ELIM Leads style genericised): one big merged title cell (A1:J17, Arial 95, centred both ways) naming the brand's leads in lowercase ("<brand> leads"), gridlines off. Seeds on a new feeder and migrates an existing feeder whose Welcome is empty or still holds only the seeded system overview; a Welcome with the owner's own content is left untouched apart from gridlines off.
+ * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
+ * @returns {void}
+ */
+function ensureFeederWelcome_(ss) {
+  var welcome = _ensureSheet_(ss, WELCOME_SHEET);
+  try { welcome.setHiddenGridlines(true); } catch (e) {}
+  var brand = '';
+  try { brand = getSetting(ss.getId(), 'FEEDER_BRAND'); } catch (e) {}
+  var title = brand ? brand.toLowerCase() + ' leads' :
+    ((_norm_(ss.getName()) || 'feeder leads').toLowerCase());
+  // Already the big merged title screen: refresh title/format only.
+  var fontSize = 0;
+  try { fontSize = welcome.getRange(1, 1).getFontSize(); } catch (e) {}
+  var values = welcome.getLastRow() ?
+    welcome.getRange(1, 1, welcome.getLastRow(),
+      Math.max(welcome.getLastColumn(), 1)).getValues() : [];
+  /** @type {string[]} */
+  var texts = [];
+  values.forEach(function (row) {
+    row.forEach(function (v) { if (_norm_(v)) texts.push(_norm_(v)); });
+  });
+  var seededOverview = texts.indexOf('HOW THIS SYSTEM WORKS') >= 0;
+  var onlyTitle = texts.length <= 1;
+  if (fontSize < 50 && !seededOverview && !onlyTitle) return;
+  // Replace empty / seeded-overview / title-only Welcome with the
+  // big merged title screen. Owner content above is preserved.
+  try {
+    welcome.getRange(1, 1, 17, 10).breakApart();
+  } catch (e) {}
+  welcome.clear();
+  try { welcome.setHiddenGridlines(true); } catch (e) {}
+  for (var c = 1; c <= 10; c++) {
+    try { welcome.setColumnWidth(c, 100); } catch (e) {}
+  }
+  var cell = welcome.getRange(1, 1, 17, 10);
+  cell.merge();
+  welcome.getRange(1, 1).setValue(title)
+    .setFontFamily('Arial').setFontSize(95)
+    .setHorizontalAlignment('center')
+    .setVerticalAlignment('middle');
 }
 
 /* Source sheets carry Import? checkboxes (col A) and a Status
@@ -49,8 +95,8 @@ function prepareSourceTabs(ss) {
   var fm = _sheet_(ss, 'Field Map');
   var tabs = BLUEPRINTS.feeder.sourceTabs.slice();
   if (fm) {
-    _headers_(fm).slice(1).forEach(function (tab) {
-      if (tab && tabs.indexOf(tab) < 0) tabs.push(tab);
+    _fieldMapSourceTabs_(fm).forEach(function (tab) {
+      if (tabs.indexOf(tab) < 0) tabs.push(tab);
     });
   }
   tabs.forEach(function (name) {
@@ -101,9 +147,9 @@ var SOURCE_TAB_HEADERS = {
     'City', 'Province', 'Country', 'Industry', 'Website', 'Address']
 };
 
-/* Field Map grid (Luke, Dec 15): source sheet names across the top,
- * one row per CRM field down column A. Each cell holds the source
- * column name(s) in that sheet mapping to the CRM field
+/* Field Map grid (Luke, Dec 22): CRM field headers across the top
+ * row, one row per source sheet down column A. Each cell holds the
+ * source column name(s) in that sheet mapping to the CRM field
  * (comma-separated aliases allowed). Blank = not supplied. */
 /** @type {FieldMapAliases} */
 var FIELD_MAP_ALIASES = {
@@ -120,35 +166,78 @@ var FIELD_MAP_ALIASES = {
 };
 
 /**
+ * @function _fieldMapSourceTabs_
+ * @description Lists the source sheet names registered in the Field Map: column A, one source sheet per row under the Source Sheet header.
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} fm  the Field Map sheet
+ * @returns {string[]} source sheet names, in grid order
+ */
+function _fieldMapSourceTabs_(fm) {
+  /** @type {string[]} */
+  var tabs = [];
+  _rows_(fm).forEach(function (r) {
+    var tab = _norm_(r[0]);
+    if (tab && tabs.indexOf(tab) < 0) tabs.push(tab);
+  });
+  return tabs;
+}
+
+/**
  * @function ensureFieldMapGrid
- * @description Builds/repairs the Field Map grid (source sheets across the top, one CRM field per row down column A): adds missing CRM-field rows and source columns to an existing grid, migrates the old Source Sheet | Source Field | CRM Field layout preserving every mapping, or seeds fresh from the starter aliases.
+ * @description Builds/repairs the Field Map grid (CRM field headers across the top row, one source sheet per row down column A): adds missing CRM-field columns and source rows to an existing grid, transposes the previous CRM-fields-down-column-A layout in place preserving every alias, migrates the oldest Source Sheet | Source Field | CRM Field layout, or seeds fresh from the starter aliases.
  * @param {GoogleAppsScript.Spreadsheet.Sheet} fm  the Field Map sheet
  * @returns {void}
  */
 function ensureFieldMapGrid(fm) {
   var headers = _headers_(fm);
-  if (headers[0] === 'CRM Field') {
-    // Grid exists: add any missing CRM-field rows / source columns.
-    /** @type {Object.<string, boolean>} */
-    var have = {};
-    _rows_(fm).forEach(function (r) { have[_norm_(r[0])] = true; });
-    var nextRow = Math.max(fm.getLastRow(), 1) + 1;
+  if (headers[0] === 'Source Sheet') {
+    // Grid exists in current orientation: add any missing
+    // CRM-field columns / source rows.
     CRM_HEADERS.forEach(function (h) {
-      if (!have[h]) { fm.getRange(nextRow++, 1).setValue(h); }
-    });
-    BLUEPRINTS.feeder.sourceTabs.forEach(function (tab) {
-      if (headers.indexOf(tab) < 0) {
-        fm.getRange(1, fm.getLastColumn() + 1).setValue(tab)
+      if (headers.indexOf(h) < 0) {
+        fm.getRange(1, fm.getLastColumn() + 1).setValue(h)
           .setFontWeight('bold');
+        headers = _headers_(fm);
       }
     });
+    var have = _fieldMapSourceTabs_(fm);
+    BLUEPRINTS.feeder.sourceTabs.forEach(function (tab) {
+      if (have.indexOf(tab) < 0) {
+        fm.getRange(Math.max(fm.getLastRow(), 1) + 1, 1)
+          .setValue(tab);
+        have.push(tab);
+      }
+    });
+    fm.setFrozenRows(1);
+    fm.setFrozenColumns(1);
     return;
   }
-  // Migrate old Source Sheet | Source Field | CRM Field layout,
-  // preserving every mapping, or seed fresh.
+  // Transpose the previous layout (CRM Field in A1, source sheets
+  // across the top, CRM fields down column A), migrate the oldest
+  // Source Sheet | Source Field | CRM Field layout, or seed fresh.
+  // Every alias is preserved.
   /** @type {Object.<string, Object.<string, string[]>>} */
-  var carried = {}; // sheet -> crmField -> [sourceFields]
-  if (headers[0] === 'Source Tab') {
+  var carried = {}; // sheet -> crmField -> [alias cells]
+  if (headers[0] === 'CRM Field') {
+    var oldTabs = headers.slice(1);
+    _rows_(fm).forEach(function (r) {
+      var cf = _norm_(r[0]);
+      if (!cf) return;
+      oldTabs.forEach(function (tab, i) {
+        var cell = _norm_(r[i + 1]);
+        if (!tab || !cell) return;
+        carried[tab] = carried[tab] || {};
+        carried[tab][cf] = carried[tab][cf] || [];
+        if (carried[tab][cf].indexOf(cell) < 0) {
+          carried[tab][cf].push(cell);
+        }
+      });
+    });
+    // Keep source rows even when a source had no aliases yet.
+    oldTabs.forEach(function (tab) {
+      if (tab) carried[tab] = carried[tab] || {};
+    });
+    fm.clear();
+  } else if (headers[0] === 'Source Tab') {
     _rows_(fm).forEach(function (r) {
       var tab = _norm_(r[0]), sf = _norm_(r[1]), cf = _norm_(r[2]);
       if (!tab || !sf || !cf) return;
@@ -162,22 +251,32 @@ function ensureFieldMapGrid(fm) {
   Object.keys(carried).forEach(function (tab) {
     if (tabs.indexOf(tab) < 0) tabs.push(tab);
   });
-  _setHeaders_(fm, ['CRM Field'].concat(tabs));
-  var rows = CRM_HEADERS.map(function (cf) {
-    return [cf].concat(tabs.map(function (tab) {
+  var fields = CRM_HEADERS.slice();
+  Object.keys(carried).forEach(function (tab) {
+    Object.keys(carried[tab]).forEach(function (cf) {
+      if (fields.indexOf(cf) < 0) fields.push(cf);
+    });
+  });
+  _setHeaders_(fm, ['Source Sheet'].concat(fields));
+  var rows = tabs.map(function (tab) {
+    return [tab].concat(fields.map(function (cf) {
       if (carried[tab] && carried[tab][cf]) {
         return carried[tab][cf].join(', ');
       }
+      // A carried source with no alias for this field stays blank;
+      // starter aliases only seed a brand-new grid.
+      if (Object.keys(carried).length) return '';
       return FIELD_MAP_ALIASES[cf] || '';
     }));
   });
-  fm.getRange(2, 1, rows.length, tabs.length + 1).setValues(rows);
+  fm.getRange(2, 1, rows.length, fields.length + 1).setValues(rows);
+  fm.setFrozenRows(1);
   fm.setFrozenColumns(1);
 }
 
 /**
  * @function _fieldMapFor_
- * @description Reads one source sheet column of the Field Map into a source-field (lower-case) to CRM-field map, expanding comma-separated aliases.
+ * @description Reads one source sheet row of the Field Map into a source-field (lower-case) to CRM-field map, expanding comma-separated aliases under each CRM field header.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
  * @param {string} sourceTab  source sheet name
  * @returns {SourceFieldMap} map of lower-case source field to CRM field
@@ -188,17 +287,18 @@ function _fieldMapFor_(ss, sourceTab) {
   var map = {}; // source field (lower) -> CRM field
   if (!fm) return map;
   var headers = _headers_(fm);
-  var col = -1;
-  headers.forEach(function (h, i) {
-    if (_key_(h) === _key_(sourceTab)) col = i;
-  });
-  if (col < 1) return map;
+  /** @type {SheetRow|null} */
+  var row = null;
   _rows_(fm).forEach(function (r) {
-    var crmField = _norm_(r[0]);
-    if (!crmField) return;
-    String(r[col] || '').split(',').forEach(function (alias) {
+    if (_key_(r[0]) === _key_(sourceTab)) row = r;
+  });
+  if (!row) return map;
+  var foundRow = row;
+  headers.forEach(function (crmField, col) {
+    if (col < 1 || !_norm_(crmField)) return;
+    String(foundRow[col] || '').split(',').forEach(function (alias) {
       var a = _norm_(alias);
-      if (a) map[_key_(a)] = crmField;
+      if (a) map[_key_(a)] = _norm_(crmField);
     });
   });
   return map;
@@ -305,11 +405,11 @@ function compileLeads(spreadsheetId) {
   /** @type {string[]} */
   var newFields = [];
 
-  var fmHeaders = _headers_(/** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (_sheet_(ss, 'Field Map')));
   var sourceTabs = BLUEPRINTS.feeder.sourceTabs.slice();
-  fmHeaders.slice(1).forEach(function (tab) {
-    if (tab && sourceTabs.indexOf(tab) < 0) sourceTabs.push(tab);
-  });
+  _fieldMapSourceTabs_(/** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (_sheet_(ss, 'Field Map')))
+    .forEach(function (tab) {
+      if (sourceTabs.indexOf(tab) < 0) sourceTabs.push(tab);
+    });
   sourceTabs.forEach(function (tab) {
     // Cast: the guard below handles a missing sheet at runtime;
     // the cast keeps null-narrowing inside the row closure.
@@ -318,7 +418,7 @@ function compileLeads(spreadsheetId) {
     var headers = _headers_(sh);
     var map = _fieldMapFor_(ss, tab);
     // Any header not mapped and not a known CRM field becomes a
-    // new field (Field Map row + compiler columns), never dropped.
+    // new field (Field Map column + compiler columns), never dropped.
     headers.forEach(function (h) {
       if (!_norm_(h) || h === 'Import?' || h === 'Status' ||
           map[_key_(h)] || CRM_HEADERS.indexOf(h) >= 0) return;
@@ -490,12 +590,11 @@ function getHeaderMappingState(spreadsheetId) {
   setupFeederTabs(ss);
   // setupFeederTabs above ensures the Field Map exists.
   var fm = /** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (_sheet_(ss, 'Field Map'));
-  var fmHeaders = _headers_(fm);
   /** @type {SourceTabMapping[]} */
   var tabs = [];
   var sourceNames = BLUEPRINTS.feeder.sourceTabs.slice();
-  fmHeaders.slice(1).forEach(function (tab) {
-    if (tab && sourceNames.indexOf(tab) < 0) sourceNames.push(tab);
+  _fieldMapSourceTabs_(fm).forEach(function (tab) {
+    if (sourceNames.indexOf(tab) < 0) sourceNames.push(tab);
   });
   sourceNames.forEach(function (name) {
     var sh = _sheet_(ss, name);
@@ -521,7 +620,7 @@ function getHeaderMappingState(spreadsheetId) {
 
 /**
  * @function saveHeaderMappings
- * @description Saves owner-chosen header mappings into the Field Map grid: removes each source field from every row of its sheet column, then adds it to the chosen CRM field row (creating the row for a new field). A blank CRM field leaves the header unmapped/ignored.
+ * @description Saves owner-chosen header mappings into the Field Map grid: removes each source field from every cell of its source sheet row, then adds it under the chosen CRM field header (creating the column for a new field, and the row for a new source sheet). A blank CRM field leaves the header unmapped/ignored.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @param {FieldMapping[]} mappings  [{ sheet, sourceField, crmField }]
  * @returns {SaveMappingsResult} { ok, saved }
@@ -535,35 +634,37 @@ function saveHeaderMappings(spreadsheetId, mappings) {
     var tab = _norm_(m.tab), sf = _norm_(m.sourceField);
     var cf = _norm_(m.crmField);
     if (!tab || !sf) return;
-    var headers = _headers_(fm);
-    var col = headers.indexOf(tab);
-    if (col < 1) {
-      col = fm.getLastColumn();
-      fm.getRange(1, col + 1).setValue(tab).setFontWeight('bold');
-      col = col; // 0-based index of new column
-      headers = _headers_(fm);
-      col = headers.indexOf(tab);
-    }
-    // Remove this source field from every row in the sheet column.
-    var rows = _rows_(fm);
-    rows.forEach(function (r, i) {
-      var aliases = String(r[col] || '').split(',')
-        .map(_norm_).filter(function (a) {
-          return a && _key_(a) !== _key_(sf);
-        });
-      if (aliases.join(', ') !== _norm_(r[col])) {
-        fm.getRange(i + 2, col + 1).setValue(aliases.join(', '));
-      }
-    });
-    if (!cf) return; // unmapped / ignored: leave absent
-    // Add to the chosen CRM field row (create row if new field).
+    // Find (or create) the source sheet row.
     var rowIdx = -1;
     _rows_(fm).forEach(function (r, i) {
-      if (_key_(r[0]) === _key_(cf)) rowIdx = i + 2;
+      if (_key_(r[0]) === _key_(tab)) rowIdx = i + 2;
     });
     if (rowIdx < 0) {
       rowIdx = Math.max(fm.getLastRow(), 1) + 1;
-      fm.getRange(rowIdx, 1).setValue(cf);
+      fm.getRange(rowIdx, 1).setValue(tab);
+    }
+    // Remove this source field from every cell in the source row.
+    var row = _rows_(fm)[rowIdx - 2] || [];
+    row.forEach(function (cellValue, col) {
+      if (col < 1) return;
+      var aliases = String(cellValue || '').split(',')
+        .map(_norm_).filter(function (a) {
+          return a && _key_(a) !== _key_(sf);
+        });
+      if (aliases.join(', ') !== _norm_(cellValue)) {
+        fm.getRange(rowIdx, col + 1).setValue(aliases.join(', '));
+      }
+    });
+    if (!cf) return; // unmapped / ignored: leave absent
+    // Add under the chosen CRM field header (create column if new).
+    var headers = _headers_(fm);
+    var col = -1;
+    headers.forEach(function (h, i) {
+      if (_key_(h) === _key_(cf)) col = i;
+    });
+    if (col < 1) {
+      col = fm.getLastColumn();
+      fm.getRange(1, col + 1).setValue(cf).setFontWeight('bold');
     }
     var cell = fm.getRange(rowIdx, col + 1);
     var existing = String(cell.getValue() || '').split(',')
