@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html><head><base target="_top"><style>
+body{font-family:'Segoe UI',system-ui,-apple-system,Arial,sans-serif;color:#1c1b1f;margin:0;padding:22px;font-size:14px;line-height:1.55}
+p{margin:0 0 12px}
+.ex{background:#f3f0ea;border-radius:9px;padding:10px 13px;font-size:13px;margin:0 0 14px}
+.ex b{color:#4a5568}label{display:block;font-weight:600;margin:12px 0 5px}
+input{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid #c9c4bb;border-radius:8px;font-size:14px;font-family:inherit}
+.btns{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+button{border:0;border-radius:8px;padding:10px 20px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
+button:disabled{opacity:.55;cursor:default}
+.primary{background:#4a5568;color:#fff}.ghost{background:#fff;border:1.5px solid #c9c4bb}
+#msg{margin-top:12px;font-size:13px;white-space:pre-wrap}
+.spin{display:inline-block;width:14px;height:14px;border:2.5px solid #e8ddcf;border-top-color:#4a5568;border-radius:50%;vertical-align:-3px;margin-right:8px;animation:sp 0.8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style></head><body>
+<p>Your personal details, saved in Settings. Your template
+emails sign off with these, so prospects know who is writing
+and how to reach you.</p>
+<div class="ex"><b>Example:</b> Jane Smith, (555) 123-4567,
+jane@example.com — that is what appears under your name in
+every email. Change anything here any time with
+CRM Menu → Your details…</div>
+<label>Full name</label>
+<input id="fullName" placeholder="e.g. Jane Smith">
+<label>Mobile phone</label>
+<input id="mobile" placeholder="e.g. (555) 123-4567">
+<label>Email</label>
+<input id="email" placeholder="e.g. you@example.com">
+<label>Company</label>
+<input id="company" placeholder="e.g. Smith Wellness Ltd.">
+<label>Company address</label>
+<input id="companyAddress" placeholder="e.g. 123 Main St, Town, ON">
+<label>Company phone</label>
+<input id="companyPhone" placeholder="e.g. 1-800-555-0100 x12">
+<label>Website</label>
+<input id="website" placeholder="e.g. example.com">
+<label>Booking link</label>
+<input id="bookingLink" placeholder="Paste your calendar booking link">
+<label>Tagline</label>
+<input id="tagline" placeholder="Short line under your name in emails">
+<div class="btns"><button class="ghost" id="skipBtn" onclick="google.script.host.close()">Skip for now</button>
+<button class="primary" id="saveBtn" onclick="save()">Save</button></div>
+<div id="msg"></div>
+<script>
+var CHAINED='<?= chained ?>'==='yes';
+var FIELDS=[['fullName','USER_FULLNAME'],['mobile','USER_MOBILE'],
+ ['email','USER_EMAIL'],['company','USER_COMPANY'],
+ ['companyAddress','USER_COMPANY_ADDRESS'],
+ ['companyPhone','USER_COMP_PHONE'],['website','USER_WEBSITE'],
+ ['bookingLink','BOOKING_LINK'],['tagline','TAGLINE']];
+google.script.run.withSuccessHandler(function(settings){
+ FIELDS.forEach(function(f){
+  document.getElementById(f[0]).value=
+   (settings&&settings[f[1]])||'';
+ });
+}).withFailureHandler(function(){}).apiGetSettings();
+function save(){
+ var details={};
+ FIELDS.forEach(function(f){
+  details[f[0]]=document.getElementById(f[0]).value.trim();
+ });
+ var msg=document.getElementById('msg');
+ document.getElementById('saveBtn').disabled=true;
+ document.getElementById('skipBtn').disabled=true;
+ msg.innerHTML='<span class="spin"></span>Saving your details…';
+ google.script.run.withSuccessHandler(function(r){
+  if(r&&r.ok){
+   if(CHAINED){
+    // Chain (Luke, Dec 22): details saved after setup ->
+    // Add a feeder spreadsheet opens by itself, brand
+    // dropdown from the brands entered at setup. Closing
+    // that dialogue stops there; the menu is feeder-only.
+    document.body.innerHTML=
+     '<div style="text-align:center;padding:18px 6px">'+
+     '<div style="font-size:44px;color:#2e7d32">✓</div>'+
+     '<h2>Details saved</h2>'+
+     '<p><span class="spin"></span>Opening Add a feeder '+
+     'spreadsheet…</p></div>';
+    google.script.run.withSuccessHandler(function(){
+     // The Add a feeder dialogue replaces this one.
+    }).withFailureHandler(function(){
+     document.body.innerHTML=
+      '<div style="text-align:center;padding:18px 6px">'+
+      '<div style="font-size:44px;color:#2e7d32">✓</div>'+
+      '<h2>Details saved</h2>'+
+      '<p>Next: CRM Menu → Add a feeder spreadsheet…</p>'+
+      '<button class="primary" '+
+      'onclick="google.script.host.close()">Close</button></div>';
+    }).apiOpenAddFeederChained();
+   }else{
+    document.body.innerHTML=
+     '<div style="text-align:center;padding:18px 6px">'+
+     '<div style="font-size:44px;color:#2e7d32">✓</div>'+
+     '<h2>Details saved</h2>'+
+     '<p>Saved in Settings. Your emails will sign off '+
+     'with these details.</p></div>';
+    setTimeout(function(){google.script.host.close();},2500);
+   }
+  }else{
+   document.getElementById('saveBtn').disabled=false;
+   document.getElementById('skipBtn').disabled=false;
+   msg.textContent=(r&&r.message)||
+    'Could not save your details.';
+  }
+ }).withFailureHandler(function(e){
+  document.getElementById('saveBtn').disabled=false;
+  document.getElementById('skipBtn').disabled=false;
+  msg.textContent='Saving hit a problem: '+
+   (e&&e.message?e.message:JSON.stringify(e));
+ }).apiSaveYourDetails(details);
+}
+</script></body></html>

@@ -1,5 +1,5 @@
 'use strict';
-/** Bound template scripts (Menu 45 + Sidebar 1 + WebApp 1 functions)
+/** Bound template scripts (Menu 59 + Sidebar 1 + WebApp 1 functions)
  * against a recording MSCRM stub and mocked Ui/HtmlService.
  * What this cannot cover off-sheet: real trigger firing, simple-
  * trigger auth limits, HTML dialogue rendering/client JS, and the
@@ -63,25 +63,94 @@ test('_settings_ prefers local role, falls back to the library', () => {
 });
 
 test('buildMenu_ working menu is slim with Maintenance submenu', () => {
-  const { env, ctx } = setup();
+  const { env, ctx } = setup({ hasConnectedFeeder: true });
+  ctx._markSetupDone_();
   const name = ctx.buildMenu_({ SHEET_ROLE: 'working' });
   assert.equal(name, 'CRM Menu');
   const menu = env.menus.find((m) => m.added);
   assert.ok(menu.labels().includes('Open calling sidebar'));
   assert.ok(menu.labels().some((l) => l.startsWith('Send a brand email')));
-  assert.ok(menu.labels().includes('Prepare working sheet'));
+  assert.ok(menu.labels().includes('Prepare working spreadsheet'));
   assert.ok(menu.labels().includes('Rebuild dashboard form'));
   assert.ok(!menu.labels().includes('Compile leads'),
     'feeder actions stay out of the working menu');
   const maintenance = menu.items.find((i) => i.type === 'submenu').menu;
   assert.equal(maintenance.name, 'Maintenance');
+  // Sorted (Luke Dec 22): operational top-level, manual under
+  // Maintenance.
+  const top = menu.items.filter((i) => i.type === 'item')
+    .map((i) => i.label);
+  assert.ok(top.includes('Open calling sidebar'));
+  assert.ok(top.some((l) => l.startsWith('Send a brand email')));
+  assert.ok(top.includes('Show Getting Started page'));
+  for (const manual of ['Add a feeder spreadsheet', 'Filter brand page',
+    'Create new working spreadsheet']) {
+    assert.ok(!top.some((l) => l.startsWith(manual)),
+      manual + ' not top-level');
+    assert.ok(maintenance.labels().some((l) =>
+      l.startsWith(manual)), manual + ' under Maintenance');
+  }
   // Every handler named in the menu resolves to a bound function.
   menu.handlers().forEach((h) =>
     assert.equal(typeof ctx[h], 'function', h));
 });
 
+test('buildMenu_ claimed working, no feeder: feeder-only menu', () => {
+  // Luke Dec 22: after setup, until a feeder exists the only
+  // job is building/connecting one.
+  const { env, ctx } = setup(null, SETTINGS('working', 'TRUE'));
+  ctx._markSetupDone_();
+  ctx.buildMenu_({ SHEET_ROLE: 'working', SETUP_COMPLETE: 'TRUE' });
+  const menu = env.menus.find((m) => m.added);
+  assert.deepEqual(menu.handlers(),
+    ['openAddFeeder', 'openYourDetails', 'openWelcome']);
+  // Remembering a feeder (UserProperties) unlocks full menu
+  // even when Settings AB:AC has no record yet.
+  ctx._rememberFeeder_('Brand 1', 'feederId1234567890abcd');
+  ctx.buildMenu_({ SHEET_ROLE: 'working', SETUP_COMPLETE: 'TRUE' });
+  const full = env.menus.filter((m) => m.added).pop();
+  assert.ok(full.handlers().includes('openSidebar'),
+    'full menu once a feeder is remembered');
+  assert.ok(full.items.some((i) => i.type === 'submenu' &&
+    i.menu.name === 'Maintenance'));
+});
+
+test('_feederKeyPrefix_ _feederKey_ _spreadsheetIdFromUrl_ _rememberFeeder_ _hasRememberedFeeder_ _hasFeeder_ feeder IDs in UserProperties', () => {
+  const { env, ctx } = setup({ hasConnectedFeeder: false });
+  assert.equal(ctx._feederKeyPrefix_(), 'MSCRM_FEEDER_bound1_');
+  assert.equal(ctx._feederKey_('Brand 1'),
+    'MSCRM_FEEDER_bound1_Brand%201');
+  assert.equal(ctx._feederKey_(''), 'MSCRM_FEEDER_bound1_feeder');
+  assert.equal(ctx._spreadsheetIdFromUrl_(
+    'https://docs.google.com/spreadsheets/d/abcDEF123_-xyz/edit'),
+    'abcDEF123_-xyz');
+  assert.equal(ctx._spreadsheetIdFromUrl_('abcDEF1234567890_-xyz'),
+    'abcDEF1234567890_-xyz');
+  assert.equal(ctx._spreadsheetIdFromUrl_('not a url'), '');
+  assert.equal(ctx._hasRememberedFeeder_(), false);
+  assert.equal(ctx._hasFeeder_(), false,
+    'neither properties nor Settings: no feeder');
+  ctx._rememberFeeder_('Brand 1',
+    'https://docs.google.com/spreadsheets/d/feederId1234567890/edit');
+  assert.equal(env.userProperties.get(
+    'MSCRM_FEEDER_bound1_Brand%201'), 'feederId1234567890',
+    'feeder ID stored per person, keyed by working ID + brand');
+  assert.equal(ctx._hasRememberedFeeder_(), true);
+  assert.equal(ctx._hasFeeder_(), true,
+    'remembered ID alone is a feeder-exists signal');
+  // Settings record alone also counts (shared record).
+  const shared = setup({ hasConnectedFeeder: true });
+  assert.equal(shared.ctx._hasFeeder_(), true);
+  // Properties failure: remembered check false, no throw.
+  const broken = setup({ hasConnectedFeeder: false });
+  broken.env.userPropertiesThrow = true;
+  assert.equal(broken.ctx._hasRememberedFeeder_(), false);
+  broken.ctx._rememberFeeder_('Brand 1', 'feederId1234567890');
+});
+
 test('buildMenu_ feeder menu compiles, working actions absent', () => {
   const { env, ctx } = setup();
+  ctx._markSetupDone_();
   ctx.buildMenu_({ SHEET_ROLE: 'feeder', MENU_NAME: 'Feeder Menu' });
   const menu = env.menus.find((m) => m.added);
   assert.equal(menu.name, 'Feeder Menu');
@@ -90,15 +159,54 @@ test('buildMenu_ feeder menu compiles, working actions absent', () => {
   assert.ok(menu.labels().some((l) =>
     l.startsWith('Map source headers')));
   assert.ok(!menu.labels().includes('Open calling sidebar'));
+  const top = menu.items.filter((i) => i.type === 'item')
+    .map((i) => i.label);
+  assert.ok(top.includes('Compile leads'), 'compile operational');
+  assert.ok(!top.some((l) => l.startsWith('Create new')),
+    'create-sheet manual items under Maintenance');
+  const maintenance = menu.items.find((i) => i.type === 'submenu').menu;
+  assert.ok(maintenance.labels().some((l) =>
+    l.startsWith('Create new working spreadsheet')));
+  assert.ok(maintenance.labels().some((l) =>
+    l.startsWith('Add a feeder spreadsheet')));
   menu.handlers().forEach((h) =>
     assert.equal(typeof ctx[h], 'function', h));
 });
 
-test('buildMenu_ before setup offers setup and Welcome', () => {
+test('buildMenu_ before setup offers setup and Getting Started', () => {
   const { env, ctx } = setup();
   ctx.buildMenu_({});
   const menu = env.menus.find((m) => m.added);
   assert.deepEqual(menu.handlers(), ['openSetup', 'openWelcome']);
+});
+
+test('buildMenu_ first run offers only setup, whatever the role', () => {
+  // Luke Dec 22: a set-up spreadsheet opened by a new person
+  // must not show the full menu with setup buried under
+  // Maintenance; only Set up this spreadsheet + Show Getting Started page.
+  for (const role of ['working', 'feeder']) {
+    const { env, ctx } = setup(null, SETTINGS(role, 'TRUE'));
+    ctx.buildMenu_({ SHEET_ROLE: role, SETUP_COMPLETE: 'TRUE' });
+    const menu = env.menus.find((m) => m.added);
+    assert.deepEqual(menu.handlers(), ['openSetup', 'openWelcome'],
+      role + ' first-run menu is setup-only');
+    assert.ok(menu.labels().some((l) =>
+      l.startsWith('Set up this spreadsheet')));
+    // Claiming rebuilds the staged menu straight away: feeder
+    // role full menu; working with no feeder yet feeder-only.
+    ctx.apiClaimSheet();
+    const rebuilt = env.menus.filter((m) => m.added).pop();
+    if (role === 'feeder') {
+      assert.ok(rebuilt.handlers().length > 2,
+        'feeder full menu after claim');
+      assert.ok(rebuilt.items.some((i) => i.type === 'submenu' &&
+        i.menu.name === 'Maintenance'), 'Maintenance submenu back');
+    } else {
+      assert.deepEqual(rebuilt.handlers(),
+        ['openAddFeeder', 'openYourDetails', 'openWelcome'],
+        'working claimed, no feeder: feeder-only menu');
+    }
+  }
 });
 
 test('onOpen opens setup by itself until setup completes', () => {
@@ -118,6 +226,84 @@ test('onOpen opens setup by itself until setup completes', () => {
     'menu still built');
 });
 
+test('_setupFlagAbsent_ _healStaleResetState_ pre-v34 reset self-heals on open', () => {
+  // Luke Dec 22: reset ran under v33, so the flag was cleared
+  // and feeders disconnected but SETUP_COMPLETE stayed TRUE —
+  // refresh gave the feeder-only menu with every sheet visible.
+  // On open, flag definitively absent + no feeder connected
+  // stamps FALSE, so the menu is setup-only and only Getting
+  // Started shows.
+  const stale = setup({ hasConnectedFeeder: false },
+    SETTINGS('working', 'TRUE'));
+  assert.equal(stale.ctx._setupFlagAbsent_(), true);
+  stale.ctx.onOpen();
+  assert.ok(stale.mscrm.calls.some((c) =>
+    c.method === 'setSetting' &&
+    c.args[1] === 'SETUP_COMPLETE' && c.args[2] === 'FALSE'),
+    'heal stamps SETUP_COMPLETE FALSE');
+  assert.ok(stale.mscrm.calls.some((c) =>
+    c.method === 'setTabVisibilityForFirstRun' &&
+    c.args[1] === true), 'other sheets hide behind Getting Started');
+  assert.deepEqual(
+    stale.env.menus.filter((m) => m.added).pop().handlers(),
+    ['openSetup', 'openWelcome'], 'setup-only menu after heal');
+  assert.equal(stale.env.dialogs.length, 1,
+    'setup dialogue opens');
+  // Installable trigger heals the same way, no preparation run.
+  const staleFull = setup({ hasConnectedFeeder: false },
+    SETTINGS('working', 'TRUE'));
+  staleFull.ctx.onOpenInstallable();
+  assert.ok(!staleFull.mscrm.calls.some((c) =>
+    c.method === 'prepareWorking'),
+    'no preparation while healed back to first run');
+  assert.deepEqual(
+    staleFull.env.menus.filter((m) => m.added).pop().handlers(),
+    ['openSetup', 'openWelcome']);
+  // Feeder connected: a new person on a set-up spreadsheet is
+  // first-run for them, but the owner's SETUP_COMPLETE stands.
+  const connected = setup({ hasConnectedFeeder: true },
+    SETTINGS('working', 'TRUE'));
+  const kept = connected.ctx._healStaleResetState_(
+    { SHEET_ROLE: 'working', SETUP_COMPLETE: 'TRUE' });
+  assert.equal(kept['SETUP_COMPLETE'], 'TRUE');
+  assert.ok(!connected.mscrm.calls.some((c) =>
+    c.method === 'setSetting'), 'connected feeder blocks the heal');
+  // Remembered feeder (this person) also blocks it.
+  const remembered = setup({ hasConnectedFeeder: false },
+    SETTINGS('working', 'TRUE'));
+  remembered.ctx._rememberFeeder_('Brand 1',
+    'feederId1234567890abcd');
+  assert.equal(remembered.ctx._healStaleResetState_(
+    { SETUP_COMPLETE: 'TRUE' })['SETUP_COMPLETE'], 'TRUE');
+  // Claimed user, no feeder yet: flag present, never healed
+  // back — feeder-only menu is their correct stage.
+  const claimed = setup({ hasConnectedFeeder: false },
+    SETTINGS('working', 'TRUE'));
+  claimed.ctx._markSetupDone_();
+  assert.equal(claimed.ctx._setupFlagAbsent_(), false);
+  assert.equal(claimed.ctx._healStaleResetState_(
+    { SETUP_COMPLETE: 'TRUE' })['SETUP_COMPLETE'], 'TRUE');
+  assert.ok(!claimed.mscrm.calls.some((c) =>
+    c.method === 'setSetting'), 'claimed user not locked out');
+  // Throwing flag read = unknown, never definitively absent.
+  const broken = setup({ hasConnectedFeeder: false },
+    SETTINGS('working', 'TRUE'));
+  broken.env.userPropertiesThrow = true;
+  assert.equal(broken.ctx._setupFlagAbsent_(), false);
+  assert.equal(broken.ctx._healStaleResetState_(
+    { SETUP_COMPLETE: 'TRUE' })['SETUP_COMPLETE'], 'TRUE');
+  assert.ok(!broken.mscrm.calls.some((c) =>
+    c.method === 'setSetting'), 'throwing read blocks the heal');
+  // Throwing feeder check = unknown, also blocks the heal.
+  const libDown = setup(
+    { hasConnectedFeeder: new Error('library down') },
+    SETTINGS('working', 'TRUE'));
+  assert.equal(libDown.ctx._healStaleResetState_(
+    { SETUP_COMPLETE: 'TRUE' })['SETUP_COMPLETE'], 'TRUE');
+  assert.ok(!libDown.mscrm.calls.some((c) =>
+    c.method === 'setSetting'), 'unknown feeder state blocks heal');
+});
+
 test('onOpen falls back to a toast when the dialogue cannot open', () => {
   const { env, ctx } = setup({ getSettings: {} }, SETTINGS('', 'FALSE'));
   env.htmlThrows = true;
@@ -132,21 +318,25 @@ test('onOpenInstallable prepares by role once setup is complete', () => {
   feeder.ctx._markSetupDone_();
   feeder.ctx.onOpenInstallable();
   assert.deepEqual(plain(feeder.mscrm.calls), [
-    { method: 'ensureWelcomeSheet', args: ['bound1', false] },
+    { method: 'ensureWelcomeSheet', args: ['bound1', false, false] },
     { method: 'prepareFeeder', args: ['bound1'] }]);
   assert.equal(feeder.env.dialogs.length, 0);
   const working = setup(null, SETTINGS('working', 'TRUE'));
   working.ctx._markSetupDone_();
   working.ctx.onOpenInstallable();
+  // Working + no feeder yet: Getting Started stays visible as guide.
   assert.deepEqual(plain(working.mscrm.calls), [
-    { method: 'ensureWelcomeSheet', args: ['bound1', false] },
+    // buildMenu_ staging check, then _syncWelcome_ guide check.
+    { method: 'hasConnectedFeeder', args: ['bound1'] },
+    { method: 'hasConnectedFeeder', args: ['bound1'] },
+    { method: 'ensureWelcomeSheet', args: ['bound1', true, false] },
     { method: 'prepareWorking', args: ['bound1'] }]);
   const incomplete = setup(null, SETTINGS('working', 'FALSE'));
   incomplete.ctx.onOpenInstallable();
   assert.deepEqual(plain(incomplete.mscrm.calls),
     [{ method: 'setTabVisibilityForFirstRun',
        args: ['bound1', true] }],
-    'no preparation before setup completes; only Welcome shown');
+    'no preparation before setup completes; only Getting Started shown');
   assert.equal(incomplete.env.dialogs.length, 1);
 });
 
@@ -207,12 +397,12 @@ test('_dialog_ opens the HTML file at the requested size', () => {
 [
   ['openSetup', 'SetupDialogue', 'Set up MS-CRM', 560, 640],
   ['openEmailDialogue', 'EmailDialogue', 'Send a brand email', 920, 720],
-  ['openConnectFeeder', 'ConnectFeederDialogue',
-   'Connect your feeder sheet', 520, 480],
-  ['openCreateFeeder', 'CreateSheetDialogue',
-   'Create a feeder sheet', 520, 520],
+  ['openAddFeeder', 'CreateSheetDialogue',
+   'Add a feeder spreadsheet', 520, 600],
+  ['openYourDetails', 'YourDetailsDialogue',
+   'Your details', 520, 680],
   ['openCreateWorking', 'CreateSheetDialogue',
-   'Create a working sheet', 520, 520],
+   'Create a working spreadsheet', 520, 520],
 ].forEach(([fn, file, title, width, height]) => {
   test(fn + ' opens ' + file, () => {
     const { env, ctx } = setup();
@@ -379,8 +569,6 @@ test('apiAuthorize authorizes and installs the setup trigger', () => {
 // api* pass-throughs: exact library delegation with the bound ID.
 [
   ['apiGetSettings', [], 'getSettings', ['bound1']],
-  ['apiConnectFeeder', ['Brand 1', 'https://example.com/f'],
-   'connectFeeder', ['bound1', 'Brand 1', 'https://example.com/f']],
   ['apiGetQueue', [], 'getQueue', ['bound1']],
   ['apiSaveOutcome', [{ record: {} }], 'saveOutcome',
    ['bound1', { record: {} }]],
@@ -407,6 +595,34 @@ test('apiAuthorize authorizes and installs the setup trigger', () => {
   });
 });
 
+test('apiConnectFeeder delegates, remembers feeder, guide hides, menu rebuilds', () => {
+  const sentinel = { ok: true,
+    url: 'https://docs.google.com/spreadsheets/d/feederId1234567890' };
+  const { env, ctx, mscrm } = setup({ connectFeeder: sentinel },
+    SETTINGS('working', 'TRUE'));
+  ctx._markSetupDone_();
+  assert.equal(
+    ctx.apiConnectFeeder('Brand 1', sentinel.url),
+    sentinel);
+  assert.equal(env.userProperties.get(
+    'MSCRM_FEEDER_bound1_Brand%201'), 'feederId1234567890',
+    'connected feeder ID remembered per person');
+  assert.deepEqual(plain(mscrm.calls), [
+    { method: 'connectFeeder',
+      args: ['bound1', 'Brand 1', sentinel.url] },
+    { method: 'setTabVisibilityForFirstRun',
+      args: ['bound1', false] },
+  ]);
+  const rebuilt = env.menus.filter((m) => m.added).pop();
+  assert.ok(rebuilt.handlers().includes('openSidebar'),
+    'full menu after connecting first feeder');
+  // A failed connect remembers nothing.
+  const failed = setup({ connectFeeder: { ok: false } });
+  failed.ctx.apiConnectFeeder('Brand 9',
+    'https://docs.google.com/spreadsheets/d/feederId9999999999');
+  assert.equal(failed.ctx._hasRememberedFeeder_(), false);
+});
+
 test('apiRunSetup runs setup then ensures the trigger', () => {
   const { env, ctx, mscrm } = setup({
     runSetup: { ok: true, role: 'working' },
@@ -419,18 +635,22 @@ test('apiRunSetup runs setup then ensures the trigger', () => {
     { method: 'setTabVisibilityForFirstRun',
       args: ['bound1', false] },
     { method: 'getSettings', args: ['bound1'] },
-    { method: 'ensureWelcomeSheet', args: ['bound1', false] },
+    { method: 'hasConnectedFeeder', args: ['bound1'] },
+    { method: 'ensureWelcomeSheet', args: ['bound1', true, false] },
+    // Menu rebuild after setup re-reads settings (no local role).
+    { method: 'getSettings', args: ['bound1'] },
   ]);
   assert.equal(env.triggers.length, 1);
   // Omitted opts default to an empty object.
   ctx.apiRunSetup('feeder');
-  assert.deepEqual(plain(mscrm.calls[4].args), ['bound1', 'feeder', {}]);
+  assert.deepEqual(plain(mscrm.calls[6].args), ['bound1', 'feeder', {}]);
 });
 
-test('apiCreateSheet delegates with defaulted opts', () => {
-  const { ctx, mscrm } = setup({
+test('apiCreateSheet delegates, feeder creation hides Getting Started', () => {
+  const { env, ctx, mscrm } = setup({
     createSheetFromTemplate: { ok: true, id: 'copy1' },
-  });
+  }, SETTINGS('working', 'TRUE'));
+  ctx._markSetupDone_();
   ctx.apiCreateSheet('feeder', 'Brand 2 Feeder',
     { feederBrand: 'Brand 2' });
   ctx.apiCreateSheet('working', 'Second Rep');
@@ -438,9 +658,18 @@ test('apiCreateSheet delegates with defaulted opts', () => {
     { method: 'createSheetFromTemplate',
       args: ['bound1', 'feeder', 'Brand 2 Feeder',
         { feederBrand: 'Brand 2' }] },
+    // First feeder exists now: Getting Started guide hides.
+    { method: 'setTabVisibilityForFirstRun',
+      args: ['bound1', false] },
     { method: 'createSheetFromTemplate',
       args: ['bound1', 'working', 'Second Rep', {}] },
   ]);
+  assert.equal(env.userProperties.get(
+    'MSCRM_FEEDER_bound1_Brand%202'), 'copy1',
+    'created feeder ID remembered per person, keyed by brand');
+  const rebuilt = env.menus.filter((m) => m.added).pop();
+  assert.ok(rebuilt.handlers().includes('openSidebar'),
+    'full menu after creating first feeder');
 });
 
 test('_firstRunKey_ _firstRunState_ _markSetupDone_ _syncWelcome_ apiFirstRunState apiClaimSheet openWelcome first-run detection', () => {
@@ -455,29 +684,125 @@ test('_firstRunKey_ _firstRunState_ _markSetupDone_ _syncWelcome_ apiFirstRunSta
   assert.deepEqual(plain(fresh.mscrm.calls),
     [{ method: 'setTabVisibilityForFirstRun',
        args: ['bound1', true] }],
-    'first run shows only Welcome');
+    'first run shows only Getting Started');
   // Claiming records the flag and changes nothing else.
   const claimed = plain(fresh.ctx.apiClaimSheet());
   assert.deepEqual(plain(fresh.mscrm.calls.slice(1)), [
+    { method: 'setSetting',
+      args: ['bound1', 'SETUP_COMPLETE', 'TRUE'] },
     { method: 'setTabVisibilityForFirstRun',
       args: ['bound1', false] },
-    { method: 'ensureWelcomeSheet', args: ['bound1', false] },
-  ], 'claiming exposes tabs and hides Welcome');
+    { method: 'hasConnectedFeeder', args: ['bound1'] },
+    { method: 'ensureWelcomeSheet', args: ['bound1', true, false] },
+    // Menu rebuild staging check (no feeder yet).
+    { method: 'hasConnectedFeeder', args: ['bound1'] },
+  ], 'claiming exposes sheets, Getting Started stays as guide');
   assert.equal(claimed.firstRun, false);
   assert.equal(fresh.ctx._firstRunState_().firstRun, false);
   assert.ok(fresh.env.userProperties.has('MSCRM_SETUP_DONE_bound1'));
+  // Self-heal: flag present but every role sheet hidden
+  // behind Getting Started (v23 claim bug) exposes sheets on open.
+  const stuck = setup(null, SETTINGS('working', 'TRUE'));
+  stuck.env.seed('bound1', 'Getting Started',
+    [['Welcome to your CRM']]);
+  stuck.env.sheet('bound1', 'Settings').hideSheet();
+  stuck.ctx._markSetupDone_();
+  stuck.ctx._syncWelcome_();
+  assert.deepEqual(plain(stuck.mscrm.calls),
+    [{ method: 'setTabVisibilityForFirstRun',
+       args: ['bound1', false] }], 'stuck Getting-Started-only state heals');
   // A different document is still first-run for this person.
   fresh.ctx._markSetupDone_('other9');
   assert.ok(fresh.env.userProperties.has('MSCRM_SETUP_DONE_other9'));
   fresh.ctx.openWelcome();
   assert.deepEqual(plain(fresh.mscrm.calls[fresh.mscrm.calls.length - 1]),
     { method: 'ensureWelcomeSheet', args: ['bound1', true] },
-    'Show Welcome page unhides Welcome');
+    'Show Getting Started page unhides the guide');
+  // Reset state (Luke Dec 22, 2026): personal flag still set but
+  // SETUP_COMPLETE=FALSE and saved brands present — still first
+  // run, so the setup dialogue starts with no brands pre-filled.
+  const reset = setup(null, SETTINGS('working', 'FALSE'));
+  reset.ctx._markSetupDone_();
+  assert.deepEqual(plain(reset.ctx.apiFirstRunState()),
+    { firstRun: true, setupComplete: false, role: 'working' },
+    'SETUP_COMPLETE=FALSE is first run even with the flag set');
   // Properties failure never reports first-run (never wipes).
   const broken = setup(null, SETTINGS('working', 'TRUE'));
   broken.env.userPropertiesThrow = true;
   assert.equal(broken.ctx._firstRunState_().firstRun, false);
   broken.ctx._markSetupDone_(); // must not throw
+});
+
+test('_clearSetupDone_ _forgetFeeders_ menuResetFirstRun reset disconnects all feeders', () => {
+  for (const role of ['working', 'feeder']) {
+    const { env, ctx, mscrm } = setup(null, SETTINGS(role, 'TRUE'));
+    if (role === 'working') {
+      ctx._rememberFeeder_('Brand 1', 'feederId1234567890abcd');
+    }
+    ctx.apiClaimSheet();
+    assert.equal(ctx._firstRunState_().firstRun, false);
+    // Full menu carries the reset under Maintenance.
+    const full = env.menus.filter((m) => m.added).pop();
+    assert.ok(full.labels().some((l) =>
+      l.startsWith('Reset first-run (testing)')),
+      role + ' Maintenance offers reset');
+    // Declining the confirmation changes nothing.
+    env.alertQueue.push('NO');
+    ctx.menuResetFirstRun();
+    assert.equal(ctx._firstRunState_().firstRun, false,
+      role + ' NO keeps the flag');
+    assert.ok(env.alerts.some((a) =>
+      a.includes('disconnects ALL feeder spreadsheets')),
+      'confirmation states reset disconnects all feeders');
+    if (role === 'working') {
+      assert.equal(ctx._hasRememberedFeeder_(), true,
+        'NO keeps remembered feeder IDs');
+    }
+    // Confirming clears only the flag: Getting-Started-only visibility,
+    // setup-only menu rebuilt, data/settings untouched.
+    const callsBefore = mscrm.calls.length;
+    env.alertQueue.push('YES');
+    ctx.menuResetFirstRun();
+    assert.equal(ctx._firstRunState_().firstRun, true,
+      role + ' flag cleared');
+    assert.ok(!env.userProperties.has('MSCRM_SETUP_DONE_bound1'));
+    assert.deepEqual(plain(mscrm.calls.slice(callsBefore)),
+      [{ method: 'disconnectAllFeeders', args: ['bound1'] },
+       { method: 'clearPersonalSettings', args: ['bound1'] },
+       { method: 'setSetting',
+         args: ['bound1', 'SETUP_COMPLETE', 'FALSE'] },
+       { method: 'setTabVisibilityForFirstRun',
+         args: ['bound1', true] }],
+      role + ' feeders disconnected, only Getting Started visible');
+    assert.equal(ctx._hasRememberedFeeder_(), false,
+      role + ' remembered feeder IDs forgotten');
+    assert.ok(![...env.userProperties.keys()].some((k) =>
+      k.startsWith('MSCRM_FEEDER_bound1_')),
+      role + ' no MSCRM_FEEDER_ properties remain');
+    const rebuilt = env.menus.filter((m) => m.added).pop();
+    assert.deepEqual(rebuilt.handlers(), ['openSetup', 'openWelcome'],
+      role + ' setup-only menu after reset');
+    assert.ok(env.alerts.some((a) =>
+      a.includes('CRM Menu') && a.includes('Set up this spreadsheet')),
+      'done message gives the full path back');
+    // Regression (Luke, Dec 22): reset left a feeder-only menu
+    // live — the per-person flag read was stale/throwing, so
+    // staging thought setup was claimed. SETUP_COMPLETE=FALSE
+    // now forces setup-only even if the flag still reads set,
+    // and a refresh rebuild keeps it until setup/claim.
+    ctx._markSetupDone_(); // stale flag read
+    ctx.buildMenu_({ SHEET_ROLE: role, SETUP_COMPLETE: 'FALSE' });
+    assert.deepEqual(
+      env.menus.filter((m) => m.added).pop().handlers(),
+      ['openSetup', 'openWelcome'],
+      role + ' setup-only after reset despite stale flag');
+    ctx.apiClaimSheet(); // stamps SETUP_COMPLETE TRUE again
+    assert.ok(mscrm.calls.some((c) => c.method === 'setSetting' &&
+      c.args[2] === 'TRUE'), role + ' claim re-stamps complete');
+    // _clearSetupDone_ alone is idempotent.
+    ctx._clearSetupDone_();
+    assert.equal(ctx._firstRunState_().firstRun, true);
+  }
 });
 
 test('apiRunSetup and apiCreateSheet record the setup flag', () => {
@@ -578,4 +903,115 @@ test('doGet serves the web app page', () => {
   assert.equal(page.xFrameMode, 'ALLOWALL');
   assert.deepEqual(page.metaTags,
     [{ name: 'viewport', content: 'width=device-width, initial-scale=1' }]);
+});
+
+test('SetupDialogue first-run state is top-level, claim needs no brands', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  for (const dir of ['next/template', 'next/feeder-brand-1']) {
+    const html = fs.readFileSync(
+      path.join(__dirname, '..', dir, 'SetupDialogue.html'), 'utf8');
+    const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
+    // Regression (Dec 22, 2026): firstRun init was trapped inside the
+    // brand-row remove onclick, so setup() threw on an undefined
+    // variable and the button silently did nothing.
+    assert.ok(script.indexOf('var firstRun=false;') <
+      script.indexOf('function addBrandRow'),
+      dir + ': firstRun declared at top level before addBrandRow');
+    assert.ok(!/remove\.onclick[\s\S]*?apiFirstRunState/.test(
+      script.slice(script.indexOf('remove.onclick'),
+        script.indexOf('row.appendChild'))),
+      dir + ': first-run check not inside remove handler');
+    new Function(script); // dialogue JS parses
+    assert.match(html, /Record as mine/);
+    assert.match(html, /Recording this spreadsheet as yours/);
+    assert.match(html, /Add at least one brand/);
+    // No role choice (Dec 22, 2026): setup always makes the
+    // working spreadsheet; feeders are assigned on creation.
+    assert.doesNotMatch(html, /name="role"/);
+    assert.doesNotMatch(html, /This sheet is a/);
+    assert.match(html, /apiRunSetup\('working',opts\)/);
+  }
+});
+
+test('CreateSheetDialogue feeder mode: brand dropdown, auto-name, no kind/name fields', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  for (const dir of ['next/template', 'next/feeder-brand-1']) {
+    const html = fs.readFileSync(
+      path.join(__dirname, '..', dir, 'CreateSheetDialogue.html'), 'utf8');
+    assert.doesNotMatch(html, /Kind of sheet/);
+    assert.doesNotMatch(html, /Name for the new sheet/);
+    assert.doesNotMatch(html, /<h2>Create a new/);
+    assert.match(html, /id="brandSelect"/);
+    assert.match(html, /Add a new brand/);
+    assert.match(html, /brand\+' Feeder'/);
+    assert.match(html, /apiCreateSheet\(MODE,name,\{feederBrand:brand\}\)/);
+    assert.match(html, /USER_BRANDS/);
+    const script = html.match(/<script>([\s\S]*)<\/script>/)[1]
+      .replace("<?= mode ?>", 'feeder');
+    new Function(script); // dialogue JS parses
+  }
+});
+
+test('SetupDialogue brands start blank on first run', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  for (const dir of ['next/template', 'next/feeder-brand-1']) {
+    const html = fs.readFileSync(
+      path.join(__dirname, '..', dir, 'SetupDialogue.html'), 'utf8');
+    assert.match(html, /if\(firstRun\)return; \/\/ first run: brands stay blank/);
+    // SETUP_COMPLETE=FALSE counts as first run too, and saved
+    // brands are held back until the state check resolves.
+    assert.match(html, /state\.setupComplete===false/);
+    assert.match(html, /if\(!firstRunKnown\|\|firstRun/);
+    assert.doesNotMatch(html, /VITAMAN|Envirocleanse/);
+  }
+});
+
+test('apiOpenYourDetailsChained apiOpenAddFeederChained apiSaveYourDetails chain', () => {
+  const { env, ctx, mscrm } = setup(
+    { saveYourDetails: { ok: true } });
+  assert.equal(ctx.apiOpenYourDetailsChained(), true);
+  assert.equal(env.dialogs[0].html.file, 'YourDetailsDialogue');
+  assert.equal(env.dialogs[0].title, 'Your details');
+  assert.equal(ctx.apiOpenAddFeederChained(), true);
+  assert.equal(env.dialogs[1].html.file, 'CreateSheetDialogue');
+  assert.equal(env.dialogs[1].title, 'Add a feeder spreadsheet');
+  const res = ctx.apiSaveYourDetails({ fullName: 'Jane Smith' });
+  assert.equal(res.ok, true);
+  assert.deepEqual(plain(mscrm.calls), [{
+    method: 'saveYourDetails',
+    args: ['bound1', { fullName: 'Jane Smith' }],
+  }]);
+});
+
+test('dialogue chain: setup -> Your details -> Add a feeder, skip stops', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  for (const dir of ['next/template', 'next/feeder-brand-1']) {
+    const setupHtml = fs.readFileSync(
+      path.join(__dirname, '..', dir, 'SetupDialogue.html'), 'utf8');
+    assert.match(setupHtml, /apiOpenYourDetailsChained\(\)/);
+    assert.match(setupHtml, /Opening Your details/);
+    const details = fs.readFileSync(
+      path.join(__dirname, '..', dir, 'YourDetailsDialogue.html'),
+      'utf8');
+    assert.match(details, /apiSaveYourDetails\(details\)/);
+    assert.match(details, /apiOpenAddFeederChained\(\)/);
+    assert.match(details, /Skip for now/);
+    for (const id of ['fullName', 'mobile', 'email', 'company',
+      'companyAddress', 'companyPhone', 'website', 'bookingLink',
+      'tagline']) assert.match(details, new RegExp('id="' + id + '"'));
+    const script = details.match(/<script>([\s\S]*)<\/script>/)[1]
+      .replace("<?= chained ?>", 'yes');
+    new Function(script);
+    const feeder = fs.readFileSync(
+      path.join(__dirname, '..', dir, 'CreateSheetDialogue.html'),
+      'utf8');
+    assert.match(feeder, /Create a new feeder/);
+    assert.match(feeder, /Connect an existing feeder/);
+    assert.match(feeder, /apiConnectFeeder\(brand,url\)/);
+    assert.match(feeder, /id="feederUrl"/);
+  }
 });

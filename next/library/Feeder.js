@@ -1,14 +1,14 @@
 /**
  * Feeder.js — MS-CRM vNext feeder module (one feeder per brand).
  * Source sheets + Field Map -> Lead Compiler (headers identical to
- * the master CRM sheet) -> brand page on the working sheet.
+ * the master CRM sheet) -> brand page on the working spreadsheet.
  * Compiler rule: a lead already in Already Added never reappears.
  * @returns {void}
  */
 
 /**
  * @function setupFeederTabs
- * @description Builds/repairs the feeder sheets: Settings, blueprint sheets, Lead Compiler / Already Added / Flagged Leads with CRM headers (clobbered core header row repaired, extras kept), Field Map grid, source sheets with starter headers, and Import?/Status preparation.
+ * @description Builds/repairs the feeder spreadsheets: Settings, blueprint sheets, Lead Compiler / Already Added / Flagged Leads with CRM headers (clobbered core header row repaired, extras kept), Field Map grid, source sheets with starter headers, and Import?/Status preparation.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
  */
 function setupFeederTabs(ss) {
@@ -406,7 +406,7 @@ function compileLeads(spreadsheetId) {
 
 /**
  * @function takeLeadFromCompiler
- * @description Takes a lead off the Lead Compiler by Customer Number (called from the working sheet when its brand-page checkbox is ticked): appends the row to Already Added in full CRM form and deletes it from the compiler, so it never reappears.
+ * @description Takes a lead off the Lead Compiler by Customer Number (called from the working spreadsheet when its brand-page checkbox is ticked): appends the row to Already Added in full CRM form and deletes it from the compiler, so it never reappears.
  * @param {string} feederSpreadsheetId  ID of this feeder spreadsheet
  * @param {string} customerNumber  Customer Number of the lead to take
  * @returns {SheetRow|null} the moved row values, or null when not found
@@ -578,20 +578,20 @@ function saveHeaderMappings(spreadsheetId, mappings) {
 
 /**
  * @function prepareFeeder
- * @description Bound-callable feeder preparation (also runs inside setup/compile): builds feeder sheets, hides working spreadsheet's sheets carried over from the template copy (nothing deleted), and clears any Dashboard Header Location table wrongly seeded into feeder Settings.
+ * @description Bound-callable feeder preparation (also runs inside setup/compile): builds feeder spreadsheets, hides working spreadsheet's sheets carried over from the template copy (nothing deleted), and clears any Dashboard Header Location table wrongly seeded into feeder Settings.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @returns {OkResult} { ok }
  */
 function prepareFeeder(spreadsheetId) {
   var ss = _ss_(spreadsheetId);
   setupFeederTabs(ss);
-  // A feeder copied from the template still carries working sheets;
-  // hide them so only feeder sheets show (nothing deleted).
+  // A feeder copied from the template still carries working spreadsheets;
+  // hide them so only feeder spreadsheets show (nothing deleted).
   ['Action Dashboard', 'CRM', 'CRM Sync'].forEach(function (name) {
     var sh = _sheet_(ss, name);
     if (sh && !sh.isSheetHidden()) sh.hideSheet();
   });
-  // Dashboard Header Location belongs to the working sheet;
+  // Dashboard Header Location belongs to the working spreadsheet;
   // clear it from feeder Settings if an earlier seed put it there.
   var settings = _sheet_(ss, SETTINGS_SHEET);
   if (settings && settings.getMaxColumns() >= 30 &&

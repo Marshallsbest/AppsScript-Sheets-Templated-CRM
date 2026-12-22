@@ -697,7 +697,7 @@ function listAliases() { return GmailApp.getAliases(); }
 
 /**
  * @function prepareWorking
- * @description Bound-callable working-sheet preparation on open: seeds working sheets/Settings and Template Links.
+ * @description Bound-callable working-sheet preparation on open: seeds working spreadsheets/Settings and Template Links.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @returns {OkResult} { ok }
  */

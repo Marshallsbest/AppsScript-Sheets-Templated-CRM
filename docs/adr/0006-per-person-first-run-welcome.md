@@ -44,3 +44,15 @@ as the owner left it, Welcome hidden by default.
   data: the choice is in front of them before setup completes.
 - Welcome must be seeded without overwriting owner edits, and
   existing copies gain it on open without a data wipe.
+
+## Amendment (Dec 22, 2026, v29)
+
+The guide sheet was renamed **Getting Started** (menu item: CRM
+Menu → Show Getting Started page), renamed in place on open so
+content and sheet ID survive and Settings-guide links keep
+working. The **Welcome** sheet describes what the system does
+(overview + flow diagram seeded once at the top, gridlines off);
+on open, any content on the default **Sheet1** is moved into
+Welcome (appended below existing content under a separator,
+verified by readback) and Sheet1 is deleted. References to the
+Welcome sheet above now mean Getting Started.

@@ -21,15 +21,16 @@ button:disabled{opacity:.55;cursor:default}
 #steps .active:before{content:'› ';color:#4a5568;font-weight:700}
 </style></head><body>
 <h2>Welcome to MS-CRM</h2>
-<p>Two quick steps and this sheet is ready. First, authorize the
-scripts so everything runs under your account. Then tell us what
-this sheet is for.</p>
-<div class="ex"><b>Example:</b> your main calling sheet is a
-<b>working sheet</b>. A sheet that collects raw leads for one of
-your brands is a <b>feeder sheet</b>.</div>
+<p>Two quick steps and this spreadsheet is ready. First, authorize the
+scripts so everything runs under your account. Then add the
+brands you work.</p>
+<div class="ex">This spreadsheet is your <b>working spreadsheet</b> —
+your calling desk. Feeder spreadsheets (one per brand, collecting raw
+leads) are created for you later from the menu; you never have
+to set one up by hand.</div>
 <div id="firstRunFields" style="display:none">
-<label>First time opening this sheet?</label>
-<p style="margin:0 0 8px;font-size:13px;color:#5f5a52">This sheet
+<label>First time opening this spreadsheet?</label>
+<p style="margin:0 0 8px;font-size:13px;color:#5f5a52">This spreadsheet
 has no setup record for you yet. If it came from someone else,
 their leads and personal details should be wiped before you use
 it — structure, headers and the field map stay.</p>
@@ -37,18 +38,12 @@ it — structure, headers and the field map stay.</p>
 <label><input type="radio" name="owner" value="new" checked>New owner
 <small>Wipe the previous owner's data, then set up as mine.</small></label>
 <label><input type="radio" name="owner" value="mine">Already mine
-<small>Keep everything exactly as it is; just record that I have set this sheet up.</small></label>
+<small>Keep everything exactly as it is; just record that I have set this spreadsheet up.</small></label>
 </div>
 </div>
 <button class="primary" id="authBtn" onclick="authorize()">1. Authorize</button>
 <span id="authState"></span>
-<label>2. This sheet is a…</label>
-<div class="radio">
-<label><input type="radio" name="role" value="working" checked>Working sheet
-<small>Brand pages, calling queue, master CRM. One per salesperson.</small></label>
-<label><input type="radio" name="role" value="feeder">Feeder sheet
-<small>Raw leads, field map, lead compiler. One per brand.</small></label>
-</div>
+<div id="setupFields"><label>2. Your brands</label>
 <div id="workingFields">
 <label>Brands you work</label>
 <p style="margin:0 0 8px;font-size:13px;color:#5f5a52">One row per
@@ -58,17 +53,40 @@ grows by itself when you create a feeder for a new brand.</p>
 <button type="button" class="ghost" id="addBrandBtn"
  onclick="addBrandRow('')">+ Add a brand</button>
 </div>
-<div id="feederFields" style="display:none">
-<label>Brand for this feeder</label>
-<input id="feederBrand" placeholder="e.g. Brand One">
-<label>Your working sheet address</label>
-<input id="workingUrl" placeholder="Paste the working sheet address">
-</div>
-<div class="btns"><button class="ghost" id="laterBtn" onclick="google.script.host.close()">Later</button>
-<button class="primary" id="setupBtn" onclick="setup()">Set up this sheet</button></div>
+</div><div class="btns"><button class="ghost" id="laterBtn" onclick="google.script.host.close()">Later</button>
+<button class="primary" id="setupBtn" onclick="setup()">Set up this spreadsheet</button></div>
 <div id="steps"></div>
 <div id="msg"></div>
 <script>
+var firstRun=false;
+var firstRunKnown=false;
+var savedBrands=null;
+function applySavedBrands(){
+ // Saved brands pre-fill only on a known non-first-run open.
+ // Until the first-run state is known they are held back, so
+ // a slow state check can never flash the previous brands.
+ if(!firstRunKnown||firstRun||!savedBrands||!savedBrands.length)return;
+ document.getElementById('brandRows').innerHTML='';
+ savedBrands.forEach(addBrandRow);
+}
+google.script.run.withSuccessHandler(function(state){
+ firstRunKnown=true;
+ if(state&&(state.firstRun||state.setupComplete===false)){
+  firstRun=true;
+  // First run (new owner / after reset): brands start blank —
+  // never show saved brands pre-filled; the user inputs their own.
+  savedBrands=null;
+  document.getElementById('brandRows').innerHTML='';
+  addBrandRow('');
+  document.getElementById('firstRunFields').style.display='block';
+ }else{
+  applySavedBrands();
+ }
+}).withFailureHandler(function(e){
+ document.getElementById('msg').textContent=
+  'Could not check first-run state: '+
+  (e&&e.message?e.message:JSON.stringify(e));
+}).apiFirstRunState();
 function addBrandRow(value){
  var row=document.createElement('div');
  row.style.cssText='display:flex;gap:8px;margin:0 0 8px';
@@ -82,13 +100,6 @@ function addBrandRow(value){
  remove.onclick=function(){
   row.parentNode.removeChild(row);
   if(!document.querySelectorAll('.brandInput').length)addBrandRow('');
-var firstRun=false;
-google.script.run.withSuccessHandler(function(state){
- if(state&&state.firstRun){
-  firstRun=true;
-  document.getElementById('firstRunFields').style.display='block';
- }
-}).withFailureHandler(function(){}).apiFirstRunState();
  };
  row.appendChild(input);row.appendChild(remove);
  document.getElementById('brandRows').appendChild(row);
@@ -101,22 +112,19 @@ function collectBrands(){
 }
 addBrandRow('');
 google.script.run.withSuccessHandler(function(settings){
- var saved=(settings&&settings['USER_BRANDS']||'')
+ if(firstRun)return; // first run: brands stay blank
+ savedBrands=(settings&&settings['USER_BRANDS']||'')
   .split(',').map(function(b){return b.trim();}).filter(Boolean);
- if(saved.length){
-  document.getElementById('brandRows').innerHTML='';
-  saved.forEach(addBrandRow);
- }
- if(settings&&settings['FEEDER_BRAND']){
-  document.getElementById('feederBrand').value=
-   settings['FEEDER_BRAND'];
- }
+ applySavedBrands();
 }).withFailureHandler(function(){}).apiGetSettings();
-document.querySelectorAll('input[name=role]').forEach(function(r){
+document.querySelectorAll('input[name=owner]').forEach(function(r){
  r.addEventListener('change',function(){
-  var feeder=document.querySelector('input[name=role]:checked').value==='feeder';
-  document.getElementById('feederFields').style.display=feeder?'block':'none';
-  document.getElementById('workingFields').style.display=feeder?'none':'block';
+  var mine=document.querySelector('input[name=owner]:checked').value==='mine';
+  document.getElementById('setupFields').style.display=mine?'none':'block';
+  document.getElementById('setupBtn').textContent=
+   mine?'Record as mine':'Set up this spreadsheet';
+  document.getElementById('msg').textContent=mine
+   ?'No brands needed — this just records the spreadsheet as yours.':'';
  });});
 function authorize(){
  var btn=document.getElementById('authBtn');
@@ -134,34 +142,42 @@ function authorize(){
  }).apiAuthorize();
 }
 function setup(){
- var role=document.querySelector('input[name=role]:checked').value;
  var owner=document.querySelector('input[name=owner]:checked');
  if(firstRun&&owner&&owner.value==='mine'){
   document.getElementById('setupBtn').disabled=true;
+  document.getElementById('laterBtn').disabled=true;
+  document.getElementById('authBtn').disabled=true;
+  document.getElementById('msg').innerHTML=
+   '<span class="spin"></span>Recording this spreadsheet as yours…';
   google.script.run.withSuccessHandler(function(){
    document.body.innerHTML=
     '<div style="text-align:center;padding:18px 6px">'+
     '<div style="font-size:44px;color:#2e7d32">\u2713</div>'+
     '<h2>All yours</h2>'+
-    '<p>Nothing was changed or wiped. This sheet is recorded '+
+    '<p>Nothing was changed or wiped. This spreadsheet is recorded '+
     'as set up for you, so this will not appear again.</p>'+
     '<button class="primary" onclick="google.script.host.close()">'+
-    'Close</button></div>';
+    'Close</button>'+
+    '<p style="color:#5f5a52;font-size:12px;margin-top:12px">'+
+    'This window closes by itself in 10 seconds.</p></div>';
    setTimeout(function(){google.script.host.close();},10000);
   }).withFailureHandler(function(e){
    document.getElementById('setupBtn').disabled=false;
+   document.getElementById('laterBtn').disabled=false;
+   document.getElementById('authBtn').disabled=false;
    document.getElementById('msg').textContent=
     'Could not record that: '+(e&&e.message?e.message:JSON.stringify(e));
   }).apiClaimSheet();
   return;
  }
+ if(!collectBrands()){
+  document.getElementById('msg').textContent=
+   'Add at least one brand you work, then press Set up this spreadsheet.';
+  return;
+ }
  var opts={brands:collectBrands(),
-  feederBrand:document.getElementById('feederBrand').value,
-  workingSheetUrl:document.getElementById('workingUrl').value,
   wipe:!!(firstRun&&owner&&owner.value==='new')};
- var stages=(role==='feeder')
-  ?['Creating feeder sheets','Seeding settings','Building lead compiler and field map','Finishing touches']
-  :['Creating sheets','Seeding settings','Building brand pages','Seeding email templates','Finishing touches'];
+ var stages=['Creating sheets','Seeding settings','Building brand pages','Seeding email templates','Finishing touches'];
  var stepsEl=document.getElementById('steps');
  var msg=document.getElementById('msg');
  document.getElementById('setupBtn').disabled=true;
@@ -178,7 +194,9 @@ function setup(){
   msg.innerHTML='<span class="spin"></span>Setting up… '+secs+'s '+
    (secs>180
     ?'(longer than expected — safe to close this and check the '+
-     'sheets; setup can be re-run from the menu)'
+     'sheets; setup can be re-run from CRM Menu \u2192 '+
+     'Set up this spreadsheet\u2026, or after setup from CRM '+
+     'Menu \u2192 Maintenance \u2192 Setup / authorize\u2026)'
     :'(first setup can take a minute — it is working)');
   var upto=Math.min(stages.length-1,Math.floor(secs/8));
   while(i<upto){rows[i].className='done';i++;rows[i].className='active';}
@@ -190,23 +208,35 @@ function setup(){
  }
  google.script.run.withSuccessHandler(function(r){
   clearInterval(tick);
+  // Chain (Luke, Dec 22): setup complete -> Your details
+  // opens by itself -> saving opens Add a feeder. Skipping
+  // or closing any step stops the chain gracefully; the
+  // menu stage is already correct either way.
   document.body.innerHTML=
    '<div style="text-align:center;padding:18px 6px">'+
    '<div style="font-size:44px;color:#2e7d32">\u2713</div>'+
    '<h2>Setup complete</h2>'+
-   '<p>This is now your '+r.role+' sheet.</p>'+(opts.wipe?'<p>The previous owner\'s data was wiped; structure, headers and the field map were kept.</p>':'')+
-   '<p>Reload the page to see the menu.</p>'+
-   '<button class="primary" onclick="google.script.host.close()">'+
-   'Close</button>'+
-   '<p style="color:#5f5a52;font-size:12px;margin-top:12px">'+
-   'This window closes by itself in 10 seconds.</p></div>';
-  setTimeout(function(){google.script.host.close();},10000);
+   '<p>This is now your working spreadsheet.</p>'+(opts.wipe?'<p>The previous owner\'s data was wiped; structure, headers and the field map were kept.</p>':'')+
+   '<p><span class="spin"></span>Opening Your details\u2026</p></div>';
+  google.script.run.withSuccessHandler(function(){
+   // The Your details dialogue replaces this one.
+  }).withFailureHandler(function(){
+   document.body.innerHTML=
+    '<div style="text-align:center;padding:18px 6px">'+
+    '<div style="font-size:44px;color:#2e7d32">\u2713</div>'+
+    '<h2>Setup complete</h2>'+
+    '<p>This is now your working spreadsheet.</p>'+
+    '<p>Next: CRM Menu \u2192 Your details\u2026, then '+
+    'CRM Menu \u2192 Add a feeder spreadsheet\u2026.</p>'+
+    '<button class="primary" onclick="google.script.host.close()">'+
+    'Close</button></div>';
+  }).apiOpenYourDetailsChained();
  }).withFailureHandler(function(e){
   clearInterval(tick);
   document.getElementById('setupBtn').disabled=false;
   document.getElementById('laterBtn').disabled=false;
   document.getElementById('authBtn').disabled=false;
   msg.textContent='Setup hit a problem: '+(e&&e.message?e.message:JSON.stringify(e));
- }).apiRunSetup(role,opts);
+ }).apiRunSetup('working',opts);
 }
 </script></body></html>

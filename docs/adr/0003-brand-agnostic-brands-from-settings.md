@@ -18,7 +18,7 @@ company names into a public repository.
 
 No brand name exists in code or documentation. Brands are a list in
 Settings (`USER_BRANDS`), seeded empty, entered by the owner at
-first-open setup, and extended automatically when a feeder sheet is
+first-open setup, and extended automatically when a feeder spreadsheet is
 created or connected — which also generates that brand's brand page
 and seeds its Template Links rows. A lead's Brand is stamped by its
 feeder and follows the lead; it is never picked by hand.

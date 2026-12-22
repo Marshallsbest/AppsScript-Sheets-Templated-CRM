@@ -13,7 +13,7 @@ Design decisions: `../SPEC.md`. Starter email templates:
 - `template/` — bound project files carried by every copy of
   the template spreadsheet: thin Menu/Sidebar/WebApp wrappers
   plus the HTML dialogues.
-- `feeder-brand-1/` — a live feeder sheet's bound project, kept
+- `feeder-brand-1/` — a live feeder spreadsheet's bound project, kept
   byte-identical to `template/` except `.clasp.json`.
 
 ## Status

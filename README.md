@@ -2,11 +2,11 @@
 
 A **brand-agnostic, templated CRM that runs entirely in Google
 Sheets + Apps Script**. One template spreadsheet is copied for
-either of two roles — a salesperson's *working sheet* or a
-per-brand *feeder sheet* — and all logic lives in one shared
+a salesperson's *working spreadsheet*; per-brand *feeder spreadsheets* are
+created from it later — and all logic lives in one shared
 Apps Script library. No brand name exists in the code: brands
 are a list in Settings, entered at setup and extended
-automatically as feeder sheets are added, so the same system
+automatically as feeder spreadsheets are added, so the same system
 serves any brand set, and a copy can be handed to another rep
 who enters their own brands.
 
@@ -17,7 +17,7 @@ Design record: `SPEC.md`. Starter email templates:
 
 ## The two roles
 
-**Working sheet** (one per salesperson) — sheets: Action
+**Working spreadsheet** (one per salesperson) — sheets: Action
 Dashboard, CRM, CRM Sync, Settings, plus one generated brand
 page per brand in the settings list.
 
@@ -38,7 +38,7 @@ page per brand in the settings list.
   automatically, stamped by the feeder compiler, never picked
   by hand.
 
-**Feeder sheet** (one per brand) — sheets: Lead Compiler,
+**Feeder spreadsheet** (one per brand) — sheets: Lead Compiler,
 Already Added, Field Map, Settings, and lead source sheets
 (Meta / Canadian / American / Trade Show Leads, Flagged Leads).
 
@@ -59,7 +59,7 @@ Already Added, Field Map, Settings, and lead source sheets
   Exclusions table — configuration, not code.
 
 Mapping lives only in feeders; nothing about mapping touches
-the working sheet.
+the working spreadsheet.
 
 ## Architecture
 
@@ -74,7 +74,7 @@ the working sheet.
         ┌───────────────────────┴───────────────────────┐
 ┌───────┴───────────────┐                   ┌───────────┴───────────┐
 │ Bound script:         │                   │ Bound script:         │
-│ working sheet copy    │  IMPORTRANGE      │ feeder sheet copy     │
+│ working spreadsheet copy    │  IMPORTRANGE      │ feeder spreadsheet copy     │
 │ (Menu/Sidebar/WebApp) │ ◄──────────────── │ (same bound files)    │
 └───────────────────────┘   brand page      └───────────────────────┘
 ```
@@ -96,11 +96,11 @@ the working sheet.
   per-setting Copy? flags decide what carries over),
   create-sheet-from-template, brand/industry exclusions, and
   the working-hours follow-up slot finder.
-- **Feeder.js** — feeder sheets, source-sheet preparation
+- **Feeder.js** — feeder spreadsheets, source-sheet preparation
   (Import? checkboxes + Status), the Field Map grid and
   header-mapping state/dialogue support, the lead compiler,
   take-lead (compiler → Already Added), feeder status.
-- **Working.js** — working sheets and brand pages (generation,
+- **Working.js** — working spreadsheets and brand pages (generation,
   feeder connection, import formula), Template Links seeding,
   brand-page tick handling and filtering, the calling queue,
   save-outcome, the Action Dashboard form builder, and the
@@ -116,17 +116,37 @@ Deliberately thin wrappers, identical in every copy — all
 behaviour is library-side, so one library deployment updates
 every sheet:
 
-- **MS_CRM_Menu_Script.js** — role-gated menu (regular menu
-  slim; force/automatic functions under Maintenance),
+- **MS_CRM_Menu_Script.js** — staged menu: first run only
+  CRM Menu → Set up this spreadsheet… and Show Getting Started page; working
+  spreadsheet after setup/claim but before any feeder exists
+  only CRM Menu → Add a feeder spreadsheet… (one dialogue:
+  create a new feeder or connect an existing one), CRM Menu →
+  Your details… and Show Getting Started page; once a feeder exists the full
+  sorted menu (operational top-level — Open calling sidebar,
+  Send a brand email…, Your details…,
+  Show Getting Started page; manual/maintenance under
+  CRM Menu → Maintenance — Add a feeder spreadsheet…,
+  Filter brand page…, Create new working spreadsheet…, force
+  functions). Feeder menu likewise (Compile leads top-level,
+  manual items under Maintenance). Feeder spreadsheet IDs are
+  also remembered per person in UserProperties, keyed by
+  working spreadsheet ID + brand, as an additional
+  feeder-exists signal alongside Settings AB:AC (the shared
+  record),
   onOpen/onEdit triggers, dialogue openers, and `api*`
   pass-throughs the HTML dialogues call via `google.script.run`.
 - **MS_CRM_Sidebar_Script.js / MS_CRM_WebApp_Script.js** —
   one-function shells serving the calling app HTML (desktop
   sidebar / phone web app). The web app is deployed from each
   spreadsheet's bound project, never from the library.
-- **HTML dialogues** — Setup (role, details, brand rows with
-  add/remove), Create Sheet, Connect Feeder, Map Headers, and
-  Email (below). Dialogue standard: friendly concise
+- **HTML dialogues** — Setup (brand rows with add/remove;
+  on success it chains automatically into Your details, and
+  saving that chains into Add a feeder — skipping/closing
+  any step stops the chain gracefully), Your Details
+  (personal information saved into Settings for email
+  sign-offs), Create Sheet / Add a Feeder (create new or
+  connect existing, chosen inside the one dialogue),
+  Map Headers, and Email (below). Dialogue standard: friendly concise
   instructions with an example, easy-read sans-serif.
 
 HTML lives in separate project files, never embedded in a
@@ -138,13 +158,13 @@ name (the editor rejects it) — hence the `_Script` suffixes.
 - `USER_BRANDS` in Settings is the single source of brands
   (comma-separated). It seeds empty; the setup dialogue's brand
   rows are where the owner enters their brands.
-- Creating a feeder from the working sheet (or connecting an
+- Creating a feeder from the working spreadsheet (or connecting an
   existing one) adds its brand to `USER_BRANDS` if new,
   creates the brand page with its live import, and seeds that
   brand's Template Links rows. A future brand needs no code
   edit.
-- The feeder stores its brand and its working sheet's URL in
-  its own Settings; the working sheet stores feeder URLs per
+- The feeder stores its brand and its working spreadsheet's URL in
+  its own Settings; the working spreadsheet stores feeder URLs per
   brand. The sheets know each other both ways.
 - A transferred copy wipes brand-bearing tables (Template
   Links, feeder URLs, exclusions, brand list), so the next rep
@@ -176,7 +196,8 @@ name (the editor rejects it) — hence the `_Script` suffixes.
   picks the alias by the lead's Brand and falls back to the
   account address. Duplicate sends are blocked by a send
   token.
-- **Email dialogue** (working menu → Send a brand email…):
+- **Email dialogue** (working spreadsheet: CRM Menu →
+  Send a brand email…):
   load a template and it shows the subject and the email's
   text below the header, readable and editable for this send
   only; an "Add text after the header" field inserts a
@@ -194,11 +215,13 @@ New sheets are made by Drive-copying the template spreadsheet
 — a code-created bare spreadsheet cannot carry the bound
 script, HTML files, or library pin, but a copy carries all
 three. The create menu does this in one step (copy, wipe to
-headers, run setup for the chosen role). First open on a fresh
+headers, run setup for that role — setup always makes a working
+sheet; feeders are assigned automatically on creation). First open on a fresh
 copy runs the setup dialogue by itself until setup completes:
 it walks the owner through script authorization (bound script
-and library alike), role choice, their details, and their
-brand list. One-time IMPORTRANGE Allow-access click per
+and library alike), their details, and their brand list.
+There is no role choice: a new setup is always the working
+sheet, and every spreadsheet created after it is a feeder. One-time IMPORTRANGE Allow-access click per
 feeder. Handing a copy to another salesperson is the same
 flow: their first open wipes the previous owner's data and
 brands, keeping structure and the Field Map.
@@ -217,7 +240,7 @@ brands, keeping structure and the Field Map.
   plus a pin bump on each bound project.
 - Deployment and live-testing are the owner's gate; code is
   tested on a fresh template copy, never first on the live
-  working sheet.
+  working spreadsheet.
 
 ## Development (clasp)
 
@@ -296,13 +319,42 @@ tests/                unit tests (node --test; never pushed)
 ```
 
 
-## Welcome sheet and Settings guide
+## Getting Started sheet and Settings guide
 
-The first sheet is **Welcome**: first-setup steps, what
+The first sheet is **Getting Started**: first-setup steps, what
 authorization will ask, tutorials/FAQs, and a Settings guide with
 a section per setting. Each setting name on the Settings sheet is a
-rich-text internal link to its Welcome section (values untouched).
-Welcome is the only visible sheet while first run is pending, hides
-after setup, and returns via CRM Menu → Show Welcome page. If a
-Settings link will not jump while Welcome is hidden, show Welcome
+rich-text internal link to its Getting Started section (values untouched).
+Getting Started is the only visible sheet while first run is pending.
+After setup or an Already-mine claim the role sheets are exposed
+and Getting Started stays visible as the guide until the first feeder
+spreadsheet is added (CRM Menu → Add a feeder
+spreadsheet… — create new or connect existing in the one
+dialogue; the feeder-only menu's job, alongside CRM Menu →
+Your details…; later feeders via CRM Menu → Maintenance →
+Add a feeder spreadsheet…), then it
+hides; CRM Menu → Show Getting Started page brings it
+back any time. To test
+first run again on a spreadsheet already recorded as yours, use
+CRM Menu → Maintenance → Reset first-run (testing)… — it
+disconnects ALL feeder spreadsheets (remembered feeder IDs forgotten,
+Settings feeder records and brand-page import formulas cleared;
+feeder spreadsheets and their lead data untouched), clears your
+personal setup flag, stamps SETUP_COMPLETE FALSE (so menu
+staging stays setup-only even if the per-person flag read is
+stale), shows Getting Started, hides the other
+sheets, and restores the setup-only menu, so you can start fresh. A
+reset run before that stamp existed self-heals on open: flag
+definitively absent and no feeder connected stamps SETUP_COMPLETE
+FALSE, so the setup-only menu and Getting-Started-only visibility
+return without a manual Settings edit. If a
+Settings link will not jump while Getting Started is hidden, show it
 first, then click the setting name again.
+
+The second sheet is **Welcome** — it describes what the system
+does, with the system overview and flow diagram seeded once at
+the top, gridlines off. On open, any content on the default
+Sheet1 is moved into Welcome (appended below existing content
+under a separator, verified by readback) and Sheet1 deleted. Getting Started was formerly named Welcome;
+the rename happens in place so content and Settings-guide
+links survive.

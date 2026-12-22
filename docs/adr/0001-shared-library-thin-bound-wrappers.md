@@ -5,7 +5,7 @@ Status: Accepted
 
 ## Context
 
-The system is many spreadsheet copies — one working sheet per
+The system is many spreadsheet copies — one working spreadsheet per
 salesperson, one feeder per brand — all running the same logic. If
 that logic lived in each copy's bound script, every fix would have
 to be pasted into every copy, and copies would drift apart. Apps

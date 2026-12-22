@@ -5,7 +5,7 @@ Status: Accepted
 
 ## Context
 
-A brand page on the working sheet must show its feeder's compiled,
+A brand page on the working spreadsheet must show its feeder's compiled,
 untaken leads. Two ways to get them there were considered in
 December 2026: an import-with-refresh model, where a script copies
 compiler rows onto the brand page on demand, and a live pull, where
@@ -14,7 +14,7 @@ Import-with-refresh creates two copies of the truth that drift
 between refreshes, and raises the question of which copy wins when
 a lead is taken. The live pull keeps one source of truth — the
 feeder's compiler — but the Use checkbox and Status columns beside
-the pulled rows are local to the working sheet, so they must stay
+the pulled rows are local to the working spreadsheet, so they must stay
 aligned with rows they do not control.
 
 ## Decision

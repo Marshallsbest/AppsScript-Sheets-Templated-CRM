@@ -53,22 +53,37 @@ function _firstRunKey_(spreadsheetId) {
 }
 /**
  * @function _firstRunState_
- * @description Per-person first-run detection: firstRun is true when this user has no setup flag saved for this document. A properties failure reports firstRun false, so detection trouble can never trigger a wipe.
+ * @description First-run detection for setup staging: firstRun is true when this user has no setup flag saved for this document OR the spreadsheet itself is stamped SETUP_COMPLETE=FALSE (reset / not yet set up), whichever applies — so after a reset the setup dialogue starts blank (no saved brands pre-filled) even if the personal flag still reads set. A properties failure alone never reports first-run on a set-up spreadsheet, so detection trouble can never trigger a wipe.
+ * @param {SettingsMap} [knownSettings]  settings already read, to avoid a second read
  * @returns {FirstRunState} { firstRun, setupComplete, role }
  */
-function _firstRunState_() {
-  var settings = _settings_();
-  var firstRun = false;
+function _firstRunState_(knownSettings) {
+  var settings = knownSettings || _settings_();
+  var flagAbsent = false;
   try {
-    firstRun = !PropertiesService.getUserProperties()
+    flagAbsent = !PropertiesService.getUserProperties()
       .getProperty(_firstRunKey_(_ssId_()));
-  } catch (e) { firstRun = false; }
+  } catch (e) { flagAbsent = false; }
+  var setupComplete =
+    String(settings['SETUP_COMPLETE'] || '').toUpperCase() === 'TRUE';
+  var stampedIncomplete =
+    String(settings['SETUP_COMPLETE'] || '').toUpperCase() === 'FALSE';
   return {
-    firstRun: firstRun,
-    setupComplete:
-      String(settings['SETUP_COMPLETE'] || '').toUpperCase() === 'TRUE',
+    firstRun: flagAbsent || stampedIncomplete,
+    setupComplete: setupComplete,
     role: String(settings['SHEET_ROLE'] || '')
   };
+}
+/**
+ * @function _setupFlagAbsent_
+ * @description True only when the UserProperties read succeeds and this person definitively has no setup flag for this document. A throwing read reports false (unknown), so a genuine claimed user whose flag cannot be read is never treated as first-run by the stale-reset self-heal.
+ * @returns {boolean} whether the setup flag is definitively absent
+ */
+function _setupFlagAbsent_() {
+  try {
+    return !PropertiesService.getUserProperties()
+      .getProperty(_firstRunKey_(_ssId_()));
+  } catch (e) { return false; }
 }
 /**
  * @function _markSetupDone_
@@ -84,24 +99,161 @@ function _markSetupDone_(spreadsheetId) {
   } catch (e) {}
 }
 /**
+ * @function _clearSetupDone_
+ * @description Clears this person's setup flag for this document (testing reset), so the next open behaves as a first run again. Deletes only the UserProperties flag; no sheet data is touched.
+ * @returns {void}
+ */
+function _clearSetupDone_() {
+  PropertiesService.getUserProperties()
+    .deleteProperty(_firstRunKey_(_ssId_()));
+}
+/**
+ * @function _feederKeyPrefix_
+ * @description UserProperties key prefix for feeder spreadsheet IDs this person created/connected from this working spreadsheet, keyed by working spreadsheet ID then brand. Settings AB:AC remains the shared record; these properties are the per-person signal.
+ * @param {string} [spreadsheetId]  working spreadsheet ID (defaults to this sheet)
+ * @returns {string} properties key prefix
+ */
+function _feederKeyPrefix_(spreadsheetId) {
+  return 'MSCRM_FEEDER_' + (spreadsheetId || _ssId_()) + '_';
+}
+/**
+ * @function _feederKey_
+ * @description UserProperties key for one brand's feeder spreadsheet ID, keyed by working spreadsheet ID + brand.
+ * @param {string} brand  brand name (blank becomes 'feeder')
+ * @param {string} [spreadsheetId]  working spreadsheet ID (defaults to this sheet)
+ * @returns {string} properties key for that brand's feeder
+ */
+function _feederKey_(brand, spreadsheetId) {
+  return _feederKeyPrefix_(spreadsheetId) +
+    encodeURIComponent(String(brand || '').trim() || 'feeder');
+}
+/**
+ * @function _spreadsheetIdFromUrl_
+ * @description Extracts a spreadsheet ID from a Sheets URL, or returns the value itself when it already looks like a bare ID; empty when neither.
+ * @param {string} url  spreadsheet URL or ID
+ * @returns {string} spreadsheet ID or empty string
+ */
+function _spreadsheetIdFromUrl_(url) {
+  var text = String(url || '').trim();
+  var m = text.match(/\/d\/([A-Za-z0-9_-]+)/);
+  if (m) return m[1];
+  return /^[A-Za-z0-9_-]+$/.test(text) ? text : '';
+}
+/**
+ * @function _rememberFeeder_
+ * @description Records a feeder spreadsheet ID in this person's UserProperties, keyed by working spreadsheet ID + brand, when a feeder is created or connected. Failures are swallowed; Settings AB:AC remains the shared record.
+ * @param {string} brand  brand name
+ * @param {string} feederIdOrUrl  feeder spreadsheet ID or URL
+ * @returns {void}
+ */
+function _rememberFeeder_(brand, feederIdOrUrl) {
+  var id = _spreadsheetIdFromUrl_(feederIdOrUrl);
+  if (!id) return;
+  try {
+    PropertiesService.getUserProperties()
+      .setProperty(_feederKey_(brand), id);
+  } catch (e) {}
+}
+/**
+ * @function _hasRememberedFeeder_
+ * @description True when this person's UserProperties hold at least one feeder spreadsheet ID for this working spreadsheet. A properties failure reports false.
+ * @returns {boolean} whether a feeder ID is remembered for this person
+ */
+function _hasRememberedFeeder_() {
+  try {
+    var props = PropertiesService.getUserProperties()
+      .getProperties();
+    var prefix = _feederKeyPrefix_();
+    return Object.keys(props).some(function (k) {
+      return k.indexOf(prefix) === 0 && !!props[k];
+    });
+  } catch (e) { return false; }
+}
+/**
+ * @function _forgetFeeders_
+ * @description Deletes every remembered feeder spreadsheet ID for this working spreadsheet from this person's UserProperties (reset disconnects all feeders). Failures are swallowed.
+ * @returns {void}
+ */
+function _forgetFeeders_() {
+  try {
+    var props = PropertiesService.getUserProperties();
+    var prefix = _feederKeyPrefix_();
+    Object.keys(props.getProperties()).forEach(function (k) {
+      if (k.indexOf(prefix) === 0) props.deleteProperty(k);
+    });
+  } catch (e) {}
+}
+/**
+ * @function _hasFeeder_
+ * @description Feeder-exists signal for menu staging and the Getting Started guide rule: this person's remembered feeder IDs (UserProperties) OR the shared Settings AB:AC record via the library. Either one counts.
+ * @returns {boolean} whether a feeder spreadsheet exists
+ */
+function _hasFeeder_() {
+  if (_hasRememberedFeeder_()) return true;
+  try { return !!MSCRM.hasConnectedFeeder(_ssId_()); }
+  catch (e) { return false; }
+}
+/**
+ * @function _healStaleResetState_
+ * @description Self-heal a pre-v34 reset state on open: the personal setup flag was cleared and every feeder disconnected, but SETUP_COMPLETE was never stamped FALSE, so staging landed on the feeder-only menu with every sheet visible (Luke, Dec 22). When the flag is definitively absent (read succeeds, no flag — never on a throwing read, so a claimed user is not locked out) AND no feeder is connected (none remembered for this person and the Settings record definitively empty — a throwing library check also blocks the heal), stamp SETUP_COMPLETE FALSE in Settings and in the settings map in hand, so the menu built next is setup-only and _syncWelcome_ hides every sheet behind Getting Started. A set-up spreadsheet with a feeder connected is untouched: a new person's first run there still goes through the setup dialogue without un-completing the owner's setup.
+ * @param {SettingsMap} settings  Settings key/value map, mutated when healed
+ * @returns {SettingsMap} the settings map to build the menu from
+ */
+function _healStaleResetState_(settings) {
+  try {
+    if (String(settings['SETUP_COMPLETE'] || '')
+          .toUpperCase() !== 'TRUE') return settings;
+    if (!_setupFlagAbsent_()) return settings;
+    if (_hasRememberedFeeder_()) return settings;
+    var connected;
+    try { connected = MSCRM.hasConnectedFeeder(_ssId_()); }
+    catch (e) { return settings; }
+    if (connected) return settings;
+    try { MSCRM.setSetting(_ssId_(), 'SETUP_COMPLETE', 'FALSE'); }
+    catch (e) {}
+    settings['SETUP_COMPLETE'] = 'FALSE';
+  } catch (e) {}
+  return settings;
+}
+/**
  * @function _syncWelcome_
- * @description Shows and activates the Welcome landing sheet on first run for this person, hides it once set up. Failures are swallowed so opening the sheet never breaks.
+ * @description Shows and activates the Getting Started landing sheet on first run for this person; after setup/claim it stays visible as the guide until the first feeder spreadsheet exists, then hides. Failures are swallowed so opening the sheet never breaks.
  * @returns {void}
  */
 function _syncWelcome_() {
   try {
-    if (_firstRunState_().firstRun) {
+    var settings = _settings_();
+    if (_firstRunState_(settings).firstRun ||
+        String(settings['SETUP_COMPLETE'] || '')
+          .toUpperCase() === 'FALSE') {
       MSCRM.setTabVisibilityForFirstRun(_ssId_(), true);
+    } else if (SpreadsheetApp.getActiveSpreadsheet()
+        .getSheetByName('Getting Started') &&
+        SpreadsheetApp.getActiveSpreadsheet()
+        .getSheets().every(function (sh) {
+          return sh.getName() === 'Getting Started' ||
+            sh.isSheetHidden();
+        })) {
+      // Self-heal the v23 claim bug: flag recorded but every
+      // role sheet still hidden behind Getting Started.
+      // Expose them (guide then follows the feeder rule).
+      MSCRM.setTabVisibilityForFirstRun(_ssId_(), false);
     } else {
-      // Flag present: leave sheet visibility as the owner left
-      // it; only Welcome defaults to hidden.
-      MSCRM.ensureWelcomeSheet(_ssId_(), false);
+      // Flag present: leave other sheets as the owner left
+      // them. Getting Started stays visible as guide until the
+      // first feeder spreadsheet exists, then hides; showing
+      // it never steals focus from the sheet being opened.
+      var role = String(settings['SHEET_ROLE'] || '')
+        .toLowerCase();
+      var keepGuide = role !== 'feeder' &&
+        !_hasFeeder_();
+      MSCRM.ensureWelcomeSheet(_ssId_(), keepGuide, false);
     }
   } catch (e) {}
 }
 /**
  * @function buildMenu_
- * @description Builds the role menu: slim regular menu per role (working / feeder / not set up yet), with force/automatic functions under a Maintenance submenu.
+ * @description Builds the staged menu. First run for this person: only setup and the Getting Started page. Working spreadsheet after setup/claim but before any feeder exists: only Add a feeder spreadsheet\u2026 (one dialogue: create new or connect existing), Your details\u2026 and Show Getting Started page — nothing else is usable until a feeder is done. Once a feeder exists (remembered in UserProperties or recorded in Settings AB:AC) the full menu appears, sorted: operational items top-level (Open calling sidebar, Send a brand email\u2026, Your details\u2026, Show Getting Started page), manual/maintenance items under Maintenance (Add a feeder spreadsheet\u2026, Filter brand page\u2026, Create new working spreadsheet\u2026, force functions). Feeder menu likewise: Compile leads top-level, manual items under Maintenance.
  * @param {SettingsMap} settings  Settings key/value map
  * @returns {string} the menu name used
  */
@@ -110,55 +262,78 @@ function buildMenu_(settings) {
   var role = String(settings['SHEET_ROLE'] || '').toLowerCase();
   var menuName = settings['MENU_NAME'] || 'CRM Menu';
   var menu = ui.createMenu(menuName);
-  // Regular menu stays slim; force/automatic functions live
-  // under Maintenance.
+  // Setup-only while first run is pending for this person OR
+  // the spreadsheet itself is marked setup-incomplete (reset
+  // stamps SETUP_COMPLETE FALSE). The Settings stamp keeps the
+  // staging right even if the per-person flag read is stale or
+  // throws (simple-trigger limited auth), which otherwise left
+  // a feeder-only menu after reset (Luke, Dec 22).
+  if (_firstRunState_(settings).firstRun ||
+      String(settings['SETUP_COMPLETE'] || '')
+        .toUpperCase() === 'FALSE') {
+    menu.addItem('Set up this spreadsheet\u2026', 'openSetup')
+      .addItem('Show Getting Started page', 'openWelcome');
+    menu.addToUi();
+    return menuName;
+  }
   var maintenance = ui.createMenu('Maintenance');
-  if (role === 'working') {
+  if (role === 'working' && !_hasFeeder_()) {
+    // Set up, but no feeder yet: building/connecting the
+    // first feeder is the only job, so it is the only menu.
+    menu.addItem('Add a feeder spreadsheet\u2026', 'openAddFeeder')
+      .addItem('Your details\u2026', 'openYourDetails')
+      .addSeparator()
+      .addItem('Show Getting Started page', 'openWelcome');
+  } else if (role === 'working') {
     menu.addItem('Open calling sidebar', 'openSidebar')
       .addItem('Send a brand email\u2026', 'openEmailDialogue')
-      .addItem('Connect a feeder sheet\u2026', 'openConnectFeeder')
-      .addItem('Filter brand page\u2026', 'openFilterPrompt')
+      .addItem('Your details\u2026', 'openYourDetails')
       .addSeparator()
-      .addItem('Create new feeder sheet\u2026', 'openCreateFeeder')
-      .addItem('Create new working sheet\u2026', 'openCreateWorking')
-      .addSeparator()
-      .addItem('Show Welcome page', 'openWelcome');
+      .addItem('Show Getting Started page', 'openWelcome');
     maintenance
-      .addItem('Prepare working sheet', 'menuPrepareWorking')
+      .addItem('Add a feeder spreadsheet\u2026', 'openAddFeeder')
+      .addItem('Filter brand page\u2026', 'openFilterPrompt')
+      .addItem('Create new working spreadsheet\u2026', 'openCreateWorking')
+      .addSeparator()
+      .addItem('Prepare working spreadsheet', 'menuPrepareWorking')
       .addItem('Rebuild dashboard form', 'menuRebuildDashboard')
       .addItem('Regenerate brand pages', 'menuRegenerate')
       .addItem('Update to current blueprint', 'menuUpdateBlueprint')
-      .addItem('Setup / authorize\u2026', 'openSetup');
+      .addItem('Setup / authorize\u2026', 'openSetup')
+      .addItem('Reset first-run (testing)\u2026',
+        'menuResetFirstRun');
     menu.addSeparator().addSubMenu(maintenance);
   } else if (role === 'feeder') {
     menu.addItem('Compile leads', 'menuCompile')
       .addItem('Feeder status', 'menuFeederStatus')
       .addSeparator()
-      .addItem('Create new working sheet\u2026', 'openCreateWorking')
-      .addItem('Create new feeder sheet\u2026', 'openCreateFeeder')
-      .addSeparator()
-      .addItem('Show Welcome page', 'openWelcome');
+      .addItem('Show Getting Started page', 'openWelcome');
     maintenance
       .addItem('Map source headers\u2026', 'openMapHeaders')
       .addItem('Prepare source sheets (checkboxes + status)',
         'menuPrepareFeeder')
+      .addItem('Create new working spreadsheet\u2026', 'openCreateWorking')
+      .addItem('Add a feeder spreadsheet\u2026', 'openAddFeeder')
+      .addSeparator()
       .addItem('Update to current blueprint', 'menuUpdateBlueprint')
-      .addItem('Setup / authorize\u2026', 'openSetup');
+      .addItem('Setup / authorize\u2026', 'openSetup')
+      .addItem('Reset first-run (testing)\u2026',
+        'menuResetFirstRun');
     menu.addSeparator().addSubMenu(maintenance);
   } else {
-    menu.addItem('Set up this sheet\u2026', 'openSetup')
-      .addItem('Show Welcome page', 'openWelcome');
+    menu.addItem('Set up this spreadsheet\u2026', 'openSetup')
+      .addItem('Show Getting Started page', 'openWelcome');
   }
   menu.addToUi();
   return menuName;
 }
 /**
  * @function onOpen
- * @description Simple onOpen trigger: builds the role menu and opens the setup dialogue by itself until setup completes (toast fallback when the dialogue cannot open).
+ * @description Simple onOpen trigger: self-heals a stale pre-v34 reset state, builds the role menu and opens the setup dialogue by itself until setup completes (toast fallback when the dialogue cannot open).
  * @returns {void}
  */
 function onOpen() {
-  var settings = _settings_();
+  var settings = _healStaleResetState_(_settings_());
   var menuName = buildMenu_(settings);
   _syncWelcome_();
   if (String(settings['SETUP_COMPLETE'] || '').toUpperCase() !== 'TRUE' ||
@@ -167,7 +342,7 @@ function onOpen() {
       try {
         SpreadsheetApp.getActiveSpreadsheet().toast(
           'MS-CRM needs setup: ' + menuName +
-          ' \u2192 Set up this sheet\u2026', 'MS-CRM', 10);
+          ' \u2192 Set up this spreadsheet\u2026', 'MS-CRM', 10);
       } catch (e2) {}
     }
   }
@@ -179,11 +354,11 @@ function onOpen() {
  * setup so the menu is always the role menu. */
 /**
  * @function onOpenInstallable
- * @description Installable onOpen trigger (full authorization, installed by apiAuthorize): rebuilds the role menu on every open, prepares the sheet for its role once setup is complete, and opens the setup dialogue by itself until then.
+ * @description Installable onOpen trigger (full authorization, installed by apiAuthorize): self-heals a stale pre-v34 reset state, rebuilds the role menu on every open, prepares the sheet for its role once setup is complete, and opens the setup dialogue by itself until then.
  * @returns {void}
  */
 function onOpenInstallable() {
-  var settings = _settings_();
+  var settings = _healStaleResetState_(_settings_());
   try { buildMenu_(settings); } catch (e) {}
   _syncWelcome_();
   if (String(settings['SHEET_ROLE'] || '').toLowerCase() ===
@@ -253,11 +428,19 @@ function onEdit(e) {
  * @param {string} title  dialogue title
  * @param {number} [width]  dialogue width in px (default 520)
  * @param {number} [height]  dialogue height in px (default 560)
+ * @param {Object.<string, string>} [vars]  template variables
  * @returns {void}
  */
-function _dialog_(file, title, width, height) {
-  var html = HtmlService.createHtmlOutputFromFile(file)
-    .setWidth(width || 520).setHeight(height || 560);
+function _dialog_(file, title, width, height, vars) {
+  var html;
+  if (vars) {
+    var tpl = HtmlService.createTemplateFromFile(file);
+    Object.keys(vars).forEach(function (k) { tpl[k] = vars[k]; });
+    html = tpl.evaluate();
+  } else {
+    html = HtmlService.createHtmlOutputFromFile(file);
+  }
+  html.setWidth(width || 520).setHeight(height || 560);
   SpreadsheetApp.getUi().showModalDialog(html, title);
 }
 /**
@@ -275,28 +458,59 @@ function openEmailDialogue() {
   _dialog_('EmailDialogue', 'Send a brand email', 920, 720);
 }
 /**
- * @function openConnectFeeder
- * @description Menu opener: connect a feeder sheet to a brand page dialogue.
+ * @function openAddFeeder
+ * @description Menu opener: the one Add a feeder spreadsheet dialogue — create a new feeder (brand dropdown from Settings, auto-named "<Brand> Feeder") or connect an existing feeder by pasting its address, chosen inside the dialogue. One menu item, not two (Luke, Dec 22).
  * @returns {void}
  */
-function openConnectFeeder() {
-  _dialog_('ConnectFeederDialogue', 'Connect your feeder sheet', 520, 480);
+function openAddFeeder() {
+  _dialog_('CreateSheetDialogue', 'Add a feeder spreadsheet', 520, 600,
+    { mode: 'feeder' });
 }
 /**
- * @function openCreateFeeder
- * @description Menu opener: create a new feeder sheet dialogue.
+ * @function openYourDetails
+ * @description Menu opener: Your details dialogue — the owner's personal information (name, phone, email, company, address, website, booking link, tagline) saved into Settings for email sign-offs. Opens unchained: saving just closes.
  * @returns {void}
  */
-function openCreateFeeder() {
-  _dialog_('CreateSheetDialogue', 'Create a feeder sheet', 520, 520);
+function openYourDetails() {
+  _dialog_('YourDetailsDialogue', 'Your details', 520, 680,
+    { chained: 'no' });
+}
+/**
+ * @function apiOpenYourDetailsChained
+ * @description Dialogue pass-through: opens the Your details dialogue automatically after setup completes (chained: saving then opens Add a feeder spreadsheet by itself; skipping/closing stops the chain gracefully). Called by the setup dialogue on success.
+ * @returns {boolean} true when the dialogue was opened
+ */
+function apiOpenYourDetailsChained() {
+  _dialog_('YourDetailsDialogue', 'Your details', 520, 680,
+    { chained: 'yes' });
+  return true;
+}
+/**
+ * @function apiOpenAddFeederChained
+ * @description Dialogue pass-through: opens the Add a feeder spreadsheet dialogue automatically after Your details is saved in the post-setup chain, with the brand dropdown from the brands entered at setup. Called by the Your details dialogue on save when chained.
+ * @returns {boolean} true when the dialogue was opened
+ */
+function apiOpenAddFeederChained() {
+  openAddFeeder();
+  return true;
+}
+/**
+ * @function apiSaveYourDetails
+ * @description Dialogue pass-through: save the owner's personal details into Settings through the library (light email/phone validation; a refusal saves nothing).
+ * @param {YourDetails} details  personal details from the dialogue
+ * @returns {SaveYourDetailsResult} library saveYourDetails result
+ */
+function apiSaveYourDetails(details) {
+  return MSCRM.saveYourDetails(_ssId_(), details || {});
 }
 /**
  * @function openCreateWorking
- * @description Menu opener: create a new working sheet dialogue.
+ * @description Menu opener: create a new working spreadsheet dialogue.
  * @returns {void}
  */
 function openCreateWorking() {
-  _dialog_('CreateSheetDialogue', 'Create a working sheet', 520, 520);
+  _dialog_('CreateSheetDialogue', 'Create a working spreadsheet', 520, 520,
+    { mode: 'working' });
 }
 /**
  * @function openFilterPrompt
@@ -396,7 +610,7 @@ function menuUpdateBlueprint() {
 /* Thin pass-throughs for dialogues / sidebar / web app. */
 /**
  * @function openWelcome
- * @description Menu action: unhides and activates the Welcome page (tutorials/FAQs) without changing first-run state; it hides again on a later open once set up.
+ * @description Menu action: unhides and activates the Getting Started page (tutorials/FAQs) without changing first-run state; it hides again on a later open once set up.
  * @returns {void}
  */
 function openWelcome() {
@@ -432,6 +646,7 @@ function apiRunSetup(role, opts) {
   catch (e) {}
   _syncWelcome_();
   try { ensureSetupTrigger_(); } catch (e) {}
+  try { buildMenu_(_settings_()); } catch (e) {}
   return res;
 }
 /**
@@ -447,10 +662,62 @@ function apiFirstRunState() { return _firstRunState_(); }
  */
 function apiClaimSheet() {
   _markSetupDone_();
+  try { MSCRM.setSetting(_ssId_(), 'SETUP_COMPLETE', 'TRUE'); }
+  catch (e) {}
   try { MSCRM.setTabVisibilityForFirstRun(_ssId_(), false); }
   catch (e) {}
   _syncWelcome_();
+  try { buildMenu_(_settings_()); } catch (e) {}
   return _firstRunState_();
+}
+/**
+ * @function menuResetFirstRun
+ * @description Menu action (Maintenance, testing): after an explicit confirmation, disconnects ALL feeder spreadsheets (remembered feeder IDs forgotten, Settings feeder records cleared, brand-page import formulas cleared — feeder spreadsheets and their lead data untouched), clears this person's setup flag for this spreadsheet, shows only the Getting Started sheet, and rebuilds the setup-only first-run menu. Start fresh: the next open behaves as a first run so the new-owner / Already-mine choice can be tested again.
+ * @returns {void}
+ */
+function menuResetFirstRun() {
+  var ui = SpreadsheetApp.getUi();
+  var answer = ui.alert('Reset first-run (testing)?',
+    'This disconnects ALL feeder spreadsheets from this ' +
+    'spreadsheet, clears ALL your personal information in ' +
+    'Settings (name, email, phone, company, address, ' +
+    'website, brands, booking link, tagline, signature), and clears your personal setup flag, ' +
+    'so you can start fresh. The feeder spreadsheets ' +
+    'themselves and the lead data in them are not ' +
+    'deleted or changed \u2014 only the connection to ' +
+    'them is removed.\n\n' +
+    'The Getting Started sheet will show, every other ' +
+    'sheet will hide, and the menu will go back to Set up this spreadsheet\u2026 ' +
+    'only \u2014 exactly like a first run, so you can test ' +
+    'the new-owner / Already-mine choice again.\n\n' +
+    'Disconnect all feeders and reset first-run now?',
+    ui.ButtonSet.YES_NO);
+  if (answer !== ui.Button.YES) return;
+  _forgetFeeders_();
+  try { MSCRM.disconnectAllFeeders(_ssId_()); } catch (e) {}
+  // Personal information clears too: name, email, phone,
+  // company, address, website, brands, booking link, tagline,
+  // signature, password/credential-style keys — setup starts
+  // with nothing pre-filled. Structure/system settings stay.
+  try { MSCRM.clearPersonalSettings(_ssId_()); } catch (e) {}
+  try { _clearSetupDone_(); } catch (e) {}
+  // Stamp the spreadsheet itself setup-incomplete: menu staging
+  // and the on-open setup dialogue key off this as well as the
+  // per-person flag, so a stale/throwing flag read can never
+  // leave the feeder-only menu after a reset.
+  try { MSCRM.setSetting(_ssId_(), 'SETUP_COMPLETE', 'FALSE'); }
+  catch (e) {}
+  try { MSCRM.setTabVisibilityForFirstRun(_ssId_(), true); }
+  catch (e) {}
+  var settings = _settings_();
+  settings['SETUP_COMPLETE'] = 'FALSE';
+  try { buildMenu_(settings); } catch (e) {}
+  ui.alert('First-run reset. All feeder spreadsheets are ' +
+    'disconnected and this spreadsheet now behaves ' +
+    'as a first run for you: use CRM Menu \u2192 Set up ' +
+    'this spreadsheet\u2026 to test setup or claim it back with ' +
+    'Already mine. Feeder spreadsheets and their lead ' +
+    'data were not touched.');
 }
 /**
  * @function apiConnectFeeder
@@ -460,11 +727,20 @@ function apiClaimSheet() {
  * @returns {ConnectFeederResult} library connectFeeder result
  */
 function apiConnectFeeder(brand, url) {
-  return MSCRM.connectFeeder(_ssId_(), brand, url);
+  var res = MSCRM.connectFeeder(_ssId_(), brand, url);
+  if (res && res.ok) {
+    _rememberFeeder_(brand, res.url || url);
+    // A feeder now exists: the guide's duty is done and
+    // the full sorted menu replaces the feeder-only menu.
+    try { MSCRM.setTabVisibilityForFirstRun(_ssId_(), false); }
+    catch (e) {}
+    try { buildMenu_(_settings_()); } catch (e) {}
+  }
+  return res;
 }
 /**
  * @function apiCreateSheet
- * @description Dialogue pass-through: create a new feeder/working sheet from this template.
+ * @description Dialogue pass-through: create a new feeder/working spreadsheet from this template.
  * @param {SheetRole} role  'working' or 'feeder'
  * @param {string} name  new spreadsheet name
  * @param {CreateSheetOptions} [opts]  creation options (brands, feederBrand)
@@ -473,6 +749,15 @@ function apiConnectFeeder(brand, url) {
 function apiCreateSheet(role, name, opts) {
   var res = MSCRM.createSheetFromTemplate(_ssId_(), role, name, opts || {});
   if (res && res.id) _markSetupDone_(res.id);
+  if (role === 'feeder' && res && res.id) {
+    _rememberFeeder_((opts && opts.feederBrand) || '', res.id);
+    // First feeder created: Getting Started hides on this
+    // spreadsheet (guide duty done), sheets stay exposed,
+    // and the full sorted menu replaces the feeder-only menu.
+    try { MSCRM.setTabVisibilityForFirstRun(_ssId_(), false); }
+    catch (e) {}
+    try { buildMenu_(_settings_()); } catch (e) {}
+  }
   return res;
 }
 /**
@@ -590,13 +875,13 @@ function menuPrepareFeeder() {
 
 /**
  * @function menuPrepareWorking
- * @description Menu action (Maintenance): prepares the working sheet and points at the Dashboard Header Location table in Settings.
+ * @description Menu action (Maintenance): prepares the working spreadsheet and points at the Dashboard Header Location table in Settings.
  * @returns {void}
  */
 function menuPrepareWorking() {
   MSCRM.prepareWorking(_ssId_());
   SpreadsheetApp.getUi().alert(
-    'Working sheet prepared. Dashboard Header Location table ' +
+    'Working spreadsheet prepared. Dashboard Header Location table ' +
     'is in Settings at AD:AF.');
 }
 

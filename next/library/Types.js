@@ -63,7 +63,7 @@
  * @typedef {'working'|'feeder'} SheetRole
  */
 /**
- * Working-sheet blueprint: sheets every working sheet carries, plus
+ * Working-sheet blueprint: sheets every working spreadsheet carries, plus
  * one generated brand page per brand in the brand list.
  * @typedef {Object} WorkingBlueprint
  * @property {string[]} tabs sheet names ensured on setup/update
@@ -106,7 +106,7 @@
 /**
  * One Dashboard Header Location seed row:
  * [field, A1 location of its header, value direction].
- * Working sheet only; the owner edits it in Settings.
+ * Working spreadsheet only; the owner edits it in Settings.
  * @typedef {[string, string, string]} DashboardHeaderLocationRow
  */
 /**
@@ -158,7 +158,7 @@
  * @typedef {Object} SetupOptions
  * @property {string|string[]} [brands] brand list (comma-separated or array)
  * @property {string} [feederBrand] this feeder's brand (feeder role)
- * @property {string} [workingSheetUrl] working sheet URL (feeder role)
+ * @property {string} [workingSheetUrl] working spreadsheet URL (feeder role)
  * @property {boolean} [wipe] clear data to headers before setup
  */
 /**
@@ -176,6 +176,27 @@
  * @typedef {Object} CreateSheetOptions
  * @property {string|string[]} [brands] brand list for the new sheet
  * @property {string} [feederBrand] brand when creating a feeder
+ */
+/**
+ * Owner personal details from the Your details dialogue, saved
+ * into Settings for email sign-offs/placeholders. All optional;
+ * blank clears that setting.
+ * @typedef {Object} YourDetails
+ * @property {string} [fullName] USER_FULLNAME
+ * @property {string} [mobile] USER_MOBILE
+ * @property {string} [email] USER_EMAIL
+ * @property {string} [company] USER_COMPANY
+ * @property {string} [companyAddress] USER_COMPANY_ADDRESS
+ * @property {string} [companyPhone] USER_COMP_PHONE
+ * @property {string} [website] USER_WEBSITE
+ * @property {string} [bookingLink] BOOKING_LINK
+ * @property {string} [tagline] TAGLINE
+ */
+/**
+ * Result of saveYourDetails.
+ * @typedef {Object} SaveYourDetailsResult
+ * @property {boolean} ok saved (false when validation refused)
+ * @property {string} [message] why it was refused
  */
 /**
  * Result of runSetup.
@@ -284,7 +305,7 @@
  * @property {number} flagged leads in Flagged Leads
  */
 
-/* ---- Working sheet: brand pages, queue, save ---- */
+/* ---- Working spreadsheet: brand pages, queue, save ---- */
 
 /**
  * Result of connectFeeder. note carries the one-time Allow-access
@@ -295,6 +316,13 @@
  * @property {string} [url] feeder spreadsheet URL saved
  * @property {string} [note] instruction for the owner
  * @property {string} [message] why it could not connect
+ */
+/**
+ * Result of disconnectAllFeeders.
+ * @typedef {Object} DisconnectFeedersResult
+ * @property {boolean} ok
+ * @property {number} disconnected feeder URL records cleared
+ * @property {number} importsCleared brand-page IMPORTRANGEs cleared
  */
 /**
  * Result of regenerateBrandPages.

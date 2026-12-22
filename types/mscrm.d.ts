@@ -19,6 +19,7 @@ declare const MSCRM: {
   getHeaderMappingState: typeof getHeaderMappingState;
   getQueue: typeof getQueue;
   getSettings: typeof getSettings;
+  setSetting: typeof setSetting;
   handleBrandPageEdit: typeof handleBrandPageEdit;
   listAliases: typeof listAliases;
   prepareEmail: typeof prepareEmail;
@@ -33,4 +34,8 @@ declare const MSCRM: {
   updateToBlueprint: typeof updateToBlueprint;
   ensureWelcomeSheet: typeof ensureWelcomeSheet;
   setTabVisibilityForFirstRun: typeof setTabVisibilityForFirstRun;
+  hasConnectedFeeder: typeof hasConnectedFeeder;
+  disconnectAllFeeders: typeof disconnectAllFeeders;
+  clearPersonalSettings: typeof clearPersonalSettings;
+  saveYourDetails: typeof saveYourDetails;
 };

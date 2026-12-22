@@ -7,22 +7,25 @@ Deployment and live-testing remain Luke's gate.
 
 ## Shape
 
-- One template spreadsheet, copied for either role. A first-open
-  dialogue asks feeder or working sheet; the choice is stored in
+- One template spreadsheet, copied for either role. Setup never
+  asks which: a new setup is always the working spreadsheet, and
+  any spreadsheet created after it (CRM Menu → Add a feeder
+  spreadsheet… — create new or connect existing, one dialogue) is
+  assigned the feeder role automatically. The role is stored in
   Settings and only that role's code runs (shared library, separate
   feeder and working modules, no needless code).
 - Sheets in the working spreadsheet: brand pages, Settings, Action Dashboard, CRM,
-  CRM Sync. Feeder sheets: Lead Compiler, Already Added, lead category
+  CRM Sync. Feeder spreadsheets: Lead Compiler, Already Added, lead category
   (source) sheets, Field Map.
-- Create-menu items make new feeder or working sheets in one step
+- Create-menu items make new feeder or working spreadsheets in one step
   (a code-created bare spreadsheet cannot carry the bound script,
   HTML, or library pin).
 - Saved call outcomes live in one master CRM sheet in the working
   (salesperson) spreadsheet.
 
-## Feeder sheets (one per brand)
+## Feeder spreadsheets (one per brand)
 
-- Raw source sheets plus field mapping; no mapping on the working sheet.
+- Raw source sheets plus field mapping; no mapping on the working spreadsheet.
 - Field Map lives in the feeder: one mapping per source sheet. A new
   lead source means a new sheet plus mapping rows.
 - The lead compiler outputs standardized rows whose headers are
@@ -34,7 +37,7 @@ Deployment and live-testing remain Luke's gate.
   never reappears there. The compiler page therefore only ever
   shows fresh, untaken leads.
 - Taking a lead (Luke, Dec 14): ticking the brand-page checkbox
-  copies the lead into the working sheet's Action Dashboard, and
+  copies the lead into the working spreadsheet's Action Dashboard, and
   the lead is removed from the feeder's Lead Compiler and saved to
   the feeder's Already Added sheet — in full CRM form, Customer
   Number and all — as the back-end record. Because the removal is
@@ -46,18 +49,18 @@ Deployment and live-testing remain Luke's gate.
   row, and it flows through the brand page into the master CRM sheet.
   The brand follows the lead from its lead sheet, never picked by
   hand per lead.
-- Feeder setup stores the working sheet URL alongside the brand name
+- Feeder setup stores the working spreadsheet URL alongside the brand name
   in the feeder's Settings. The two sheets know each other both ways:
-  the working sheet holds feeder URLs per brand; the feeder holds its
-  working sheet URL and brand.
+  the working spreadsheet holds feeder URLs per brand; the feeder holds its
+  working spreadsheet URL and brand.
 
-## Brand pages (working sheet)
+## Brand pages (working spreadsheet)
 
 - Column A: checkbox to use the lead. Column B: used/saved status.
   C1 holds the IMPORTRANGE import formula pulling live from that
   brand's feeder Lead Compiler (live pull, settled Dec 12 over
   import-with-refresh).
-- A setup dialogue acquires the feeder sheet URL (auto-filled when
+- A setup dialogue acquires the feeder spreadsheet URL (auto-filled when
   the create menu makes the feeder); the URL is saved in Settings
   under the feeder's name. One-time Allow-access click per feeder.
 - Filter dropdown atop each brand sheet, by source and by unsaved.
@@ -112,21 +115,38 @@ Deployment and live-testing remain Luke's gate.
   setup dialogue offers "New owner" (transfer wipe before setup)
   or "Already mine" (record flag, change nothing). Never wipe
   silently; a properties failure is never first run.
-- Welcome sheet (Luke, Dec 22): first sheet, friendly first-setup
+- Getting Started sheet (Luke, Dec 22; renamed from Welcome
+  later that day): first sheet, friendly first-setup
   instructions and authorization explanation, visible/active
-  while first run is pending, hidden (not deleted) after setup,
-  seeded by blueprint so copies and existing sheets gain it
-  without a data wipe. While first run is pending only Welcome
-  is visible (all other sheets hidden); setup completion exposes
-  the role sheets and hides Welcome. Tutorials/FAQs live on
-  Welcome; CRM Menu → Show Welcome page unhides it on request
+  while first run is pending, seeded by blueprint so copies and
+  existing sheets gain it without a data wipe. While first run
+  is pending only Getting Started is visible (all other sheets hidden);
+  setup completion / Already-mine claim exposes the role sheets,
+  lands the user on the Action Dashboard, and Getting Started STAYS
+  visible as the guide until the first feeder spreadsheet is
+  added (CRM Menu → Add a feeder spreadsheet… — one dialogue,
+  create new or connect existing; until a feeder exists that,
+  CRM Menu → Your details… and Show Getting Started page are
+  the whole working menu; later feeders via CRM Menu →
+  Maintenance → Add a feeder spreadsheet…),
+  then hides (not deleted). Feeder IDs are also remembered per
+  person in UserProperties (working ID + brand) alongside the
+  shared Settings AB:AC record. Tutorials/FAQs live on
+  Getting Started; CRM Menu → Show Getting Started page unhides it on request
   (cell-click links are not native in Sheets, so the menu item
-  is the trigger). Flag present = visibility left as the owner
-  left it, Welcome hidden by default. Each Settings name cell
+  is the trigger). Flag present = other sheets' visibility left
+  as the owner left it; Getting Started visible until a feeder exists,
+  hidden after. Each Settings name cell
   links (rich-text internal link, #gid + range) to that setting's
-  section in the Welcome Settings guide; values untouched. If a
-  link will not jump while Welcome is hidden, Show Welcome page
-  first. See ADR 0006.
+  section in the Getting Started Settings guide; values untouched. If a
+  link will not jump while Getting Started is hidden, Show Getting Started page
+  first. On open, any content on the default Sheet1 is moved
+  into the Welcome sheet (appended below existing content under
+  a separator, verified by readback, formatting copied where
+  feasible) and Sheet1 is deleted; Welcome is seeded once with
+  the system overview + flow diagram, gridlines off. An existing
+  guide sheet named Welcome is renamed Getting Started in place
+  so content and Settings-guide links (gid) survive. See ADR 0006.
 
 ## Creation and updates
 
@@ -145,9 +165,9 @@ Deployment and live-testing remain Luke's gate.
   rules: code-generatable from consistent placeholders, live-text
   headlines, cross-client compatibility standard, per-brand
   affiliate links.
-- Storage options: (a) the working sheet's Template Links table
+- Storage options: (a) the working spreadsheet's Template Links table
   gains a Brand column (Brand | Key | Link | Subject) — Alfred's
-  recommendation, since sending happens from the working sheet;
+  recommendation, since sending happens from the working spreadsheet;
   (b) templates live in each feeder; (c) centrally in the Corporate
   Brands Master. Awaiting Luke's call.
 - Template titles/keys are the same across brands (Luke, Dec 14):

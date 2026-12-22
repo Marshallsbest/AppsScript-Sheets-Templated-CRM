@@ -146,7 +146,7 @@ var LIST_START_COL = 5; // E
 
 /**
  * @function ensureSettings
- * @description Creates/repairs the Settings sheet: Setting/Value/Copy? table seeded from SETTINGS_SEED, dropdown lists from column E (Brands column mirrored from USER_BRANDS), working-hours table (N:R), call-length table (T:U), Template Links headers (W:Z), Feeder URL table (AB:AC), Brand Industry Exclusions headers (AH:AI), and — on a working sheet only — the Dashboard Header Location table (AD:AF). Existing values are never overwritten; missing pieces only are seeded.
+ * @description Creates/repairs the Settings sheet: Setting/Value/Copy? table seeded from SETTINGS_SEED, dropdown lists from column E (Brands column mirrored from USER_BRANDS), working-hours table (N:R), call-length table (T:U), Template Links headers (W:Z), Feeder URL table (AB:AC), Brand Industry Exclusions headers (AH:AI), and — on a working spreadsheet only — the Dashboard Header Location table (AD:AF). Existing values are never overwritten; missing pieces only are seeded.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
  * @returns {GoogleAppsScript.Spreadsheet.Sheet} the Settings sheet
  */
@@ -292,6 +292,44 @@ function setSetting(spreadsheetId, key, value) {
   return true;
 }
 /**
+ * @function saveYourDetails
+ * @description Saves the owner's personal details (Your details dialogue) into Settings: full name, mobile, email, company, company address, company phone, website, booking link and tagline — the values email sign-offs and placeholders fill from. Light validation only: a non-blank email must look like an email address and a non-blank phone must contain at least seven digits; anything refused saves nothing. Blank fields clear their setting.
+ * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
+ * @param {YourDetails} details  personal details from the dialogue
+ * @returns {SaveYourDetailsResult} { ok } or { ok: false, message }
+ */
+function saveYourDetails(spreadsheetId, details) {
+  var d = details || {};
+  var email = _norm_(d.email);
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { ok: false,
+      message: 'That email address does not look complete ' +
+        '(it should look like you@example.com). Nothing saved.' };
+  }
+  var phones = [['mobile', _norm_(d.mobile)],
+    ['company phone', _norm_(d.companyPhone)]];
+  for (var i = 0; i < phones.length; i++) {
+    if (phones[i][1] &&
+        phones[i][1].replace(/\D/g, '').length < 7) {
+      return { ok: false,
+        message: 'That ' + phones[i][0] + ' number looks too ' +
+          'short. Nothing saved.' };
+    }
+  }
+  setSetting(spreadsheetId, 'USER_FULLNAME', _norm_(d.fullName));
+  setSetting(spreadsheetId, 'USER_MOBILE', _norm_(d.mobile));
+  setSetting(spreadsheetId, 'USER_EMAIL', email);
+  setSetting(spreadsheetId, 'USER_COMPANY', _norm_(d.company));
+  setSetting(spreadsheetId, 'USER_COMPANY_ADDRESS',
+    _norm_(d.companyAddress));
+  setSetting(spreadsheetId, 'USER_COMP_PHONE',
+    _norm_(d.companyPhone));
+  setSetting(spreadsheetId, 'USER_WEBSITE', _norm_(d.website));
+  setSetting(spreadsheetId, 'BOOKING_LINK', _norm_(d.bookingLink));
+  setSetting(spreadsheetId, 'TAGLINE', _norm_(d.tagline));
+  return { ok: true };
+}
+/**
  * @function _parseBrands_
  * @description Parses a brand list (comma-separated string or array) into a clean, de-duplicated list; first spelling wins, order preserved.
  * @param {string|string[]} brands  comma-separated brands or brand array
@@ -315,7 +353,7 @@ function _parseBrands_(brands) {
 }
 /**
  * @function getBrands
- * @description Returns the USER_BRANDS setting split into a clean brand list. This settings list is the single source of brands: entered at setup, extended as feeder sheets are added.
+ * @description Returns the USER_BRANDS setting split into a clean brand list. This settings list is the single source of brands: entered at setup, extended as feeder spreadsheets are added.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @returns {string[]} brand names, e.g. [Brand One, Brand Two]
  */
@@ -447,6 +485,19 @@ function getFeederUrl(spreadsheetId, brand) {
   return '';
 }
 /**
+ * @function hasConnectedFeeder
+ * @description True when Settings (AB:AC) records at least one feeder spreadsheet URL for this working spreadsheet. Getting Started stays visible as the guide until the first feeder exists, then hides.
+ * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
+ * @returns {boolean} whether a feeder is connected/created
+ */
+function hasConnectedFeeder(spreadsheetId) {
+  var ss = _ss_(spreadsheetId);
+  var sh = _sheet_(ss, SETTINGS_SHEET);
+  if (!sh || sh.getLastRow() < 2) return false;
+  var rows = sh.getRange(2, 28, sh.getLastRow() - 1, 2).getValues();
+  return rows.some(function (r) { return !!_norm_(r[1]); });
+}
+/**
  * @function setFeederUrl
  * @description Saves a brand feeder URL in Settings (AB:AC), updating the brand row or using the first empty row.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
@@ -470,6 +521,77 @@ function setFeederUrl(spreadsheetId, brand, url) {
   sh.getRange(firstEmpty || scanLast + 1, 28, 1, 2)
     .setValues([[brand, url]]);
   return true;
+}
+
+/**
+ * @function disconnectAllFeeders
+ * @description Disconnects every feeder from this working spreadsheet: clears the feeder URL records in Settings (AB:AC, headers kept) and clears brand-page C1 IMPORTRANGE import formulas that pointed at those feeders, leaving the brand page sheets and structure in place. The feeder spreadsheets themselves and the lead data in them are never touched.
+ * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
+ * @returns {DisconnectFeedersResult} { ok, disconnected, importsCleared }
+ */
+function disconnectAllFeeders(spreadsheetId) {
+  var ss = _ss_(spreadsheetId);
+  var sh = _sheet_(ss, SETTINGS_SHEET);
+  /** @type {string[]} */
+  var disconnected = [];
+  if (sh && sh.getLastRow() >= 2) {
+    var range = sh.getRange(2, 28, sh.getLastRow() - 1, 2);
+    range.getValues().forEach(function (r) {
+      if (_norm_(r[1])) disconnected.push(_norm_(r[1]));
+    });
+    range.clearContent();
+  }
+  var importsCleared = 0;
+  ss.getSheets().forEach(function (page) {
+    var cell = page.getRange(1, 3);
+    var formula = cell.getFormula() || '';
+    if (formula.indexOf('IMPORTRANGE') < 0) return;
+    var pointsAtFeeder = formula.indexOf('Lead Compiler') >= 0 ||
+      disconnected.some(function (url) {
+        return formula.indexOf(url) >= 0;
+      });
+    if (!pointsAtFeeder) return;
+    cell.clearContent();
+    importsCleared++;
+  });
+  return { ok: true, disconnected: disconnected.length,
+           importsCleared: importsCleared };
+}
+
+/**
+ * @function _isPersonalSettingKey_
+ * @description True for Settings keys holding the owner's personal information — name, email, phone, company, address, website, brands, booking link, tagline, signature, and any password/credential-style key an owner may have added. These clear on reset and on the new-owner wipe even when their Copy? box is ticked; structure, headers and system settings stay.
+ * @param {string} key  Settings key
+ * @returns {boolean} whether the key holds personal information
+ */
+function _isPersonalSettingKey_(key) {
+  var k = _norm_(key).toUpperCase();
+  var personal = ['USER_FULLNAME', 'USER_MOBILE', 'USER_EMAIL',
+    'USER_COMPANY', 'USER_COMPANY_ADDRESS', 'USER_COMP_PHONE',
+    'USER_WEBSITE', 'USER_BRANDS', 'USER_BRAND_COLOR',
+    'BOOKING_LINK', 'TAGLINE'];
+  if (personal.indexOf(k) >= 0) return true;
+  return /^(USER_|.*(PASSWORD|PASSWD|CREDENTIAL|SECRET|TOKEN|SIGNATURE|EMAIL|PHONE|MOBILE|FULLNAME|COMPANY|ADDRESS|WEBSITE|BOOKING))/.test(k);
+}
+/**
+ * @function clearPersonalSettings
+ * @description Clears every personal-information value in Settings (name, email, phone, company, address, website, brands, booking link, tagline, signature, password/credential-style keys), leaving keys, structure, headers and system settings in place. Called by first-run reset so setup starts with no personal information pre-filled.
+ * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
+ * @returns {{ok: boolean, cleared: string[]}} keys whose values were cleared
+ */
+function clearPersonalSettings(spreadsheetId) {
+  var ss = _ss_(spreadsheetId);
+  var settings = _sheet_(ss, SETTINGS_SHEET);
+  /** @type {string[]} */
+  var cleared = [];
+  if (settings) {
+    _rows_(settings).forEach(function (r, i) {
+      if (!_isPersonalSettingKey_(String(r[0] || ''))) return;
+      (/** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (settings)).getRange(i + 2, 2).clearContent();
+      cleared.push(_norm_(r[0]));
+    });
+  }
+  return { ok: true, cleared: cleared };
 }
 
 /* ---------------- Authorization ----------------
@@ -505,6 +627,7 @@ function authorizeScopes(spreadsheetId) {
  * @returns {WorkingBlueprint|FeederBlueprint} the blueprint that was applied
  */
 function applyBlueprint(ss, role) {
+  _migrateSheetNames_(ss);
   ensureSettings(ss);
   var bp = BLUEPRINTS[role];
   if (!bp) throw new Error('Unknown role: ' + role);
@@ -531,15 +654,15 @@ function updateToBlueprint(spreadsheetId) {
 
 /**
  * @function _settingHelpRows_
- * @description Welcome-sheet rows for the Settings guide: one headed section per setting explaining what it does and how to fill it, in SETTINGS_SEED order.
- * @returns {string[][]} single-column rows to append to Welcome
+ * @description Getting Started-sheet rows for the Settings guide: one headed section per setting explaining what it does and how to fill it, in SETTINGS_SEED order.
+ * @returns {string[][]} single-column rows to append to Getting Started
  */
 function _settingHelpRows_() {
   /** @type {string[][]} */
   var rows = [[''], ['SETTINGS GUIDE'],
     ['Every setting name on the Settings sheet links here. ' +
      'If a link does not jump while this page is hidden, use ' +
-     'CRM Menu \u2192 Show Welcome page first, then click ' +
+     'CRM Menu \u2192 Show Getting Started page first, then click ' +
      'the setting name again.']];
   SETTINGS_SEED.forEach(function (seed) {
     rows.push(['']);
@@ -550,15 +673,16 @@ function _settingHelpRows_() {
 }
 /**
  * @function linkSettingsToWelcome_
- * @description Ensures the Welcome Settings guide exists, then makes each Settings name cell a rich-text internal link (#gid + range) to its Welcome section. Setting values are never touched.
+ * @description Ensures the Getting Started Settings guide exists, then makes each Settings name cell a rich-text internal link (#gid + range) to its Getting Started section. Setting values are never touched.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
  * @returns {void}
  */
 function linkSettingsToWelcome_(ss) {
-  var welcome = _sheet_(ss, 'Welcome');
+  _migrateSheetNames_(ss);
+  var welcome = _sheet_(ss, GETTING_STARTED_SHEET);
   if (!welcome) {
     ensureWelcomeSheet(ss.getId(), true);
-    welcome = _sheet_(ss, 'Welcome');
+    welcome = _sheet_(ss, GETTING_STARTED_SHEET);
   }
   if (!welcome) return;
   var settings = _sheet_(ss, SETTINGS_SHEET);
@@ -569,7 +693,8 @@ function linkSettingsToWelcome_(ss) {
   var wRows = _rows_(welcome);
   wRows.forEach(function (r, i) {
     var m = _norm_(r[0]).match(/^SETTING: (.+)$/);
-    if (m) anchors[m[1]] = i + 1;
+    // _rows_ starts at sheet row 2, so index i is row i + 2.
+    if (m) anchors[m[1]] = i + 2;
   });
   var gid = welcome.getSheetId();
   var settingsSheet = settings;
@@ -585,26 +710,441 @@ function linkSettingsToWelcome_(ss) {
 }
 
 /**
+ * @function _welcomeIntroRows_
+ * @description Getting Started intro block seeded under the subtitle: read-all-four-steps instruction, plain-English overview of how the whole system works, working vs feeder definitions, and a text line-map showing feeder spreadsheets feeding the one working spreadsheet.
+ * @returns {string[][]} single-column intro rows
+ */
+function _welcomeIntroRows_() {
+  return [
+    ['Read all four steps before beginning Step 1.'],
+    ['The setup dialogue will ask what this spreadsheet is ' +
+     'and which brands you work. Reading the four steps ' +
+     'first gives you the context for those choices, so ' +
+     'nothing in the dialogue is a surprise.'],
+    [''],
+    ['HOW THE SYSTEM WORKS'],
+    ['You have one working spreadsheet — your calling desk. ' +
+     'Each brand you work also has its own feeder ' +
+     'spreadsheet, which collects that brand\u2019s raw leads. ' +
+     'The feeder\u2019s compiler standardises those leads into ' +
+     'one common shape, and they appear live on that ' +
+     'brand\u2019s page in your working spreadsheet. Tick a ' +
+     'lead there and it moves into your Action Dashboard ' +
+     'call queue; you call from the sidebar, save the ' +
+     'outcome, and it is filed in the master CRM sheet with ' +
+     'follow-ups booked for you. Emails use that brand\u2019s ' +
+     'templates, sent from that brand\u2019s address.'],
+    ['Working spreadsheet: the one you call from — brand ' +
+     'pages, Action Dashboard queue, master CRM, Settings. ' +
+     'One per salesperson. Example: this spreadsheet, if ' +
+     'it is your main calling desk.'],
+    ['Feeder spreadsheet: collects raw leads for one brand ' +
+     'only — source sheets you paste leads into, a Field ' +
+     'Map matching their headers, and a Lead Compiler. ' +
+     'One per brand. Example: a spreadsheet holding only ' +
+     'one brand\u2019s trade-show and website leads.'],
+    [''],
+    ['THE FLOW — feeders feed the working spreadsheet'],
+    ['[Brand 1 feeder] --compiled leads--+'],
+    ['[Brand 2 feeder] --compiled leads--+--> [Brand pages ' +
+     'in your working spreadsheet]'],
+    ['[Brand 3 feeder] --compiled leads--+'],
+    ['                                          |'],
+    ['                                   tick a lead'],
+    ['                                          v'],
+    ['[Master CRM] <--save outcome-- [Call] <-- ' +
+     '[Action Dashboard queue]'],
+    ['[Action Dashboard] --Send a brand email--> ' +
+     '[Lead\u2019s inbox]'],
+    ['']
+  ];
+}
+/**
+ * @function _ensureWelcomeIntro_
+ * @description Migrates an existing Getting Started sheet seeded before the intro block existed: inserts the intro under the subtitle only where the old seed wording still matches exactly (title, subtitle, blank row, STEP 1 in place, no intro yet). Owner-edited sheets are left alone. Returns true when rows were inserted, so callers can recompute Settings-guide link ranges that shifted.
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} sh  the Getting Started sheet
+ * @returns {boolean} true when the intro was inserted
+ */
+function _ensureWelcomeIntro_(sh) {
+  var hasIntro = _rows_(sh).some(function (r) {
+    return _norm_(r[0]).indexOf(
+      'Read all four steps before beginning Step 1') === 0;
+  });
+  if (hasIntro) return false;
+  var oldSeed = _norm_(sh.getRange(1, 1).getValue()) ===
+      'Welcome to your CRM' &&
+    ['Start here \u2014 two minutes and this sheet is yours.',
+     'Start here \u2014 two minutes and this spreadsheet ' +
+     'is yours.'].indexOf(
+      _norm_(sh.getRange(2, 1).getValue())) >= 0 &&
+    !_norm_(sh.getRange(3, 1).getValue()) &&
+    _norm_(sh.getRange(4, 1).getValue()) ===
+      'STEP 1 \u2014 Open the setup dialogue';
+  if (!oldSeed) return false;
+  var intro = _welcomeIntroRows_();
+  sh.insertRowsAfter(2, intro.length);
+  sh.getRange(3, 1, intro.length, 1).setValues(intro);
+  sh.getRange(3, 1, intro.length, 1).setWrap(true);
+  sh.setColumnWidth(1, 720);
+  return true;
+}
+/**
+ * @function _boldWelcomeTitles_
+ * @description Formatting pass for the Getting Started sheet: bolds every title by content (not row number) — the page title, the read-all-four-steps instruction, intro headings, STEP titles, TUTORIALS & FAQs, each FAQ question (rich text, answer stays normal), SETTINGS GUIDE and each SETTING: name; the text line-map is set in a monospace font so its arrows line up. Text is never changed; two seeded body lines an earlier seed bolded by wrong row number are set back to normal.
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} sh  the Getting Started sheet
+ * @returns {void}
+ */
+function _boldWelcomeTitles_(sh) {
+  if (_norm_(sh.getRange(1, 1).getValue()) ===
+      'Welcome to your CRM') {
+    sh.getRange(1, 1).setFontWeight('bold');
+  }
+  var inFaq = false;
+  _rows_(sh).forEach(function (r, i) {
+    var text = _norm_(r[0]);
+    if (!text) return;
+    var row = i + 2;
+    if (text === 'TUTORIALS & FAQs') inFaq = true;
+    if (text === 'SETTINGS GUIDE') inFaq = false;
+    var isTitle = /^STEP \d+ \u2014/.test(text) ||
+      text.indexOf('Read all four steps before beginning') === 0 ||
+      text === 'HOW THE SYSTEM WORKS' ||
+      text.indexOf('THE FLOW \u2014') === 0 ||
+      text === 'TUTORIALS & FAQs' ||
+      text === 'SETTINGS GUIDE' ||
+      /^SETTING: /.test(text) ||
+      text.indexOf('Guides and source') === 0;
+    if (isTitle) {
+      sh.getRange(row, 1).setFontWeight('bold');
+      return;
+    }
+    if (/^\[/.test(text) || /^[\s|v]+$/.test(text) ||
+        text.indexOf('tick a lead') >= 0) {
+      // Text line-map: monospace so the arrows line up.
+      sh.getRange(row, 1).setFontFamily('Courier New');
+      sh.getRange(row, 1).setWrap(false);
+      return;
+    }
+    if (text.indexOf('Example: your main calling sheet') === 0 ||
+        text.indexOf('You do not choose a role') === 0 ||
+        text.indexOf('After setup this page') === 0) {
+      sh.getRange(row, 1).setFontWeight('normal');
+      return;
+    }
+    if (inFaq) {
+      var q = text.indexOf('?');
+      if (q > 0) {
+        var style = SpreadsheetApp.newTextStyle()
+          .setBold(true).build();
+        var rich = SpreadsheetApp.newRichTextValue()
+          .setText(text)
+          .setTextStyle(0, q + 1, style)
+          .build();
+        sh.getRange(row, 1).setRichTextValue(rich);
+      }
+    }
+  });
+}
+
+/**
+ * @function _isGuideSheet_
+ * @description True when a sheet carries the seeded guide content (title, steps, or Settings guide), so the rename migration only renames the system's own guide sheet, never an owner's unrelated sheet that happens to share the old name.
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} sh  sheet to inspect
+ * @returns {boolean} whether it is the seeded guide
+ */
+function _isGuideSheet_(sh) {
+  if (_norm_(sh.getRange(1, 1).getValue()) ===
+      'Welcome to your CRM') return true;
+  return _rows_(sh).some(function (r) {
+    var text = _norm_(r[0]);
+    return text === 'SETTINGS GUIDE' ||
+      text.indexOf('STEP 1 \u2014') === 0 ||
+      text.indexOf('Read all four steps before beginning') === 0;
+  });
+}
+/**
+ * @function _welcomeOverviewRows_
+ * @description Welcome-sheet overview seeded above any moved Sheet1 content: a presentable, easy-to-follow description of what the system does, working vs feeder definitions, and the text line-map (mind map) showing feeder spreadsheets feeding the one working spreadsheet. The HOW THIS SYSTEM WORKS heading is the once-only marker.
+ * @returns {string[][]} single-column overview rows
+ */
+function _welcomeOverviewRows_() {
+  return [
+    ['Welcome'],
+    ['This sheet describes what your CRM does. ' +
+     'The Getting Started sheet walks you through setting ' +
+     'it up, step by step.'],
+    [''],
+    ['HOW THIS SYSTEM WORKS'],
+    ['You have one working spreadsheet — your calling desk. ' +
+     'Each brand you work also has its own feeder ' +
+     'spreadsheet, which collects that brand\u2019s raw leads. ' +
+     'The feeder\u2019s compiler standardises those leads into ' +
+     'one common shape, and they appear live on that ' +
+     'brand\u2019s page in your working spreadsheet. Tick a ' +
+     'lead there and it moves into your Action Dashboard ' +
+     'call queue; you call from the sidebar, save the ' +
+     'outcome, and it is filed in the master CRM sheet with ' +
+     'follow-ups booked for you. Emails use that brand\u2019s ' +
+     'templates, sent from that brand\u2019s address.'],
+    ['Working spreadsheet: the one you call from — brand ' +
+     'pages, Action Dashboard queue, master CRM, Settings. ' +
+     'One per salesperson.'],
+    ['Feeder spreadsheet: collects raw leads for one brand ' +
+     'only — source sheets you paste leads into, a Field ' +
+     'Map matching their headers, and a Lead Compiler. ' +
+     'One per brand.'],
+    [''],
+    ['THE FLOW — feeders feed the working spreadsheet'],
+    ['[Brand 1 feeder] --compiled leads--+'],
+    ['[Brand 2 feeder] --compiled leads--+--> [Brand pages ' +
+     'in your working spreadsheet]'],
+    ['[Brand 3 feeder] --compiled leads--+'],
+    ['                                          |'],
+    ['                                   tick a lead'],
+    ['                                          v'],
+    ['[Master CRM] <--save outcome-- [Call] <-- ' +
+     '[Action Dashboard queue]'],
+    ['[Action Dashboard] --Send a brand email--> ' +
+     '[Lead\u2019s inbox]'],
+    [''],
+    ['New here? CRM Menu \u2192 Show Getting Started page ' +
+     'walks the setup in four steps.'],
+    ['']
+  ];
+}
+/**
+ * @function _ensureWelcomeOverview_
+ * @description Seeds the system overview + flow diagram at the top of the Welcome sheet exactly once (marker heading check), pushing any existing or moved content below it untouched. Titles bold, diagram monospace, text wrapped, gridlines off.
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} welcome  the Welcome sheet
+ * @returns {void}
+ */
+function _ensureWelcomeOverview_(welcome) {
+  try { welcome.setHiddenGridlines(true); } catch (e) {}
+  // Presentable page layout every pass, not only when seeding:
+  // one wide wrapped column A (Luke, Dec 22).
+  try { welcome.setColumnWidth(1, 720); } catch (e) {}
+  var hasOverview = _rows_(welcome).some(function (r) {
+    return _norm_(r[0]) === 'HOW THIS SYSTEM WORKS';
+  }) || _norm_(welcome.getRange(1, 1).getValue()) ===
+    'HOW THIS SYSTEM WORKS';
+  if (hasOverview) return;
+  var rows = _welcomeOverviewRows_();
+  if (welcome.getLastRow() > 0) {
+    welcome.insertRowsBefore(1, rows.length);
+  }
+  welcome.getRange(1, 1, rows.length, 1).setValues(rows);
+  welcome.getRange(1, 1, rows.length, 1).setWrap(true);
+  welcome.setColumnWidth(1, 720);
+  welcome.getRange(1, 1).setFontSize(20).setFontWeight('bold');
+  rows.forEach(function (r, i) {
+    var text = _norm_(r[0]);
+    if (text === 'HOW THIS SYSTEM WORKS' ||
+        text.indexOf('THE FLOW \u2014') === 0) {
+      welcome.getRange(i + 1, 1).setFontWeight('bold');
+    }
+    if (/^\[/.test(text) || /^[\s|v]+$/.test(text) ||
+        text.indexOf('tick a lead') >= 0) {
+      welcome.getRange(i + 1, 1).setFontFamily('Courier New');
+      welcome.getRange(i + 1, 1).setWrap(false);
+    }
+  });
+}
+/**
+ * @function _moveSheet1ToWelcome_
+ * @description Moves everything on the default Sheet1 into the Welcome sheet (Luke, Dec 22): values and formulas, with formatting copied where the API allows, appended below any existing Welcome content under a separator so nothing is overwritten. The copy is read back and verified cell for cell before Sheet1 is deleted; on any mismatch Sheet1 is left in place. An empty Sheet1 is simply renamed (no Welcome yet) or deleted (Welcome exists). No Sheet1 is a no-op.
+ * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
+ * @returns {GoogleAppsScript.Spreadsheet.Sheet} the Welcome sheet
+ */
+function _moveSheet1ToWelcome_(ss) {
+  var welcome = _sheet_(ss, WELCOME_SHEET);
+  var sheet1 = _sheet_(ss, 'Sheet1');
+  if (!sheet1) {
+    if (!welcome) {
+      var guide = _sheet_(ss, GETTING_STARTED_SHEET);
+      welcome = ss.insertSheet(WELCOME_SHEET, guide ? 1 : 0);
+    }
+    return welcome;
+  }
+  var lastRow = sheet1.getLastRow();
+  var lastCol = sheet1.getLastColumn();
+  if (lastRow === 0 || lastCol === 0) {
+    if (!welcome) {
+      sheet1.setName(WELCOME_SHEET);
+      return sheet1;
+    }
+    ss.deleteSheet(sheet1);
+    return welcome;
+  }
+  if (!welcome) {
+    var guideSheet = _sheet_(ss, GETTING_STARTED_SHEET);
+    welcome = ss.insertSheet(WELCOME_SHEET, guideSheet ? 1 : 0);
+  }
+  var source = sheet1.getRange(1, 1, lastRow, lastCol);
+  var values = source.getValues();
+  var formulas = source.getFormulas();
+  /** @type {Array<Array<*>>} */
+  var merged = values.map(function (row, r) {
+    return row.map(function (v, c) {
+      return formulas[r][c] ? formulas[r][c] : v;
+    });
+  });
+  var startRow = welcome.getLastRow() + 1;
+  if (startRow > 1) {
+    // Existing Welcome content stays; moved content appends
+    // below a clear separator, never overwriting.
+    welcome.getRange(startRow + 1, 1)
+      .setValue('\u2014 Moved from Sheet1 \u2014')
+      .setFontWeight('bold');
+    startRow = startRow + 2;
+  }
+  if (welcome.getMaxRows() < startRow + lastRow - 1) {
+    welcome.insertRowsAfter(welcome.getMaxRows(),
+      startRow + lastRow - 1 - welcome.getMaxRows());
+  }
+  if (welcome.getMaxColumns() < lastCol) {
+    welcome.insertColumnsAfter(welcome.getMaxColumns(),
+      lastCol - welcome.getMaxColumns());
+  }
+  var dest = welcome.getRange(startRow, 1, lastRow, lastCol);
+  dest.setValues(merged);
+  // Formatting where feasible; each attribute guarded so an
+  // unsupported one never blocks the move.
+  var formatPairs = [
+    ['getFontWeights', 'setFontWeights'],
+    ['getFontSizes', 'setFontSizes'],
+    ['getFontFamilies', 'setFontFamilies'],
+    ['getBackgrounds', 'setBackgrounds'],
+    ['getNumberFormats', 'setNumberFormats'],
+    ['getWraps', 'setWraps'],
+    ['getHorizontalAlignments', 'setHorizontalAlignments']
+  ];
+  formatPairs.forEach(function (pair) {
+    try {
+      var getter = /** @type {Object.<string,*>} */ (source)[pair[0]];
+      var setter = /** @type {Object.<string,*>} */ (dest)[pair[1]];
+      if (getter && setter) {
+        setter.call(dest, getter.call(source));
+      }
+    } catch (e) {}
+  });
+  // Verify readback cell for cell before deleting Sheet1.
+  var backValues = dest.getValues();
+  var backFormulas = dest.getFormulas();
+  for (var r = 0; r < lastRow; r++) {
+    for (var c = 0; c < lastCol; c++) {
+      var expected = merged[r][c];
+      var actual = backFormulas[r][c] ?
+        backFormulas[r][c] : backValues[r][c];
+      var same = String(expected === null ||
+          expected === undefined ? '' : expected) ===
+        String(actual === null || actual === undefined ?
+          '' : actual);
+      if (!same) {
+        // Copy did not verify: keep Sheet1, lose nothing.
+        return welcome;
+      }
+    }
+  }
+  ss.deleteSheet(sheet1);
+  return welcome;
+}
+/**
+ * @function _reflowWelcomeContent_
+ * @description Reflows Welcome content squished into narrow side columns (moved Sheet1 prose sat in columns B/C, Luke Dec 22) back into the wide wrapped column A starting at the left: any row with an empty column A and text in B onward joins into A and the side cells clear. Renovaré branding is stripped from Welcome text (brand-agnostic: "CRM Sales Lead System"). All other moved text is preserved.
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} welcome  the Welcome sheet
+ * @returns {void}
+ */
+function _reflowWelcomeContent_(welcome) {
+  try { welcome.setHiddenGridlines(true); } catch (e) {}
+  try { welcome.setColumnWidth(1, 720); } catch (e) {}
+  var lastRow = welcome.getLastRow();
+  var lastCol = welcome.getLastColumn();
+  if (lastRow === 0) return;
+  var range = welcome.getRange(1, 1, lastRow, Math.max(lastCol, 1));
+  var values = range.getValues();
+  var formulas = range.getFormulas();
+  values.forEach(function (row, r) {
+    row.forEach(function (v, c) {
+      if (formulas[r][c]) row[c] = formulas[r][c];
+    });
+  });
+  /** @param {*} v @returns {*} */
+  var stripBrand = function (v) {
+    return typeof v === 'string' ?
+      v.replace(/Renovar[éèe]\s+/g, '')
+        .replace(/Renovar[éèe]/g, '') : v;
+  };
+  var changed = false;
+  values.forEach(function (row, r) {
+    for (var c = 0; c < row.length; c++) {
+      var stripped = stripBrand(row[c]);
+      if (stripped !== row[c]) { row[c] = stripped; changed = true; }
+    }
+    var aEmpty = row[0] === '' || row[0] === null ||
+      row[0] === undefined;
+    var side = row.slice(1).filter(function (v) {
+      return v !== '' && v !== null && v !== undefined;
+    });
+    var sideFormula = formulas[r].slice(1).some(function (f) {
+      return !!f;
+    });
+    if (aEmpty && side.length && !sideFormula) {
+      row[0] = side.map(String).join(' ');
+      for (var k = 1; k < row.length; k++) row[k] = '';
+      changed = true;
+    }
+  });
+  if (changed) range.setValues(values);
+  welcome.getRange(1, 1, lastRow, 1).setWrap(true);
+  values.forEach(function (row, r) {
+    if (/CRM Sales Lead System/.test(String(row[0]))) {
+      welcome.getRange(r + 1, 1).setFontWeight('bold')
+        .setFontSize(16);
+    }
+  });
+}
+/**
+ * @function _migrateSheetNames_
+ * @description Sheet-name migration (Luke, Dec 22): the guide sheet formerly named Welcome becomes Getting Started, renamed in place so content and sheet ID (gid) survive and Settings-guide links keep working. The default Sheet1's content is then moved into the Welcome sheet (appended under a separator when Welcome already has content, verified by readback) and Sheet1 deleted; Welcome is seeded once with the system overview + flow diagram, gridlines off. Guards: an existing Getting Started is left alone; a Welcome sheet without guide content is never renamed as the guide; moved content never overwrites existing Welcome content; an unverified copy leaves Sheet1 in place.
+ * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
+ * @returns {void}
+ */
+function _migrateSheetNames_(ss) {
+  var guide = _sheet_(ss, GETTING_STARTED_SHEET);
+  var welcome = _sheet_(ss, WELCOME_SHEET);
+  if (!guide && welcome && _isGuideSheet_(welcome)) {
+    welcome.setName(GETTING_STARTED_SHEET);
+    guide = welcome;
+    welcome = null;
+  }
+  welcome = _moveSheet1ToWelcome_(ss);
+  _ensureWelcomeOverview_(welcome);
+  _reflowWelcomeContent_(welcome);
+}
+/**
  * @function ensureWelcomeSheet
- * @description Ensures the Welcome landing sheet exists as the first sheet, seeded with friendly first-setup instructions when newly created (existing content is never overwritten), and shows/activates or hides it. Welcome is a resource: hidden after setup, never deleted, unhide any time.
+ * @description Ensures the Getting Started landing sheet exists as the first sheet, seeded with friendly first-setup instructions when newly created (existing content is never overwritten), and shows/activates or hides it. Getting Started is a resource: hidden after setup, never deleted, unhide any time.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
- * @param {boolean} visible  true on first run for this person, false once set up
+ * @param {boolean} visible  true while Getting Started should show (first run, or guide until first feeder), false to hide it
+ * @param {boolean} [activate]  land the user on Getting Started (default true when showing)
  * @returns {OkResult} { ok }
  */
-function ensureWelcomeSheet(spreadsheetId, visible) {
+function ensureWelcomeSheet(spreadsheetId, visible, activate) {
   var ss = _ss_(spreadsheetId);
-  var sh = _sheet_(ss, 'Welcome');
+  _migrateSheetNames_(ss);
+  var sh = _sheet_(ss, GETTING_STARTED_SHEET);
   var isNew = !sh;
-  if (isNew) sh = ss.insertSheet('Welcome', 0);
+  if (isNew) sh = ss.insertSheet(GETTING_STARTED_SHEET, 0);
   sh = /** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (sh);
   if (isNew || !_norm_(sh.getRange(1, 1).getValue())) {
     var rows = [
       ['Welcome to your CRM'],
-      ['Start here — two minutes and this sheet is yours.'],
-      [''],
+      ['Start here — two minutes and this spreadsheet is yours.']
+    ].concat(_welcomeIntroRows_()).concat([
       ['STEP 1 — Open the setup dialogue'],
       ['Click CRM Menu (in the menu bar above) \u2192 ' +
-       'Set up this sheet\u2026'],
+       'Set up this spreadsheet\u2026 Until setup is done, that ' +
+       'is the only thing in the menu.'],
       ['Google cannot open that dialogue by itself the very ' +
        'first time, which is why this page is here.'],
       [''],
@@ -615,36 +1155,53 @@ function ensureWelcomeSheet(spreadsheetId, visible) {
        'send your template emails, and book follow-ups under ' +
        'your own account. Nothing runs until you approve it.'],
       [''],
-      ['STEP 3 — Tell it what this sheet is'],
-      ['Example: your main calling sheet is a working sheet. ' +
-       'A sheet collecting raw leads for one brand is a ' +
-       'feeder sheet.'],
-      ['If this sheet came from someone else, choose ' +
+      ['STEP 3 — This is your working spreadsheet'],
+      ['You do not choose a role: a new setup is always your ' +
+       'working spreadsheet, your calling desk. Feeder ' +
+       'spreadsheets (one per brand, collecting raw leads) ' +
+       'are created for you later from CRM Menu \u2192 ' +
+       'Add a feeder spreadsheet\u2026.'],
+      ['If this spreadsheet came from someone else, choose ' +
        '"New owner" in the dialogue: their leads and personal ' +
        'details are wiped first, structure and headers stay. ' +
        'If it is already yours, choose "Already mine" and ' +
        'nothing is changed.'],
       [''],
       ['STEP 4 — Add your brands and details'],
-      ['Enter the brands you work and your contact details. ' +
-       'Everything lives in Settings and can be changed later ' +
-       'with checkboxes and dropdowns — no code needed.'],
+      ['Enter the brands you work. When setup finishes, the ' +
+       'Your details dialogue opens by itself — fill in your ' +
+       'name, phone, email and company details there so your ' +
+       'template emails sign off correctly, then the Add a ' +
+       'feeder spreadsheet dialogue opens so you can make ' +
+       'your first feeder. Skipping either is fine: both are ' +
+       'in the menu later (CRM Menu \u2192 Your details\u2026 ' +
+       'and CRM Menu \u2192 Add a feeder spreadsheet\u2026). ' +
+       'Everything lives in Settings and can be changed later.'],
       [''],
-      ['After setup this page hides itself. It is not deleted: ' +
-       'right-click any sheet \u2192 Unhide sheet \u2192 Welcome ' +
-       'brings it back whenever you want it.'],
+      ['After setup this page stays visible as your guide ' +
+       'until your first feeder spreadsheet exists. Until then ' +
+       'the menu offers only that job: CRM Menu \u2192 Add a ' +
+       'feeder spreadsheet\u2026 (one dialogue: create a new ' +
+       'feeder, or connect one you already have) and CRM Menu ' +
+       '\u2192 Your details\u2026. Once a feeder exists the ' +
+       'full menu appears, this page hides itself, and more ' +
+       'feeders are added later with CRM Menu \u2192 ' +
+       'Maintenance \u2192 Add a feeder spreadsheet\u2026. It ' +
+       'is not deleted: CRM Menu \u2192 Show Getting Started ' +
+       'page brings it back whenever you want it.'],
       [''],
       [''],
       ['TUTORIALS & FAQs'],
       ['How do I add leads? Paste them into a feeder source ' +
        'sheet with whatever headers they arrived with, tick ' +
-       'Import?, then CRM Menu \u2192 Compile leads. Unmatched ' +
+       'Import?, then on that feeder spreadsheet use ' +
+       'CRM Menu \u2192 Compile leads. Unmatched ' +
        'headers open the mapping dialogue; unknown fields ' +
        'become new CRM fields, nothing is dropped.'],
       ['How do I work a lead? Tick its checkbox on the brand ' +
        'page; it moves to the Action Dashboard call queue and ' +
-       'the feeder Already Added record. Open the calling ' +
-       'sidebar, call, save the outcome — follow-ups book ' +
+       'the feeder Already Added record. CRM Menu \u2192 Open ' +
+       'calling sidebar, call, save the outcome — follow-ups book ' +
        'themselves into Calendar and Tasks.'],
       ['How do emails work? CRM Menu \u2192 Send a brand ' +
        'email\u2026 shows the exact template with a live ' +
@@ -655,22 +1212,199 @@ function ensureWelcomeSheet(spreadsheetId, visible) {
        'links and exclusions — checkboxes and dropdowns, ' +
        'no code.'],
       ['Can I see this page again? CRM Menu \u2192 Show ' +
-       'Welcome page, any time.'],
+       'Getting Started page, any time.'],
       [''],
       ['Guides and source (public, brand-agnostic):'],
       ['=HYPERLINK("https://github.com/Marshallsbest/' +
        'AppsScript-Sheets-Templated-CRM","Open the project guide")']
-    ];
+    ]);
     rows = rows.concat(_settingHelpRows_());
     sh.getRange(1, 1, rows.length, 1).setValues(rows);
     sh.setColumnWidth(1, 720);
     sh.getRange(1, 1, rows.length, 1).setWrap(true);
     sh.getRange(1, 1).setFontSize(20).setFontWeight('bold');
-    var welcome = sh;
-    [4, 8, 12, 18].forEach(function (r) {
-      welcome.getRange(r, 1).setFontWeight('bold');
-    });
   }
+  // Intro migration: existing Getting Started sheets seeded before
+  // the intro existed gain it under the subtitle (old seed
+  // wording only; owner edits preserved). Inserting rows
+  // shifts the Settings guide, so recompute the Settings
+  // name links against the new Getting Started rows.
+  if (_ensureWelcomeIntro_(sh)) {
+    try { linkSettingsToWelcome_(ss); } catch (e) {}
+  }
+  // Instruction wording update: replace the old seeded Step 1
+  // line only where it still matches the seed exactly; a cell
+  // the owner edited is never overwritten.
+  var oldStep1 = 'Click CRM Menu (in the menu bar above) ' +
+    '\u2192 Set up this spreadsheet\u2026';
+  var welcomeSheet = sh;
+  _rows_(welcomeSheet).forEach(function (r, i) {
+    if (_norm_(r[0]) === oldStep1) {
+      welcomeSheet.getRange(i + 2, 1).setValue(oldStep1 +
+        ' Until setup is done, that is the only thing in ' +
+        'the menu.');
+    }
+  });
+  // Both seeded variants: the original said "right-click any
+  // tab", the terminology sweep made it "any sheet".
+  var oldHideNotes = [
+    'After setup this page hides itself. ' +
+      'It is not deleted: right-click any sheet \u2192 Unhide ' +
+      'sheet \u2192 Welcome brings it back whenever you ' +
+      'want it.',
+    'After setup this page hides itself. ' +
+      'It is not deleted: right-click any tab \u2192 Unhide ' +
+      'sheet \u2192 Welcome brings it back whenever you ' +
+      'want it.',
+    'After setup this page stays visible as your guide ' +
+      'until your first feeder spreadsheet exists: create ' +
+      'one with CRM Menu \u2192 Create new feeder ' +
+      'sheet\u2026 and this page then hides itself. It is ' +
+      'not deleted: CRM Menu \u2192 Show Welcome page ' +
+      'brings it back whenever you want it.',
+    // v37 note: two feeder menu items, before Add a feeder.
+    'After setup this page stays visible as your guide ' +
+      'until your first feeder spreadsheet exists. Until ' +
+      'then the menu offers only that job: CRM Menu ' +
+      '\u2192 Create new feeder spreadsheet\u2026 (or CRM Menu ' +
+      '\u2192 Connect a feeder spreadsheet\u2026 if you already ' +
+      'have one). Once a feeder exists the full menu ' +
+      'appears, this page hides itself, and more feeders ' +
+      'are added later with CRM Menu \u2192 Maintenance ' +
+      '\u2192 Create new feeder spreadsheet\u2026. It is not ' +
+      'deleted: CRM Menu \u2192 Show Getting Started page brings ' +
+      'it back whenever you want it.',
+    // v28 long note, before the sheet was renamed.
+    'After setup this page stays visible as your guide ' +
+      'until your first feeder spreadsheet exists. Until ' +
+      'then the menu offers only that job: CRM Menu ' +
+      '\u2192 Create new feeder spreadsheet\u2026 (or CRM Menu ' +
+      '\u2192 Connect a feeder spreadsheet\u2026 if you already ' +
+      'have one). Once a feeder exists the full menu ' +
+      'appears, this page hides itself, and more feeders ' +
+      'are added later with CRM Menu \u2192 Maintenance ' +
+      '\u2192 Create new feeder spreadsheet\u2026. It is not ' +
+      'deleted: CRM Menu \u2192 Show Welcome page brings ' +
+      'it back whenever you want it.'
+  ];
+  _rows_(welcomeSheet).forEach(function (r, i) {
+    if (oldHideNotes.indexOf(_norm_(r[0])) >= 0) {
+      welcomeSheet.getRange(i + 2, 1).setValue(
+        'After setup this page stays visible as your guide ' +
+        'until your first feeder spreadsheet exists. Until ' +
+        'then the menu offers only that job: CRM Menu ' +
+        '\u2192 Add a feeder spreadsheet\u2026 (one dialogue: ' +
+        'create a new feeder, or connect one you already ' +
+        'have) and CRM Menu \u2192 Your details\u2026. Once a ' +
+        'feeder exists the full menu appears, this page hides ' +
+        'itself, and more feeders are added later with CRM ' +
+        'Menu \u2192 Maintenance \u2192 Add a feeder ' +
+        'spreadsheet\u2026. It is not deleted: CRM Menu ' +
+        '\u2192 Show Getting Started page brings it back ' +
+        'whenever you want it.');
+    }
+  });
+  // Rename wording (v29): seeded cells naming the old
+  // Show Welcome page menu item, exact seed text only.
+  /** @type {Object.<string, string>} */
+  var renamedCells = {
+    'Start here \u2014 two minutes and this sheet is yours.':
+      'Start here \u2014 two minutes and this spreadsheet is yours.',
+    ['Click CRM Menu (in the menu bar above) \u2192 ' +
+      'Set up this sheet\u2026 Until setup is done, that ' +
+      'is the only thing in the menu.']:
+      'Click CRM Menu (in the menu bar above) \u2192 ' +
+      'Set up this spreadsheet\u2026 Until setup is done, ' +
+      'that is the only thing in the menu.',
+    ['You do not choose a role: a new setup is always your ' +
+      'working spreadsheet, your calling desk. Feeder ' +
+      'spreadsheets (one per brand, collecting raw leads) ' +
+      'are created for you later from CRM Menu \u2192 ' +
+      'Create new feeder sheet\u2026.']:
+      'You do not choose a role: a new setup is always your ' +
+      'working spreadsheet, your calling desk. Feeder ' +
+      'spreadsheets (one per brand, collecting raw leads) ' +
+      'are created for you later from CRM Menu \u2192 ' +
+      'Add a feeder spreadsheet\u2026.',
+    ['If this sheet came from someone else, choose ' +
+      '"New owner" in the dialogue: their leads and personal ' +
+      'details are wiped first, structure and headers stay. ' +
+      'If it is already yours, choose "Already mine" and ' +
+      'nothing is changed.']:
+      'If this spreadsheet came from someone else, choose ' +
+      '"New owner" in the dialogue: their leads and personal ' +
+      'details are wiped first, structure and headers stay. ' +
+      'If it is already yours, choose "Already mine" and ' +
+      'nothing is changed.',
+    ['After setup this page stays visible as your guide ' +
+      'until your first feeder spreadsheet exists. Until ' +
+      'then the menu offers only that job: CRM Menu ' +
+      '\u2192 Create new feeder sheet\u2026 (or CRM Menu ' +
+      '\u2192 Connect a feeder sheet\u2026 if you already ' +
+      'have one). Once a feeder exists the full menu ' +
+      'appears, this page hides itself, and more feeders ' +
+      'are added later with CRM Menu \u2192 Maintenance ' +
+      '\u2192 Create new feeder sheet\u2026. It is not ' +
+      'deleted: CRM Menu \u2192 Show Getting Started page brings ' +
+      'it back whenever you want it.']:
+      'After setup this page stays visible as your guide ' +
+      'until your first feeder spreadsheet exists. Until ' +
+      'then the menu offers only that job: CRM Menu ' +
+      '\u2192 Add a feeder spreadsheet\u2026 (one dialogue: ' +
+      'create a new feeder, or connect one you already ' +
+      'have) and CRM Menu \u2192 Your details\u2026. Once a ' +
+      'feeder exists the full menu appears, this page hides ' +
+      'itself, and more feeders are added later with CRM ' +
+      'Menu \u2192 Maintenance \u2192 Add a feeder ' +
+      'spreadsheet\u2026. It is not deleted: CRM Menu ' +
+      '\u2192 Show Getting Started page brings it back ' +
+      'whenever you want it.',
+    'STEP 3 \u2014 Tell it what this sheet is':
+      'STEP 3 \u2014 This is your working spreadsheet',
+    'Example: your main calling sheet is a working spreadsheet. A sheet collecting raw leads for one brand is a feeder spreadsheet.':
+      'You do not choose a role: a new setup is always your ' +
+      'working spreadsheet, your calling desk. Feeder ' +
+      'spreadsheets (one per brand, collecting raw leads) ' +
+      'are created for you later from CRM Menu \u2192 ' +
+      'Add a feeder spreadsheet\u2026.',
+    ['Enter the brands you work and your contact details. ' +
+      'Everything lives in Settings and can be changed later ' +
+      'with checkboxes and dropdowns \u2014 no code needed.']:
+      'Enter the brands you work. When setup finishes, the ' +
+      'Your details dialogue opens by itself \u2014 fill in ' +
+      'your name, phone, email and company details there so ' +
+      'your template emails sign off correctly, then the ' +
+      'Add a feeder spreadsheet dialogue opens so you can ' +
+      'make your first feeder. Skipping either is fine: ' +
+      'both are in the menu later (CRM Menu \u2192 Your ' +
+      'details\u2026 and CRM Menu \u2192 Add a feeder ' +
+      'spreadsheet\u2026). Everything lives in Settings ' +
+      'and can be changed later.',
+    ['You do not choose a role: a new setup is always your ' +
+      'working spreadsheet, your calling desk. Feeder ' +
+      'spreadsheets (one per brand, collecting raw leads) ' +
+      'are created for you later from CRM Menu \u2192 ' +
+      'Create new feeder spreadsheet\u2026.']:
+      'You do not choose a role: a new setup is always your ' +
+      'working spreadsheet, your calling desk. Feeder ' +
+      'spreadsheets (one per brand, collecting raw leads) ' +
+      'are created for you later from CRM Menu \u2192 ' +
+      'Add a feeder spreadsheet\u2026.',
+    'Can I see this page again? CRM Menu \u2192 Show Welcome page, any time.':
+      'Can I see this page again? CRM Menu \u2192 Show ' +
+      'Getting Started page, any time.',
+    'Every setting name on the Settings sheet links here. If a link does not jump while this page is hidden, use CRM Menu \u2192 Show Welcome page first, then click the setting name again.':
+      'Every setting name on the Settings sheet links here. ' +
+      'If a link does not jump while this page is hidden, use ' +
+      'CRM Menu \u2192 Show Getting Started page first, then ' +
+      'click the setting name again.'
+  };
+  _rows_(welcomeSheet).forEach(function (r, i) {
+    var replacement = renamedCells[_norm_(r[0])];
+    if (replacement) {
+      welcomeSheet.getRange(i + 2, 1).setValue(replacement);
+    }
+  });
   var hasGuide = _rows_(sh).some(function (r) {
     return _norm_(r[0]) === 'SETTINGS GUIDE';
   });
@@ -680,45 +1414,110 @@ function ensureWelcomeSheet(spreadsheetId, visible) {
     sh.getRange(at, 1, help.length, 1).setValues(help);
     sh.getRange(at, 1, help.length, 1).setWrap(true);
   }
-  try { ss.setActiveSheet(sh); ss.moveActiveSheet(0); } catch (e) {}
+  // Getting Started is a guide page, not a grid: no gridlines.
+  try { sh.setHiddenGridlines(true); } catch (e) {}
+  _boldWelcomeTitles_(sh);
   if (visible) {
     sh.showSheet();
-    try { sh.activate(); } catch (e) {}
+    try {
+      ss.setActiveSheet(sh);
+      ss.moveActiveSheet(0);
+      if (activate !== false) sh.activate();
+    } catch (e) {}
   } else if (!sh.isSheetHidden()) {
-    sh.hideSheet();
+    // Sheets refuses to hide the active sheet or the only
+    // visible sheet. Keep Getting Started first, then hand focus to a
+    // visible role sheet before hiding it; if none is visible
+    // yet, leave Getting Started showing for the caller to expose
+    // sheets first (setTabVisibilityForFirstRun does).
+    try { ss.setActiveSheet(sh); ss.moveActiveSheet(0); }
+    catch (e) {}
+    /** @type {GoogleAppsScript.Spreadsheet.Sheet|null} */
+    var focus = null;
+    ['Action Dashboard', 'Lead Compiler'].forEach(function (n) {
+      var cand = _sheet_(ss, n);
+      if (!focus && cand && !cand.isSheetHidden()) focus = cand;
+    });
+    if (!focus) {
+      ss.getSheets().forEach(function (cand) {
+        if (!focus && cand.getName() !== GETTING_STARTED_SHEET &&
+            !cand.isSheetHidden()) focus = cand;
+      });
+    }
+    if (focus) {
+      var target =
+        /** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (focus);
+      try { ss.setActiveSheet(target); target.activate(); }
+      catch (e) {}
+      sh.hideSheet();
+    }
   }
   return { ok: true };
 }
 
 /**
  * @function setTabVisibilityForFirstRun
- * @description First-run sheet visibility: while first run is pending only Welcome is visible and every other sheet is hidden; when setup completes the role sheets are exposed and Welcome hides. On a feeder, working spreadsheet's sheets stay hidden. Sheets are never deleted.
+ * @description First-run sheet visibility: while first run is pending only Getting Started is visible and every other sheet is hidden; when setup completes or the sheet is claimed the role sheets are exposed, the user lands on the Action Dashboard (feeder: Lead Compiler), and Getting Started stays visible as the guide until the first feeder spreadsheet exists, then hides. On a feeder, working spreadsheet's sheets stay hidden. Sheets are never deleted.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @param {boolean} firstRun  true while first run is pending for this person
  * @returns {OkResult} { ok }
  */
 function setTabVisibilityForFirstRun(spreadsheetId, firstRun) {
   var ss = _ss_(spreadsheetId);
-  ensureWelcomeSheet(spreadsheetId, firstRun);
   var role = getRole(spreadsheetId);
+  if (firstRun) {
+    // Show/activate Getting Started first so hiding every other sheet
+    // never leaves zero visible sheets.
+    ensureWelcomeSheet(spreadsheetId, true);
+    ss.getSheets().forEach(function (sh) {
+      if (sh.getName() !== GETTING_STARTED_SHEET && !sh.isSheetHidden()) {
+        sh.hideSheet();
+      }
+    });
+    return { ok: true };
+  }
+  // Setup done / claimed: expose the role sheets FIRST and
+  // land the user on the Action Dashboard (feeder: Lead
+  // Compiler). Getting Started stays VISIBLE as the guide until the
+  // first feeder spreadsheet exists (Luke, Dec 22); once a
+  // feeder is connected/created it hides. Hiding Getting Started
+  // while it is still the only visible/active sheet throws
+  // in Sheets, and that failure used to abort the whole
+  // expose step, leaving a claimed spreadsheet stuck on
+  // Getting Started alone — hence expose first, guide last.
   ss.getSheets().forEach(function (sh) {
     var name = sh.getName();
-    if (name === 'Welcome') return;
-    if (firstRun) {
-      if (!sh.isSheetHidden()) sh.hideSheet();
-    } else if (role === 'feeder' &&
+    if (name === GETTING_STARTED_SHEET) return;
+    if (role === 'feeder' &&
         ['Action Dashboard', 'CRM', 'CRM Sync'].indexOf(name) >= 0) {
       if (!sh.isSheetHidden()) sh.hideSheet();
     } else if (sh.isSheetHidden()) {
       sh.showSheet();
     }
   });
+  /** @type {GoogleAppsScript.Spreadsheet.Sheet|null} */
+  var landing = _sheet_(ss,
+    role === 'feeder' ? 'Lead Compiler' : 'Action Dashboard');
+  if (!landing || landing.isSheetHidden()) {
+    landing = null;
+    ss.getSheets().forEach(function (sh) {
+      if (!landing && sh.getName() !== GETTING_STARTED_SHEET &&
+          !sh.isSheetHidden()) landing = sh;
+    });
+  }
+  var keepGuide = role !== 'feeder' &&
+    !hasConnectedFeeder(spreadsheetId);
+  ensureWelcomeSheet(spreadsheetId, keepGuide, false);
+  if (landing) {
+    try { ss.setActiveSheet(landing); landing.activate(); }
+    catch (e) {}
+  }
   return { ok: true };
 }
 
 /**
  * @function runSetup
- * @description First-open setup. Stores the role (and brands / feeder brand / working-sheet URL when given), builds the role sheets, seeds Template Links on a working sheet, and stamps SETUP_COMPLETE. With opts.wipe, data is cleared to headers first (transfer to a new rep).
+ * @description First-open setup. Stores the role (and brands / feeder brand / working-sheet URL when given), builds the role sheets, seeds Template Links on a working spreadsheet, and stamps SETUP_COMPLETE. With opts.wipe, data is cleared to headers first (transfer to a new rep).
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @param {SheetRole} role  'working' or 'feeder'
  * @param {SetupOptions} [opts]  { brands, feederBrand, workingSheetUrl, wipe }
@@ -760,7 +1559,14 @@ function wipeForTransfer(ss) {
   if (settings) {
     var rows = _rows_(settings);
     rows.forEach(function (r, i) {
-      if (r[2] !== true && _norm_(r[0]) !== 'SHEET_ROLE') {
+      // Personal information never carries over, even with
+      // Copy? ticked: the new owner enters their own at setup,
+      // starting blank — brands, name, email, phone, company,
+      // address, website, booking link, tagline, signature,
+      // password/credential-style keys.
+      if ((r[2] !== true ||
+           _isPersonalSettingKey_(String(r[0] || ''))) &&
+          _norm_(r[0]) !== 'SHEET_ROLE') {
         (/** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (settings)).getRange(i + 2, 2).clearContent();
       }
     });
@@ -786,7 +1592,17 @@ function wipeForTransfer(ss) {
   ss.getSheets().forEach(function (sh) {
     var name = sh.getName();
     if (name === SETTINGS_SHEET || name === 'Field Map' ||
-        name === 'Welcome') return;
+        name === GETTING_STARTED_SHEET) return;
+    if (name === WELCOME_SHEET) {
+      // Moved Sheet1 content is the previous owner's: clear
+      // the whole sheet; the generic overview re-seeds on
+      // next open via _migrateSheetNames_.
+      if (sh.getLastRow() > 0) {
+        sh.getRange(1, 1, sh.getLastRow(),
+          Math.max(sh.getLastColumn(), 1)).clearContent();
+      }
+      return;
+    }
     if (sh.getLastRow() > 1) {
       sh.getRange(2, 1, sh.getLastRow() - 1,
         Math.max(sh.getLastColumn(), 1)).clearContent();
@@ -801,7 +1617,7 @@ function wipeForTransfer(ss) {
  */
 /**
  * @function createSheetFromTemplate
- * @description Create-menu sheet creation: Drive-copies this template spreadsheet (bound script and library pin travel with the copy), wipes it to headers, runs setup for the chosen role, and — for a feeder created from a working sheet — records its URL against the brand, adds the brand to the USER_BRANDS settings list if new, and creates its brand page and Template Links rows.
+ * @description Create-menu sheet creation: Drive-copies this template spreadsheet (bound script and library pin travel with the copy), wipes it to headers, runs setup for the chosen role, and — for a feeder created from a working spreadsheet — records its URL against the brand, adds the brand to the USER_BRANDS settings list if new, and creates its brand page and Template Links rows.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @param {SheetRole} role  'working' or 'feeder'
  * @param {string} name  name for the new spreadsheet

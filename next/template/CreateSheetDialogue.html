@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html><head><base target="_top"><style>
-body{font-family:'Segoe UI',system-ui,-apple-system,Arial,sans-serif;color:#1c1b1f;margin:0;padding:22px;font-size:14px;line-height:1.55}
-h2{margin:0 0 8px;font-size:17px}p{margin:0 0 12px}
+body{font-family:'Segoe UI',system-ui,-apple-system,Arial,sans-serif;color:#1c1b1f;margin:0;padding:26px 22px 22px;font-size:14px;line-height:1.55}
+p{margin:0 0 12px}
 .ex{background:#f3f0ea;border-radius:9px;padding:10px 13px;font-size:13px;margin:0 0 14px}
 .ex b{color:#4a5568}label{display:block;font-weight:600;margin:12px 0 5px}
 input,select{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid #c9c4bb;border-radius:8px;font-size:14px;font-family:inherit}
@@ -13,42 +13,163 @@ button:disabled{opacity:.55;cursor:default}
 .spin{display:inline-block;width:14px;height:14px;border:2.5px solid #e8ddcf;border-top-color:#4a5568;border-radius:50%;vertical-align:-3px;margin-right:8px;animation:sp 0.8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 </style></head><body>
-<h2>Create a new sheet</h2>
-<p>This copies the template — scripts, menus and structure included —
-and sets it up ready to use. Your current sheet is not changed.</p>
-<div class="ex"><b>Example:</b> a feeder for a brand called
-<b>Brand One</b> could be named <b>Brand One Feeder</b>. Its
-address is saved in Settings automatically, the brand joins your
-brand list if it is new, and leads start flowing to its brand
-page.</div>
-<label>Kind of sheet</label>
-<select id="role"><option value="feeder">Feeder sheet (one per brand)</option>
-<option value="working">Working sheet (one per salesperson)</option></select>
-<label>Name for the new sheet</label>
-<input id="name" placeholder="e.g. Brand One Feeder">
-<label>Brand (feeder sheets)</label>
-<input id="brand" placeholder="e.g. Brand One">
+<p id="intro"></p>
+<div class="ex" id="example"></div>
+<div id="feederFields">
+<div id="feederChoice">
+<label>How do you want to add this feeder?</label>
+<div style="display:flex;gap:10px;margin:8px 0">
+<label style="flex:1;border:1.5px solid #c9c4bb;border-radius:10px;padding:12px;margin:0;font-weight:600;cursor:pointer">
+<input type="radio" name="feederHow" value="create" checked onchange="howChanged()" style="width:auto;margin-right:8px">Create a new feeder
+<small style="display:block;font-weight:400;color:#5f5a52;margin-top:4px">Made for you from the template, ready to use.</small></label>
+<label style="flex:1;border:1.5px solid #c9c4bb;border-radius:10px;padding:12px;margin:0;font-weight:600;cursor:pointer">
+<input type="radio" name="feederHow" value="connect" onchange="howChanged()" style="width:auto;margin-right:8px">Connect an existing feeder
+<small style="display:block;font-weight:400;color:#5f5a52;margin-top:4px">Paste the address of a feeder spreadsheet you already have.</small></label>
+</div></div>
+<label>Brand</label>
+<select id="brandSelect" onchange="brandChanged()"></select>
+<div id="newBrandWrap" style="display:none">
+<label>New brand name</label>
+<input id="newBrand" placeholder="e.g. Brand One" oninput="brandChanged()">
+</div>
+<p id="autoNameLine" style="margin:10px 0 0;font-size:13px;color:#5f5a52">The new
+feeder spreadsheet will be named <b id="autoName"></b>
+automatically.</p>
+<div id="connectFields" style="display:none">
+<label>Feeder spreadsheet address</label>
+<input id="feederUrl" placeholder="Paste the feeder spreadsheet address here">
+<p style="margin:8px 0 0;font-size:13px;color:#5f5a52">Example: open the feeder spreadsheet, copy the whole address from your browser address bar, and paste it here. It looks like <i>docs.google.com/spreadsheets/d/…</i> Leads then flow in automatically from its Lead Compiler.</p>
+</div>
+</div>
+<div id="workingFields" style="display:none">
+<label>Name for the new working spreadsheet</label>
+<input id="name" placeholder="e.g. My CRM">
+</div>
 <div class="btns"><button class="ghost" id="cancelBtn" onclick="google.script.host.close()">Cancel</button>
 <button class="primary" id="createBtn" onclick="create()">Create</button></div>
 <div id="msg"></div>
 <script>
+var MODE='<?= mode ?>';
+function chosenBrand(){
+ var sel=document.getElementById('brandSelect');
+ if(sel.value==='__new__')
+  return document.getElementById('newBrand').value.trim();
+ return sel.value;
+}
+function howChanged(){
+ var connect=document.querySelector('input[name=feederHow]:checked').value==='connect';
+ document.getElementById('connectFields').style.display=connect?'block':'none';
+ document.getElementById('autoNameLine').style.display=connect?'none':'block';
+ document.getElementById('createBtn').textContent=connect?'Connect':'Create';
+ document.getElementById('msg').textContent='';
+}
+function brandChanged(){
+ var isNew=document.getElementById('brandSelect').value==='__new__';
+ document.getElementById('newBrandWrap').style.display=
+  isNew?'block':'none';
+ var brand=chosenBrand();
+ document.getElementById('autoName').textContent=
+  brand?brand+' Feeder':'<Brand> Feeder';
+}
+if(MODE==='feeder'){
+ document.getElementById('intro').textContent=
+  'One feeder spreadsheet per brand collects that brand\u2019s '+
+  'raw leads. Create a new one from the template, or connect '+
+  'a feeder spreadsheet you already have.';
+ document.getElementById('example').innerHTML=
+  '<b>Example:</b> choosing <b>Brand One</b> creates '+
+  '<b>Brand One Feeder</b>. Its address is saved in Settings '+
+  'automatically, and leads start flowing to its brand page.';
+ var sel=document.getElementById('brandSelect');
+ google.script.run.withSuccessHandler(function(settings){
+  if(settings&&String(settings['SHEET_ROLE']||'').toLowerCase()==='feeder'){
+   document.getElementById('feederChoice').style.display='none';
+  }
+  var brands=(settings&&settings['USER_BRANDS']||'')
+   .split(',').map(function(b){return b.trim();}).filter(Boolean);
+  brands.forEach(function(b){
+   var o=document.createElement('option');
+   o.value=b;o.textContent=b;sel.appendChild(o);});
+  var add=document.createElement('option');
+  add.value='__new__';add.textContent='Add a new brand\u2026';
+  sel.appendChild(add);
+  if(!brands.length)sel.value='__new__';
+  brandChanged();
+ }).withFailureHandler(function(){
+  var add=document.createElement('option');
+  add.value='__new__';add.textContent='Add a new brand\u2026';
+  sel.appendChild(add);sel.value='__new__';brandChanged();
+ }).apiGetSettings();
+ brandChanged();
+}else{
+ document.getElementById('feederFields').style.display='none';
+ document.getElementById('workingFields').style.display='block';
+ document.getElementById('intro').textContent=
+  'This copies the template \u2014 scripts, menus and structure '+
+  'included \u2014 and sets up a new working spreadsheet, '+
+  'ready to use. Your current spreadsheet is not changed.';
+ document.getElementById('example').innerHTML=
+  '<b>Example:</b> a working spreadsheet for a new salesperson, '+
+  'with its own brand pages, calling queue and master CRM.';
+}
 function create(){
  var msg=document.getElementById('msg');
+ var brand=MODE==='feeder'?chosenBrand():'';
+ if(MODE==='feeder'&&document.querySelector('input[name=feederHow]:checked').value==='connect'){
+  var url=document.getElementById('feederUrl').value.trim();
+  if(!brand){msg.textContent='Choose a brand (or add a new one) first.';return;}
+  if(!url){msg.textContent='Paste the feeder spreadsheet address first.';return;}
+  document.getElementById('createBtn').disabled=true;
+  document.getElementById('cancelBtn').disabled=true;
+  msg.innerHTML='<span class="spin"></span>Connecting your feeder spreadsheet\u2026';
+  google.script.run.withSuccessHandler(function(r){
+   if(r&&r.ok){
+    document.body.innerHTML=
+     '<div style="text-align:center;padding:18px 6px">'+
+     '<div style="font-size:44px;color:#2e7d32">\u2713</div>'+
+     '<h2>Feeder connected</h2>'+
+     '<p>'+(r.note||'Leads will flow in automatically from its Lead Compiler.')+'</p>'+
+     '<button class="primary" onclick="google.script.host.close()">Close</button>'+
+     '<p style="color:#5f5a52;font-size:12px;margin-top:12px">'+
+     'This window closes by itself in 5 seconds.</p></div>';
+    setTimeout(function(){google.script.host.close();},5000);
+   }else{
+    document.getElementById('createBtn').disabled=false;
+    document.getElementById('cancelBtn').disabled=false;
+    msg.textContent=(r&&r.message)||'Could not connect that feeder spreadsheet.';
+   }
+  }).withFailureHandler(function(e){
+   document.getElementById('createBtn').disabled=false;
+   document.getElementById('cancelBtn').disabled=false;
+   msg.textContent='Connecting hit a problem: '+(e&&e.message?e.message:JSON.stringify(e));
+  }).apiConnectFeeder(brand,url);
+  return;
+ }
+ var name=MODE==='feeder'?brand+' Feeder'
+  :document.getElementById('name').value.trim();
+ if(MODE==='feeder'&&!brand){
+  msg.textContent='Choose a brand (or add a new one) first.';
+  return;
+ }
+ if(MODE!=='feeder'&&!name){
+  msg.textContent='Give the new working spreadsheet a name first.';
+  return;
+ }
  document.getElementById('createBtn').disabled=true;
  document.getElementById('cancelBtn').disabled=true;
  var secs=0;
- msg.innerHTML='<span class="spin"></span>Creating your sheet… 0s (copying and setting up — it is working)';
+ msg.innerHTML='<span class="spin"></span>Creating your spreadsheet\u2026 0s (copying and setting up \u2014 it is working)';
  var tick=setInterval(function(){secs++;
-  msg.innerHTML='<span class="spin"></span>Creating your sheet… '+secs+'s (copying and setting up — it is working)';
+  msg.innerHTML='<span class="spin"></span>Creating your spreadsheet\u2026 '+secs+'s (copying and setting up \u2014 it is working)';
  },1000);
  google.script.run.withSuccessHandler(function(r){
   clearInterval(tick);
   document.body.innerHTML=
    '<div style="text-align:center;padding:18px 6px">'+
    '<div style="font-size:44px;color:#2e7d32">\u2713</div>'+
-   '<h2>Your '+r.role+' sheet is ready</h2>'+
+   '<h2>Your '+r.role+' spreadsheet is ready</h2>'+
    '<p>Its address is saved in Settings automatically.</p>'+
-   '<p><a href="'+r.url+'" target="_blank">Open the new sheet</a></p>'+
+   '<p><a href="'+r.url+'" target="_blank">Open the new spreadsheet</a></p>'+
    '<button class="primary" onclick="google.script.host.close()">'+
    'Close</button>'+
    '<p style="color:#5f5a52;font-size:12px;margin-top:12px">'+
@@ -59,8 +180,6 @@ function create(){
   document.getElementById('createBtn').disabled=false;
   document.getElementById('cancelBtn').disabled=false;
   msg.textContent='Creation hit a problem: '+(e&&e.message?e.message:JSON.stringify(e));
- }).apiCreateSheet(document.getElementById('role').value,
-   document.getElementById('name').value,
-   {feederBrand:document.getElementById('brand').value});
+ }).apiCreateSheet(MODE,name,{feederBrand:brand});
 }
 </script></body></html>

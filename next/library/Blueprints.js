@@ -7,6 +7,11 @@
 var MSCRM_NEXT_VERSION = '2026-12-14-vnext-test-1';
 var BLUEPRINT_VERSION = '1';
 
+/** Guide sheet (first sheet): setup steps, tutorials, Settings guide. */
+var GETTING_STARTED_SHEET = 'Getting Started';
+/** Landing sheet: system overview + flow diagram; Sheet1 content moves here. Gridlines off. */
+var WELCOME_SHEET = 'Welcome';
+
 /** @type {string[]} */
 var CRM_HEADERS = [
   'Customer Number', 'Brand', 'Industry', 'Lead Source',
@@ -21,12 +26,14 @@ var CRM_HEADERS = [
 /** @type {Blueprints} */
 var BLUEPRINTS = {
   working: {
-    tabs: ['Welcome', 'Action Dashboard', 'CRM', 'CRM Sync', 'Settings'],
+    tabs: ['Getting Started', 'Welcome', 'Action Dashboard', 'CRM',
+           'CRM Sync', 'Settings'],
     // Brand pages are generated per USER_BRANDS entry, named by brand.
     brandPagePerBrand: true
   },
   feeder: {
-    tabs: ['Welcome', 'Lead Compiler', 'Already Added', 'Field Map', 'Settings',
+    tabs: ['Getting Started', 'Welcome', 'Lead Compiler', 'Already Added',
+           'Field Map', 'Settings',
            'Meta Leads', 'Canadian Leads', 'American Leads',
            'Trade Show Leads', 'Flagged Leads'],
     sourceTabs: ['Meta Leads', 'Canadian Leads', 'American Leads',
@@ -124,13 +131,15 @@ var SETTINGS_SEED = [
 ];
 
 // Plain-English help for every setting, shown as a section per
-// setting on the Welcome sheet; each Settings name cell links to
+// setting on the Getting Started sheet; each Settings name cell links to
 // its section. Keep in step with SETTINGS_SEED.
 /** @type {Object.<string, string>} */
 var SETTING_HELP = {
   'SHEET_ROLE': 'What this spreadsheet is: working (your calling spreadsheet) ' +
-    'or feeder (raw leads for one brand). Set at setup; changing ' +
-    'it by hand can break menus — re-run setup instead.',
+    'or feeder (raw leads for one brand). Assigned automatically — ' +
+    'setup always makes a working spreadsheet, and feeders are ' +
+    'created from CRM Menu \u2192 Add a feeder spreadsheet\u2026. ' +
+    'Do not edit by hand; changing it can break menus.',
   'SETUP_COMPLETE': 'TRUE once first setup finished for this ' +
     'copy. While FALSE the setup dialogue opens on open. You ' +
     'should not need to edit this.',
@@ -169,10 +178,10 @@ var SETTING_HELP = {
     'hex code.',
   'WEBAPP_URL': 'Address of the calling web app for this sheet, ' +
     'filled in when it is deployed. Do not edit by hand.',
-  'FEEDER_BRAND': 'Feeder sheets only: the one brand this ' +
+  'FEEDER_BRAND': 'Feeder spreadsheets only: the one brand this ' +
     'feeder collects leads for. Stamped onto every compiled lead.',
-  'WORKING_SHEET_URL': 'Feeder sheets only: address of your ' +
-    'working sheet, so the two sheets know each other.'
+  'WORKING_SHEET_URL': 'Feeder spreadsheets only: address of your ' +
+    'working spreadsheet, so the two sheets know each other.'
 };
 
 /* Dashboard Header Location table imported from the original

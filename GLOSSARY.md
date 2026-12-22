@@ -17,12 +17,13 @@ later terms build on earlier ones.
 ## Sheets and roles
 
 **Spreadsheet** — The entire document: the whole file, containing
-every sheet in it (Luke, Dec 22, 2026). A working sheet and a feeder
+every sheet in it (Luke, Dec 22, 2026). A working spreadsheet and a feeder
 sheet are each one spreadsheet despite their established names; the
 role belongs to the spreadsheet. Never use "spreadsheet" for one
 page inside the document — that is a sheet.
 
-**Sheet** — Each individual page within a spreadsheet: Welcome,
+**Sheet** — Each individual page within a spreadsheet: Getting Started,
+Welcome,
 Settings, Action Dashboard, CRM, a brand page, a source sheet, the
 Field Map, and so on (Luke, Dec 22, 2026). Never called a "tab" —
 in conversation, menus, dialogues, help text, and docs, each one is
@@ -44,30 +45,32 @@ roles and template copy workflow described in this glossary and
 Drive-copied to create every other sheet in the system. A copy
 carries the bound script, the HTML dialogues, and the library pin
 with it; a bare spreadsheet created by code cannot. The template
-itself is not a working sheet or a feeder and holds no live leads.
+itself is not a working spreadsheet or a feeder and holds no live leads.
 
 **Role** — Which of the two jobs a copy of the template does:
-*working* or *feeder*. Chosen at first-open setup, stored in
-Settings (`SHEET_ROLE`), and fixed for that copy. Only that role's
+*working* or *feeder*. Never chosen by the user: setup always
+makes a working spreadsheet, feeders are assigned automatically
+when created from the menu. Stored in Settings (`SHEET_ROLE`),
+fixed for that copy. Only that role's
 code and menus run in a copy; a feeder never runs working code and
 vice versa. Role is a property of a spreadsheet, never of a lead or
 a person.
 
-**Working sheet** — The one spreadsheet per salesperson where
+**Working spreadsheet** — The one spreadsheet per salesperson where
 calling happens. Holds the Action Dashboard, the master CRM sheet,
 CRM Sync, Settings, and one brand page per brand. It receives leads;
 it never imports or maps raw lead data — mapping lives only in
-feeders. Not a per-brand sheet: one working sheet serves all of the
+feeders. Not a per-brand sheet: one working spreadsheet serves all of the
 owner's brands.
 
-**Feeder sheet** (feeder) — One spreadsheet per brand, upstream of
-the working sheet. Holds the lead source sheets, the Field Map, the
+**Feeder spreadsheet** (feeder) — One spreadsheet per brand, upstream of
+the working spreadsheet. Holds the lead source sheets, the Field Map, the
 Lead Compiler, Already Added, Flagged Leads, and Settings. Raw leads
 enter here and leave standardized. A feeder knows its own brand and
-its working sheet's URL; it is not where calls are made and holds no
+its working spreadsheet's URL; it is not where calls are made and holds no
 call outcomes.
 
-**Brand page** — A sheet on the working sheet, one per brand in the
+**Brand page** — A sheet on the working spreadsheet, one per brand in the
 brand list, named for that brand. It lists that brand's untaken
 leads, live-pulled from the brand's feeder Lead Compiler, with a Use
 checkbox and a Status column beside each lead. It is a window onto
@@ -170,12 +173,12 @@ what compile did, so the owner can see a row's fate without leaving
 the raw data. It is written by compile, never by hand, and is not
 CRM Status.
 
-**Field Map** — The feeder sheet that declares how each source sheet's
+**Field Map** — The feeder spreadsheet that declares how each source sheet's
 headers translate to CRM fields: source sheets across the top, one CRM
 field per row down column A, each cell naming the source column(s)
 that supply that field. Blank means that source does not supply that
 field. The Field Map is the only place mapping lives — nothing about
-mapping touches the working sheet — and it is configuration the
+mapping touches the working spreadsheet — and it is configuration the
 owner edits, not data: it survives a transfer wipe intact.
 
 **Header mapping** — The act, via the mapping dialogue, of deciding
@@ -193,14 +196,14 @@ the Lead Compiler — with Status written back to each source row.
 Compile moves leads from raw to available; it does not take,
 contact, or save them.
 
-**Lead Compiler** — The feeder sheet holding compiled, untaken leads
+**Lead Compiler** — The feeder spreadsheet holding compiled, untaken leads
 in full CRM form, ready to be taken. It only ever shows fresh,
 untaken leads: a lead that has been taken, flagged, or found to be a
 duplicate never (re)appears here. It is the single list the brand
 page pulls from. Not a source sheet (raw) and not Already Added
 (taken).
 
-**Flagged Leads** — The feeder sheet holding compiled leads that a
+**Flagged Leads** — The feeder spreadsheet holding compiled leads that a
 brand/industry exclusion bars from this brand (e.g. a brand that
 must never be sold into a given industry). Flagged leads are kept in
 full CRM form as a record and to stop them being re-imported as new;
@@ -219,7 +222,7 @@ skipped at compile and marked as such in the Status write-back, so
 the same prospect is never offered twice and a taken lead is never
 resurrected by a re-import.
 
-## Working sheet: taking, calling, saving
+## Working spreadsheet: taking, calling, saving
 
 **Use checkbox** — The tick box in column A of a brand page.
 Ticking it *takes* the lead. Distinct from the Import? checkbox,
@@ -232,7 +235,7 @@ in full CRM form to the feeder's Already Added sheet. A taken lead
 never reappears on the compiler or brand page. Taken means claimed
 for work, not yet contacted and not yet saved to the CRM.
 
-**Already Added** — The feeder sheet that is the back-end record of
+**Already Added** — The feeder spreadsheet that is the back-end record of
 taken leads, each kept in full CRM form, Customer Number and all.
 It is what guarantees taken leads never reappear and re-imports are
 recognized as duplicates. Despite the name it does not mean "added
@@ -245,7 +248,7 @@ Number is found in the call queue or the master CRM. It is a
 read-only reflection of where the lead stands, never typed, and not
 any of the other statuses.
 
-**Action Dashboard** — The working sheet's main sheet and main
+**Action Dashboard** — The working spreadsheet's main sheet and main
 viewpoint: the dashboard form at the top, the call queue below it.
 It is where taken leads are worked. Not the master CRM (the
 permanent record) and not a brand page (untaken leads).
@@ -305,7 +308,7 @@ system does not know it.
 **Settings** — The sheet in every copy holding configuration: the
 key/value table (with a Copy? flag per setting), dropdown lists,
 working-hours and call-length tables, Template Links, feeder URLs,
-Brand Industry Exclusions, and — working sheet only — the Dashboard
+Brand Industry Exclusions, and — working spreadsheet only — the Dashboard
 Header Location table. Settings is where owner-specific facts live;
 code holds none of them. Not a data sheet: no leads live here.
 
@@ -322,8 +325,9 @@ setup run again for the next owner.
 
 **First-open setup** — The guided dialogue a fresh copy runs by
 itself until setup completes: script authorization (bound script and
-library alike), role choice, the owner's details, and their brand
-list. It exists so a recipient can go from receiving a copy to a
+library alike), the owner's details, and their brand list.
+No role choice — setup always makes the working spreadsheet;
+feeders follow from the menu. It exists so a recipient can go from receiving a copy to a
 working system without instructions. Setup configures a copy; it
 does not import or move leads.
 
@@ -334,27 +338,46 @@ copy someone else set up: the setup dialogue offers "New owner"
 (transfer wipe, then setup) or "Already mine" (record the flag,
 change nothing). Distinct from the setup-complete flag, which
 describes the copy, not the person. Nothing is ever wiped
-silently on detection.
+silently on detection. CRM Menu → Maintenance →
+Reset first-run (testing)… disconnects all feeder spreadsheets and
+clears the flag again for testing — feeder spreadsheets and their
+lead data are not touched, only the connection to them.
 
-**Welcome sheet** — The first sheet and landing resource: friendly
+**Getting Started sheet** — The first sheet and guide resource: friendly
 first-setup steps, what authorization will ask, and a guide link,
 for the first open when Google blocks the setup dialogue. Visible
 and active while first run is pending — every other sheet hidden
-until setup completes, when role sheets are exposed and Welcome
-hides. Hidden, never deleted, once set up; survives a transfer
-wipe; CRM Menu \u2192 Show Welcome page brings it back (tutorials
+until setup completes or the sheet is claimed, when role sheets
+are exposed, the user lands on the Action Dashboard, and
+Getting Started stays visible as the guide until the first feeder spreadsheet is
+added (CRM Menu \u2192 Add a feeder spreadsheet\u2026 — one
+dialogue, create new or connect existing; the feeder-only
+menu, with CRM Menu \u2192 Your details\u2026, until a feeder
+exists; later feeders via CRM Menu \u2192 Maintenance \u2192
+Add a feeder spreadsheet\u2026), then hides. Hidden, never deleted; survives a transfer
+wipe; CRM Menu \u2192 Show Getting Started page brings it back (tutorials
 and FAQs live on the page itself). Each Settings name cell is a
-rich-text internal link to that setting's section in the Welcome
-Settings guide; if a link will not jump while Welcome is hidden,
-Show Welcome page first, then click again. With the flag present, sheet
-visibility is otherwise left as the owner left it.
+rich-text internal link to that setting's section in the Getting Started
+Settings guide; if a link will not jump while Getting Started is hidden,
+Show Getting Started page first, then click again. With the flag present,
+other sheets' visibility is left as the owner left it;
+Getting Started follows the feeder rule above.
+
+**Welcome sheet** — The landing sheet describing what the system
+does: system overview plus the flow diagram (feeders feeding the
+working spreadsheet), seeded once at the top. On open, any content
+on the default Sheet1 is moved into Welcome (appended below
+existing content under a separator, verified by readback) and
+Sheet1 is deleted (Dec 22). Gridlines off, like Getting Started.
+Distinct from the Getting Started guide sheet, which was formerly
+named Welcome.
 
 **Connect feeder** — Linking a feeder to a brand on the working
 sheet: the feeder URL is saved in Settings, the brand joins the
 brand list if new, the brand page is generated with its live import,
 and the brand's Template Links rows are seeded. The two sheets then
 know each other both ways — the feeder likewise stores its brand and
-its working sheet's URL.
+its working spreadsheet's URL.
 
 **Allow access** — The one-time click Google requires before a brand
 page's live import from its feeder is permitted to run. One per

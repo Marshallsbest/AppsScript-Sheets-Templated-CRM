@@ -290,6 +290,42 @@ test('getFeederUrl / setFeederUrl round-trip per brand', () => {
   assert.equal(lib.getFeederUrl('ss1', 'Brand 3'), '');
 });
 
+test('disconnectAllFeeders clears records + brand-page imports', () => {
+  const { env, lib, ss } = setup();
+  lib.ensureSettings(ss);
+  lib.setFeederUrl('ss1', 'Brand 1',
+    'https://docs.google.com/spreadsheets/d/feed1');
+  lib.setFeederUrl('ss1', 'Brand 2',
+    'https://docs.google.com/spreadsheets/d/feed2');
+  const page1 = ss.insertSheet('Brand 1');
+  page1.getRange(1, 3).setFormula(
+    '=IMPORTRANGE("https://docs.google.com/spreadsheets/d/feed1",' +
+    '"Lead Compiler!A1:AZ1000")');
+  const page2 = ss.insertSheet('Brand 2');
+  page2.getRange(1, 3).setFormula(
+    '=IMPORTRANGE("https://docs.google.com/spreadsheets/d/feed2",' +
+    '"Lead Compiler!A1:AZ1000")');
+  const other = ss.insertSheet('Notes');
+  other.getRange(1, 3).setFormula('=SUM(A1:B1)');
+  const res = plain(lib.disconnectAllFeeders('ss1'));
+  assert.deepEqual(res,
+    { ok: true, disconnected: 2, importsCleared: 2 });
+  assert.equal(lib.hasConnectedFeeder('ss1'), false);
+  assert.equal(lib.getFeederUrl('ss1', 'Brand 1'), '');
+  assert.equal(page1.getRange(1, 3).getFormula(), '',
+    'brand page import cleared, sheet kept');
+  assert.equal(page2.getRange(1, 3).getFormula(), '');
+  assert.equal(other.getRange(1, 3).getFormula(), '=SUM(A1:B1)',
+    'unrelated formulas untouched');
+  // Settings headers kept.
+  const settings = env.grid('ss1', 'Settings');
+  assert.ok(settings[0].join(' ').includes('Brand'),
+    'feeder table headers kept');
+  // Idempotent: second disconnect clears nothing.
+  assert.deepEqual(plain(lib.disconnectAllFeeders('ss1')),
+    { ok: true, disconnected: 0, importsCleared: 0 });
+});
+
 test('authorizeScopes touches every service and reports the account', () => {
   const { env, lib } = setup({ aliases: ['alias@example.com'] });
   const res = plain(lib.authorizeScopes('ss1'));
@@ -325,7 +361,7 @@ test('updateToBlueprint gates on role and stamps the version', () => {
   assert.ok(env.sheet('ss1', 'Lead Compiler'));
 });
 
-test('updateToBlueprint on a working sheet rebuilds working tabs', () => {
+test('updateToBlueprint on a working spreadsheet rebuilds working tabs', () => {
   const { env, lib } = setup();
   lib.runSetup('ss1', 'working', { brands: ['Brand 1'] });
   const res = plain(lib.updateToBlueprint('ss1'));
@@ -385,45 +421,298 @@ test('ensureWelcomeSheet seeds first tab, shows, hides, keeps content', () => {
   lib.runSetup('ss1', 'working', { brands: ['Brand 1'] });
   assert.deepEqual(plain(lib.ensureWelcomeSheet('ss1', true)),
     { ok: true });
-  const welcome = env.sheet('ss1', 'Welcome');
-  assert.equal(ss.getSheets()[0].name, 'Welcome', 'first tab');
+  const welcome = env.sheet('ss1', 'Getting Started');
+  assert.equal(ss.getSheets()[0].name, 'Getting Started', 'first tab');
   assert.equal(welcome.isSheetHidden(), false);
-  assert.equal(env.cell('ss1', 'Welcome', 'A1'),
+  assert.equal(env.cell('ss1', 'Getting Started', 'A1'),
     'Welcome to your CRM');
-  const text = env.grid('ss1', 'Welcome').flat().join(' ');
+  const text = env.grid('ss1', 'Getting Started').flat().join(' ');
   assert.ok(text.includes('CRM Menu'));
   assert.ok(text.includes('Authorize'));
   assert.ok(text.includes('New owner'));
+  assert.ok(text.includes('only thing in the menu'),
+    'Step 1 says setup is the only first-run menu item');
+  // Intro (_welcomeIntroRows_): read-first instruction,
+  // system overview, working vs feeder, feeder->working map,
+  // all before STEP 1.
+  assert.ok(text.includes(
+    'Read all four steps before beginning Step 1'));
+  assert.ok(text.includes('HOW THE SYSTEM WORKS'));
+  assert.ok(text.includes('Working spreadsheet:'));
+  assert.ok(text.includes('Feeder spreadsheet:'));
+  assert.ok(text.includes('--compiled leads--'));
+  assert.ok(text.includes('[Action Dashboard queue]'));
+  const introGrid = env.grid('ss1', 'Getting Started');
+  const readRow = introGrid.findIndex((r) =>
+    String(r[0]).startsWith('Read all four steps')) + 1;
+  const step1Row = introGrid.findIndex((r) =>
+    String(r[0]).startsWith('STEP 1 ')) + 1;
+  assert.ok(readRow > 0 && readRow < step1Row,
+    'read-first instruction sits before Step 1');
+  assert.equal(welcome.metaAt(readRow, 1).fontWeight, 'bold',
+    'read-first instruction bold');
+  const mapRow = introGrid.findIndex((r) =>
+    String(r[0]).startsWith('[Brand 1 feeder]')) + 1;
+  assert.equal(welcome.metaAt(mapRow, 1).fontFamily,
+    'Courier New', 'line-map is monospace');
+  assert.equal(welcome.hiddenGridlines, true,
+    'Getting Started gridlines hidden');
   // Existing content is never overwritten; hiding keeps the sheet.
-  env.write('ss1', 'Welcome', 2, 1, [['Owner note']]);
+  env.write('ss1', 'Getting Started', 2, 1, [['Owner note']]);
   lib.ensureWelcomeSheet('ss1', false);
   assert.equal(welcome.isSheetHidden(), true);
-  assert.equal(env.cell('ss1', 'Welcome', 'A2'), 'Owner note');
+  assert.equal(env.cell('ss1', 'Getting Started', 'A2'), 'Owner note');
   lib.ensureWelcomeSheet('ss1', true);
   assert.equal(welcome.isSheetHidden(), false);
-  // Transfer wipe keeps Welcome intact.
+  // Old seeded Step 1 wording is updated in place; an edited
+  // cell is left alone.
+  env.write('ss1', 'Getting Started', 5, 1,
+    [['Click CRM Menu (in the menu bar above) \u2192 ' +
+      'Set up this spreadsheet\u2026']]);
+  lib.ensureWelcomeSheet('ss1', true);
+  assert.ok(String(env.cell('ss1', 'Getting Started', 'A5'))
+    .includes('only thing in the menu'),
+    'old seed instruction migrated');
+  env.write('ss1', 'Getting Started', 5, 1, [['My own note']]);
+  lib.ensureWelcomeSheet('ss1', true);
+  assert.equal(env.cell('ss1', 'Getting Started', 'A5'), 'My own note',
+    'owner-edited Getting Started cell never overwritten');
+  // _boldWelcomeTitles_: every title bold by content, FAQ
+  // questions bold (rich text), seeded body lines normal.
+  lib.ensureWelcomeSheet('ss1', true);
+  const wGrid = env.grid('ss1', 'Getting Started');
+  const rowOf = (pred) => wGrid.findIndex((r) => pred(String(r[0]))) + 1;
+  ['STEP 1', 'STEP 2', 'STEP 3', 'STEP 4'].forEach((step) => {
+    const row = rowOf((t) => t.startsWith(step + ' '));
+    assert.ok(row > 0, step + ' present');
+    assert.equal(welcome.metaAt(row, 1).fontWeight, 'bold',
+      step + ' title bold');
+  });
+  ['TUTORIALS & FAQs', 'SETTINGS GUIDE',
+    'SETTING: SHEET_ROLE', 'SETTING: USER_FULLNAME'].forEach((t) => {
+    const row = rowOf((x) => x === t);
+    assert.ok(row > 0, t + ' present');
+    assert.equal(welcome.metaAt(row, 1).fontWeight, 'bold',
+      t + ' bold');
+  });
+  const faqRow = rowOf((t) => t.startsWith('How do I add leads?'));
+  const faqRich = welcome.metaAt(faqRow, 1).richText;
+  assert.ok(faqRich, 'FAQ row carries rich text');
+  assert.equal(faqRich.textStyles.length, 1);
+  assert.equal(faqRich.textStyles[0].style.bold, true);
+  assert.equal(
+    faqRich.text.slice(faqRich.textStyles[0].start,
+      faqRich.textStyles[0].end),
+    'How do I add leads?', 'only the FAQ question is bold');
+  const exampleRow = rowOf((t) =>
+    t.startsWith('You do not choose a role'));
+  assert.equal(welcome.metaAt(exampleRow, 1).fontWeight, 'normal',
+    'seeded step-3 body line not bold');
+  // Stale hide-note variants (tab + sheet wording) migrate to
+  // the guide-until-first-feeder wording; owner text untouched.
+  ['tab', 'sheet'].forEach((word) => {
+    env.write('ss1', 'Getting Started', 18, 1,
+      [['After setup this page hides itself. It is not ' +
+        'deleted: right-click any ' + word + ' \u2192 Unhide ' +
+        'sheet \u2192 Welcome brings it back whenever you ' +
+        'want it.']]);
+    lib.ensureWelcomeSheet('ss1', true);
+    const note = String(env.cell('ss1', 'Getting Started', 'A18'));
+    assert.ok(note.includes('stays visible as your guide'),
+      word + ' variant migrated');
+    assert.ok(note.includes('Show Getting Started page'), note);
+    assert.equal(welcome.metaAt(18, 1).fontWeight, 'normal',
+      'hide note body line not bold');
+  });
+  // Transfer wipe keeps Getting Started intact.
   lib.wipeForTransfer(ss);
-  assert.equal(env.cell('ss1', 'Welcome', 'A1'),
+  assert.equal(env.cell('ss1', 'Getting Started', 'A1'),
     'Welcome to your CRM');
 });
 
-test('setTabVisibilityForFirstRun hides all but Welcome, then exposes', () => {
+test('_isGuideSheet_ _migrateSheetNames_ _welcomeOverviewRows_ ' +
+  '_ensureWelcomeOverview_ _moveSheet1ToWelcome_ ' +
+  '_reflowWelcomeContent_ rename guide, ' +
+  'move Sheet1 into Welcome', () => {
+  const { env, lib, ss } = setup();
+  // Pre-v29 spreadsheet: guide named Welcome, default Sheet1.
+  const guide = env.seed('ss1', 'Welcome', [
+    ['Welcome to your CRM'],
+    ['Start here \u2014 two minutes and this sheet is yours.'],
+    ['Can I see this page again? CRM Menu \u2192 Show ' +
+     'Welcome page, any time.'],
+    ['SETTINGS GUIDE'],
+    ['SETTING: USER_BRANDS'],
+  ]);
+  const gid = guide.getSheetId();
+  const sheet1 = env.seed('ss1', 'Sheet1', []);
+  assert.equal(lib._isGuideSheet_(guide), true);
+  assert.equal(lib._isGuideSheet_(sheet1), false);
+  lib.ensureWelcomeSheet('ss1', true);
+  // Renamed in place: same sheet object and gid, content kept,
+  // so Settings-guide links (#gid) survive the rename.
+  assert.equal(env.sheet('ss1', 'Getting Started'), guide);
+  assert.equal(guide.getSheetId(), gid);
+  assert.equal(env.cell('ss1', 'Getting Started', 'A1'),
+    'Welcome to your CRM');
+  const faq = env.grid('ss1', 'Getting Started').flat().join(' ');
+  assert.ok(faq.includes('Show Getting Started page'), faq);
+  assert.ok(!faq.includes('Show Welcome page'), faq);
+  // Default Sheet1 became Welcome, gridlines off.
+  assert.equal(env.sheet('ss1', 'Welcome'), sheet1);
+  assert.equal(env.sheet('ss1', 'Sheet1'), null);
+  assert.equal(sheet1.hiddenGridlines, true,
+    'Welcome gridlines hidden');
+  assert.equal(guide.hiddenGridlines, true,
+    'Getting Started gridlines hidden');
+  // Idempotent: second pass renames nothing.
+  lib._migrateSheetNames_(ss);
+  assert.equal(env.sheet('ss1', 'Getting Started'), guide);
+  assert.equal(env.sheet('ss1', 'Welcome'), sheet1);
+
+  // Sheet1 with user data: content moves into Welcome
+  // (Luke, Dec 22 correction), Sheet1 is deleted, and the
+  // system overview + flow diagram seed above it once.
+  const data = setup();
+  data.env.seed('ss1', 'Sheet1', [
+    ['Owner data', 42],
+    ['=SUM(B1:B1)', 'note'],
+  ]);
+  data.env.sheet('ss1', 'Sheet1').getRange(1, 1)
+    .setFontWeight('bold');
+  data.lib._migrateSheetNames_(data.ss);
+  assert.equal(data.env.sheet('ss1', 'Sheet1'), null,
+    'Sheet1 deleted after move');
+  const movedWelcome = data.env.sheet('ss1', 'Welcome');
+  assert.ok(movedWelcome, 'Welcome created');
+  assert.equal(movedWelcome.hiddenGridlines, true);
+  const movedGrid = data.env.grid('ss1', 'Welcome');
+  const movedFlat = movedGrid.flat().map(String);
+  assert.ok(movedFlat.includes('HOW THIS SYSTEM WORKS'),
+    'overview seeded');
+  assert.ok(movedFlat.some((v) =>
+    v.includes('THE FLOW')), 'flow diagram seeded');
+  assert.ok(movedFlat.some((v) =>
+    v.includes('--compiled leads--')), 'diagram arrows present');
+  assert.ok(movedFlat.includes('Owner data'),
+    'Sheet1 content moved');
+  assert.ok(movedFlat.includes('42'), 'numeric cell moved');
+  assert.ok(movedFlat.includes('note'), 'second row moved');
+  const formulaRow = movedWelcome
+    .getRange(1, 1, movedWelcome.getLastRow(), 1).getFormulas()
+    .findIndex((r) => r[0] === '=SUM(B1:B1)');
+  assert.ok(formulaRow >= 0, 'formula moved as formula');
+  const ownerRow = movedGrid.findIndex((r) => r[0] === 'Owner data');
+  assert.equal(movedWelcome.metaAt(ownerRow + 1, 1).fontWeight,
+    'bold', 'formatting copied');
+  // Idempotent: second pass adds no second diagram, moves nothing.
+  const rowsBefore = movedWelcome.getLastRow();
+  data.lib._migrateSheetNames_(data.ss);
+  assert.equal(movedWelcome.getLastRow(), rowsBefore,
+    'diagram seeded once only');
+  assert.equal(data.env.grid('ss1', 'Welcome').flat()
+    .filter((v) => v === 'HOW THIS SYSTEM WORKS').length, 1);
+
+  // Welcome already has content: Sheet1 content appends below
+  // a separator, existing content never overwritten.
+  const append = setup();
+  append.env.seed('ss1', 'Welcome', [['My own landing page']]);
+  append.env.seed('ss1', 'Sheet1', [['From sheet one']]);
+  append.lib._migrateSheetNames_(append.ss);
+  assert.equal(append.env.sheet('ss1', 'Sheet1'), null);
+  const appendFlat = append.env.grid('ss1', 'Welcome')
+    .flat().map(String);
+  assert.ok(appendFlat.includes('My own landing page'),
+    'existing Welcome content kept');
+  assert.ok(appendFlat.some((v) =>
+    v.includes('Moved from Sheet1')), 'separator present');
+  assert.ok(appendFlat.includes('From sheet one'),
+    'Sheet1 content appended');
+  assert.ok(
+    appendFlat.indexOf('My own landing page') <
+    appendFlat.indexOf('From sheet one'),
+    'appended below existing content');
+
+  // A Welcome sheet without guide content is not renamed; the
+  // guide is seeded as Getting Started and Welcome is left be.
+  const own = setup();
+  own.env.seed('ss1', 'Welcome', [['My own landing page']]);
+  own.lib.ensureWelcomeSheet('ss1', true);
+  // Overview seeds above the owner's content, which is kept.
+  assert.equal(own.env.cell('ss1', 'Welcome', 'A1'), 'Welcome');
+  assert.ok(own.env.grid('ss1', 'Welcome').flat()
+    .includes('My own landing page'),
+    'owner Welcome content preserved below overview');
+  assert.equal(own.env.cell('ss1', 'Getting Started', 'A1'),
+    'Welcome to your CRM');
+  assert.equal(
+    own.env.sheet('ss1', 'Welcome').hiddenGridlines, true);
+
+  // Squished moved prose in narrow B/C reflows into wide
+  // wrapped column A; Renovaré branding stripped (Luke).
+  const squished = setup();
+  squished.env.seed('ss1', 'Welcome', [
+    ['Welcome'],
+    ['HOW THIS SYSTEM WORKS'],
+    ['', 'Renovaré', 'CRM Sales Lead System'],
+    ['', 'This system is designed to be used'],
+    ['', 'at the sales level to manage new client leads'],
+  ]);
+  squished.lib._migrateSheetNames_(squished.ss);
+  const sqGrid = squished.env.grid('ss1', 'Welcome');
+  const sqFlat = sqGrid.flat().map(String).join(' ');
+  assert.ok(!/Renovar/.test(sqFlat), 'brand stripped: ' + sqFlat);
+  assert.ok(sqGrid.some((r) =>
+    r[0] === 'CRM Sales Lead System'),
+    'title reflowed into column A');
+  assert.ok(sqGrid.some((r) =>
+    r[0] === 'This system is designed to be used'),
+    'body reflowed into column A');
+  assert.ok(sqGrid.every((r) => !r[1] && !r[2]),
+    'side columns cleared');
+  const sqWelcome = squished.env.sheet('ss1', 'Welcome');
+  assert.equal(sqWelcome.columnWidths[1], 720,
+    'column A wide');
+  const titleRow = sqGrid.findIndex((r) =>
+    r[0] === 'CRM Sales Lead System');
+  assert.equal(sqWelcome.metaAt(titleRow + 1, 1).fontWeight,
+    'bold', 'title bold');
+});
+
+test('setTabVisibilityForFirstRun hides all but Getting Started, then exposes', () => {
   const { env, lib, ss } = setup();
   lib.runSetup('ss1', 'working', { brands: ['Brand 1'] });
   lib.setTabVisibilityForFirstRun('ss1', true);
   ss.getSheets().forEach((sh) => {
-    assert.equal(sh.isSheetHidden(), sh.getName() !== 'Welcome',
+    assert.equal(sh.isSheetHidden(), sh.getName() !== 'Getting Started',
       sh.getName() + ' visibility on first run');
   });
-  assert.equal(ss.getSheets()[0].name, 'Welcome');
+  assert.equal(ss.getSheets()[0].name, 'Getting Started');
+  // Claim/setup-complete from Welcome-only: role sheets are
+  // exposed, guide hides, and the user lands on the Action
+  // Dashboard (regression: v23 hid the guide first, Sheets threw,
+  // and the expose step never ran).
   lib.setTabVisibilityForFirstRun('ss1', false);
   ss.getSheets().forEach((sh) => {
-    assert.equal(sh.isSheetHidden(), sh.getName() === 'Welcome',
-      sh.getName() + ' visibility after setup');
+    assert.equal(sh.isSheetHidden(), false,
+      sh.getName() + ' visible after claim (Getting Started guide stays)');
   });
-  const faq = env.grid('ss1', 'Welcome').flat().join(' ');
+  assert.equal(ss.getActiveSheet().getName(), 'Action Dashboard',
+    'claim lands on Action Dashboard, not Getting Started');
+  // Once a feeder exists, Getting Started hides; sheets stay exposed.
+  assert.equal(lib.hasConnectedFeeder('ss1'), false);
+  lib.setFeederUrl('ss1', 'Brand 1',
+    'https://docs.google.com/spreadsheets/d/feeder1');
+  assert.equal(lib.hasConnectedFeeder('ss1'), true);
+  lib.setTabVisibilityForFirstRun('ss1', false);
+  ss.getSheets().forEach((sh) => {
+    assert.equal(sh.isSheetHidden(), sh.getName() === 'Getting Started',
+      sh.getName() + ' visibility after first feeder');
+  });
+  assert.equal(ss.getActiveSheet().getName(), 'Action Dashboard');
+  const faq = env.grid('ss1', 'Getting Started').flat().join(' ');
   assert.ok(faq.includes('TUTORIALS & FAQs'));
-  assert.ok(faq.includes('Show Welcome page'));
+  assert.ok(faq.includes('Show Getting Started page'));
   // Feeder: working tabs stay hidden after setup completes.
   const feeder = setup();
   feeder.lib.runSetup('ss1', 'feeder', { feederBrand: 'Brand 1' });
@@ -432,9 +721,11 @@ test('setTabVisibilityForFirstRun hides all but Welcome, then exposes', () => {
   assert.equal(feeder.env.sheet('ss1', 'CRM').isSheetHidden(), true);
   assert.equal(
     feeder.env.sheet('ss1', 'Lead Compiler').isSheetHidden(), false);
+  assert.equal(feeder.ss.getActiveSheet().getName(),
+    'Lead Compiler', 'feeder claim lands on Lead Compiler');
 });
 
-test('_settingHelpRows_ linkSettingsToWelcome_ link Settings names to Welcome', () => {
+test('_settingHelpRows_ linkSettingsToWelcome_ link Settings names to Getting Started', () => {
   const { env, lib, ss } = setup();
   lib.runSetup('ss1', 'working', { brands: ['Brand 1'] });
   lib.setSetting('ss1', 'USER_FULLNAME', 'Owner One');
@@ -445,8 +736,8 @@ test('_settingHelpRows_ linkSettingsToWelcome_ link Settings names to Welcome', 
     assert.ok(help.flat().includes('SETTING: ' + seed[0]), seed[0]);
     assert.ok(lib.SETTING_HELP[seed[0]], 'help text for ' + seed[0]);
   });
-  const welcome = env.sheet('ss1', 'Welcome');
-  const guide = env.grid('ss1', 'Welcome').flat();
+  const welcome = env.sheet('ss1', 'Getting Started');
+  const guide = env.grid('ss1', 'Getting Started').flat();
   assert.ok(guide.includes('SETTING: USER_BRANDS'));
   // Settings name cells carry internal links; values untouched.
   const settings = env.sheet('ss1', 'Settings');
@@ -464,16 +755,106 @@ test('_settingHelpRows_ linkSettingsToWelcome_ link Settings names to Welcome', 
   assert.equal(lib.getSetting('ss1', 'USER_BRANDS'), 'Brand 1');
 });
 
+test('_ensureWelcomeIntro_ migrates old seed, relinks Settings, keeps owner edits', () => {
+  const { env, lib, ss } = setup();
+  lib.runSetup('ss1', 'working', { brands: ['Brand 1'] });
+  lib.ensureWelcomeSheet('ss1', true);
+  const welcome = env.sheet('ss1', 'Getting Started');
+  // Recreate the pre-intro seed: delete the intro rows so
+  // STEP 1 sits at row 4 again, then relink Settings to the
+  // shifted-up guide.
+  const grid = env.grid('ss1', 'Getting Started');
+  const readRow = grid.findIndex((r) =>
+    String(r[0]).startsWith('Read all four steps')) + 1;
+  const step1Row = grid.findIndex((r) =>
+    String(r[0]).startsWith('STEP 1 ')) + 1;
+  for (let r = step1Row - 2; r >= readRow; r--) welcome.deleteRow(r);
+  assert.equal(env.cell('ss1', 'Getting Started', 'A4'),
+    'STEP 1 \u2014 Open the setup dialogue');
+  lib.ensureSettings(ss);
+  const settings = env.sheet('ss1', 'Settings');
+  const brandsRow = env.grid('ss1', 'Settings')
+    .findIndex((r) => r[0] === 'USER_BRANDS') + 1;
+  const linkBefore = settings.metaAt(brandsRow, 1).linkUrl;
+  const guideBefore = env.grid('ss1', 'Getting Started')
+    .findIndex((r) => r[0] === 'SETTING: USER_BRANDS') + 1;
+  assert.ok(linkBefore.endsWith('&range=A' + guideBefore),
+    'link points at pre-intro guide row: ' + linkBefore);
+  // Migration inserts the intro and recomputes link ranges.
+  lib.ensureWelcomeSheet('ss1', true);
+  const after = env.grid('ss1', 'Getting Started');
+  assert.ok(after.flat().join(' ').includes(
+    'Read all four steps before beginning Step 1'));
+  const guideAfter = after
+    .findIndex((r) => r[0] === 'SETTING: USER_BRANDS') + 1;
+  assert.ok(guideAfter > guideBefore, 'guide shifted down');
+  assert.ok(settings.metaAt(brandsRow, 1).linkUrl
+    .endsWith('&range=A' + guideAfter),
+    'Settings link recomputed to shifted guide row');
+  // Idempotent: a second pass inserts nothing.
+  const rowsAfter = welcome.getLastRow();
+  lib.ensureWelcomeSheet('ss1', true);
+  assert.equal(welcome.getLastRow(), rowsAfter);
+  // Owner-edited subtitle: no insertion, edit preserved.
+  const edited = setup();
+  edited.lib.runSetup('ss1', 'working', { brands: ['Brand 1'] });
+  edited.lib.ensureWelcomeSheet('ss1', true);
+  const ew = edited.env.sheet('ss1', 'Getting Started');
+  const eGrid = edited.env.grid('ss1', 'Getting Started');
+  const eRead = eGrid.findIndex((r) =>
+    String(r[0]).startsWith('Read all four steps')) + 1;
+  const eStep1 = eGrid.findIndex((r) =>
+    String(r[0]).startsWith('STEP 1 ')) + 1;
+  for (let r = eStep1 - 2; r >= eRead; r--) ew.deleteRow(r);
+  edited.env.write('ss1', 'Getting Started', 2, 1, [['My own subtitle']]);
+  edited.lib.ensureWelcomeSheet('ss1', true);
+  assert.equal(edited.env.cell('ss1', 'Getting Started', 'A2'),
+    'My own subtitle', 'owner edit preserved');
+  assert.ok(!edited.env.grid('ss1', 'Getting Started').flat().join(' ')
+    .includes('Read all four steps'),
+    'no intro inserted over owner-edited seed');
+});
+
+test('_isPersonalSettingKey_ clearPersonalSettings clears personal values only', () => {
+  const { env, lib } = setup();
+  lib.runSetup('ss1', 'working', { brands: ['Brand 1'] });
+  for (const [k, v] of [['USER_FULLNAME', 'Owner One'],
+    ['USER_EMAIL', 'owner@example.com'], ['USER_MOBILE', '555'],
+    ['USER_COMPANY', 'Co'], ['USER_COMPANY_ADDRESS', '1 St'],
+    ['USER_COMP_PHONE', '555'], ['USER_WEBSITE', 'example.com'],
+    ['BOOKING_LINK', 'https://example.com/book'],
+    ['TAGLINE', 'Hello'], ['USER_SIGNATURE', 'Owner'],
+    ['PORTAL_PASSWORD', 'secret']]) lib.setSetting('ss1', k, v);
+  const res = plain(lib.clearPersonalSettings('ss1'));
+  assert.equal(res.ok, true);
+  for (const k of ['USER_FULLNAME', 'USER_EMAIL', 'USER_MOBILE',
+    'USER_COMPANY', 'USER_COMPANY_ADDRESS', 'USER_COMP_PHONE',
+    'USER_WEBSITE', 'USER_BRANDS', 'BOOKING_LINK', 'TAGLINE',
+    'USER_SIGNATURE', 'PORTAL_PASSWORD']) {
+    assert.equal(lib.getSetting('ss1', k), '', k + ' cleared');
+    assert.ok(res.cleared.includes(k), k + ' reported cleared');
+  }
+  // System settings and structure stay.
+  assert.equal(lib.getRole('ss1'), 'working');
+  assert.equal(lib.getSetting('ss1', 'MENU_NAME'), 'CRM Menu');
+  assert.ok(env.sheet('ss1', 'Settings'));
+});
+
 test('wipeForTransfer keeps Copy? settings, role and Field Map only', () => {
   const { env, lib, ss } = setup();
   lib.runSetup('ss1', 'feeder', { feederBrand: 'Brand 1' });
   lib.setSetting('ss1', 'USER_FULLNAME', 'Owner One');
+  lib.setSetting('ss1', 'USER_WEBSITE', 'example.com'); // Copy? ticked
+  lib.setSetting('ss1', 'TAGLINE', 'Hello'); // Copy? ticked
   lib.setSetting('ss1', 'MENU_NAME', 'Kept Menu'); // Copy? ticked seed
   env.write('ss1', 'Settings', 2, 34, [['Brand 1', 'Healthcare']]);
   env.write('ss1', 'Lead Compiler', 2, 1, [['BRAN-1001', 'Brand 1']]);
   const fieldMapBefore = env.grid('ss1', 'Field Map');
   lib.wipeForTransfer(ss);
   assert.equal(lib.getSetting('ss1', 'USER_FULLNAME'), '');
+  assert.equal(lib.getSetting('ss1', 'USER_WEBSITE'), '',
+    'personal clears even with Copy? ticked');
+  assert.equal(lib.getSetting('ss1', 'TAGLINE'), '');
   assert.equal(lib.getSetting('ss1', 'MENU_NAME'), 'Kept Menu');
   assert.equal(lib.getRole('ss1'), 'feeder');
   assert.equal(lib.getSetting('ss1', 'USER_BRANDS'), '');
@@ -488,7 +869,7 @@ test('wipeForTransfer keeps Copy? settings, role and Field Map only', () => {
   assert.deepEqual(env.grid('ss1', 'Field Map'), fieldMapBefore);
 });
 
-test('createSheetFromTemplate feeder joins the working sheet', () => {
+test('createSheetFromTemplate feeder joins the working spreadsheet', () => {
   const { env, lib } = setup();
   lib.runSetup('ss1', 'working', { brands: ['Brand 1'] });
   const res = plain(lib.createSheetFromTemplate(
@@ -504,7 +885,7 @@ test('createSheetFromTemplate feeder joins the working sheet', () => {
   assert.equal(lib.getSetting(res.id, 'WORKING_SHEET_URL'),
     'https://docs.google.com/spreadsheets/d/ss1');
   assert.ok(env.sheet(res.id, 'Lead Compiler'));
-  // Working sheet gained the brand, its page, feeder URL, templates.
+  // Working spreadsheet gained the brand, its page, feeder URL, templates.
   assert.deepEqual(plain(lib.getBrands('ss1')), ['Brand 1', 'Brand 2']);
   assert.ok(env.sheet('ss1', 'Brand 2'));
   assert.equal(lib.getFeederUrl('ss1', 'Brand 2'), res.url);
@@ -627,4 +1008,38 @@ test('followUpDateFor converts labels via the durations list', () => {
   assert.equal(lib.followUpDateFor('ss1', '-- None --'), '');
   assert.equal(lib.followUpDateFor('ss1', 'Custom date/time'), '');
   assert.equal(lib.followUpDateFor('ss1', 'No such label'), '');
+});
+
+test('saveYourDetails saves personal details, light validation', () => {
+  const { lib } = setup();
+  lib.runSetup('ss1', 'working', { brands: ['Brand 1'] });
+  const res = plain(lib.saveYourDetails('ss1', {
+    fullName: ' Jane Smith ', mobile: '(555) 123-4567',
+    email: 'jane@example.com', company: 'Smith Wellness',
+    companyAddress: '1 Main St', companyPhone: '1-800-555-0100 x12',
+    website: 'example.com', bookingLink: 'https://example.com/book',
+    tagline: 'Hello there',
+  }));
+  assert.equal(res.ok, true);
+  assert.equal(lib.getSetting('ss1', 'USER_FULLNAME'), 'Jane Smith');
+  assert.equal(lib.getSetting('ss1', 'USER_MOBILE'), '(555) 123-4567');
+  assert.equal(lib.getSetting('ss1', 'USER_EMAIL'), 'jane@example.com');
+  assert.equal(lib.getSetting('ss1', 'USER_COMPANY'), 'Smith Wellness');
+  assert.equal(lib.getSetting('ss1', 'USER_COMPANY_ADDRESS'), '1 Main St');
+  assert.equal(lib.getSetting('ss1', 'USER_COMP_PHONE'),
+    '1-800-555-0100 x12');
+  assert.equal(lib.getSetting('ss1', 'USER_WEBSITE'), 'example.com');
+  assert.equal(lib.getSetting('ss1', 'BOOKING_LINK'),
+    'https://example.com/book');
+  assert.equal(lib.getSetting('ss1', 'TAGLINE'), 'Hello there');
+  // Bad email / short phone refuse and save nothing.
+  const bad = plain(lib.saveYourDetails('ss1',
+    { fullName: 'Changed', email: 'not-an-email' }));
+  assert.equal(bad.ok, false);
+  assert.equal(lib.getSetting('ss1', 'USER_FULLNAME'), 'Jane Smith');
+  const short = plain(lib.saveYourDetails('ss1', { mobile: '123' }));
+  assert.equal(short.ok, false);
+  // Blank clears.
+  assert.equal(plain(lib.saveYourDetails('ss1', {})).ok, true);
+  assert.equal(lib.getSetting('ss1', 'USER_FULLNAME'), '');
 });

@@ -176,8 +176,42 @@ class MockRange {
     this._eachMeta((m) => { m[key] = value; });
     return this;
   }
+  _metaGrid(key) {
+    const out = [];
+    for (let r = 0; r < this.numRows; r++) {
+      const row = [];
+      for (let c = 0; c < this.numCols; c++) {
+        row.push(this.sheet.metaAt(this.row + r, this.col + c)[key]);
+      }
+      out.push(row);
+    }
+    return out;
+  }
+  _setMetaGrid(key, grid) {
+    grid.forEach((row, r) => row.forEach((v, c) => {
+      if (v !== undefined) {
+        this.sheet._metaAt(this.row + r, this.col + c)[key] = v;
+      }
+    }));
+    return this;
+  }
+  getFontWeights() { return this._metaGrid('fontWeight'); }
+  setFontWeights(g) { return this._setMetaGrid('fontWeight', g); }
+  getFontSizes() { return this._metaGrid('fontSize'); }
+  setFontSizes(g) { return this._setMetaGrid('fontSize', g); }
+  getFontFamilies() { return this._metaGrid('fontFamily'); }
+  setFontFamilies(g) { return this._setMetaGrid('fontFamily', g); }
+  getBackgrounds() { return this._metaGrid('background'); }
+  setBackgrounds(g) { return this._setMetaGrid('background', g); }
+  getNumberFormats() { return this._metaGrid('numberFormat'); }
+  setNumberFormats(g) { return this._setMetaGrid('numberFormat', g); }
+  getWraps() { return this._metaGrid('wrap'); }
+  setWraps(g) { return this._setMetaGrid('wrap', g); }
+  getHorizontalAlignments() { return this._metaGrid('hAlign'); }
+  setHorizontalAlignments(g) { return this._setMetaGrid('hAlign', g); }
   setFontWeight(v) { return this._meta('fontWeight', v); }
   setFontSize(v) { return this._meta('fontSize', v); }
+  setFontFamily(v) { return this._meta('fontFamily', v); }
   setBackground(v) { return this._meta('background', v); }
   setBorder(...args) { return this._meta('border', args); }
   setDataValidation(v) { return this._meta('validation', v); }
@@ -186,6 +220,7 @@ class MockRange {
   setWrap(v) { return this._meta('wrap', v); }
   setRichTextValue(v) {
     this.sheet._setCell(this.row, this.col, v.text);
+    this._meta('richText', v);
     return this._meta('linkUrl', v.linkUrl);
   }
 }
@@ -218,6 +253,7 @@ class MockSheet {
     this._filter = null;
   }
   getName() { return this.name; }
+  setName(name) { this.name = name; return this; }
   getSheetId() { return this.sheetId || 0; }
   _valueAt(row, col) {
     const r = this.values[row - 1];
@@ -302,6 +338,24 @@ class MockSheet {
     this._shiftMeta((r, c) => r > row ? [r - 1, c] : (r === row ? null : [r, c]));
     return this;
   }
+  insertRowsBefore(row, n) {
+    for (let i = 0; i < n; i++) {
+      this.values.splice(row - 1, 0, []);
+      this.formulas.splice(row - 1, 0, []);
+    }
+    this._shiftMeta((r, c) => [r >= row ? r + n : r, c]);
+    this.maxRows += n;
+    return this;
+  }
+  insertRowsAfter(row, n) {
+    for (let i = 0; i < n; i++) {
+      this.values.splice(row, 0, []);
+      this.formulas.splice(row, 0, []);
+    }
+    this._shiftMeta((r, c) => [r > row ? r + n : r, c]);
+    this.maxRows += n;
+    return this;
+  }
   insertColumnsBefore(col, n) {
     this._shiftColumns(col, n);
     this.maxColumns += n;
@@ -335,11 +389,32 @@ class MockSheet {
     this._filter = null;
     return this;
   }
-  hideSheet() { this.hidden = true; return this; }
-  activate() { this.activated = true; return this; }
+  hideSheet() {
+    // Real Sheets refuses to hide the active sheet or the only
+    // visible sheet; modelling that caught the v23 claim bug
+    // (guide hidden before other sheets were exposed).
+    const ss = this.spreadsheet;
+    if (ss) {
+      const othersVisible = ss.sheets.some(
+        (sh) => sh !== this && !sh.hidden);
+      if (!othersVisible) {
+        throw new Error("You can't hide the only visible sheet");
+      }
+      if (ss.activeSheet === this) {
+        throw new Error("You can't hide the active sheet");
+      }
+    }
+    this.hidden = true; return this;
+  }
+  activate() {
+    this.activated = true;
+    if (this.spreadsheet) this.spreadsheet.activeSheet = this;
+    return this;
+  }
   showSheet() { this.hidden = false; return this; }
   isSheetHidden() { return this.hidden; }
   setFrozenRows(n) { this.frozenRows = n; return this; }
+  setHiddenGridlines(v) { this.hiddenGridlines = v; return this; }
   setFrozenColumns(n) { this.frozenColumns = n; return this; }
   setColumnWidth(col, width) { this.columnWidths[col] = width; return this; }
   getFilter() { return this._filter; }
@@ -372,10 +447,20 @@ class MockSpreadsheet {
       throw new Error('Sheet already exists: ' + name);
     }
     const sheet = new MockSheet(name);
+    sheet.spreadsheet = this;
     sheet.sheetId = 1000 + this.sheets.length;
     if (index == null) this.sheets.push(sheet);
     else this.sheets.splice(index, 0, sheet);
     return sheet;
+  }
+  deleteSheet(sheet) {
+    if (this.sheets.length <= 1) {
+      throw new Error("You can't delete the only sheet");
+    }
+    this.sheets = this.sheets.filter((s) => s !== sheet);
+    if (this.activeSheet === sheet) {
+      this.activeSheet = this.sheets[0] || null;
+    }
   }
   setActiveSheet(sheet) { this.activeSheet = sheet; return sheet; }
   moveActiveSheet(index) {
@@ -385,12 +470,14 @@ class MockSpreadsheet {
     this.sheets.splice(index, 0, sheet);
   }
   getSheets() { return this.sheets.slice(); }
+  getActiveSheet() { return this.activeSheet || null; }
   toast(message, title, seconds) {
     this.toasts.push({ message, title, seconds });
   }
   clone(env, id, name) {
     const copy = new MockSpreadsheet(env, id, name);
     copy.sheets = this.sheets.map((s) => s.clone());
+    copy.sheets.forEach((s) => { s.spreadsheet = copy; });
     return copy;
   }
 }
@@ -473,6 +560,7 @@ function createEnv(opts) {
     triggers: [],
     menus: [],
     alerts: [],
+    alertQueue: [], // button answers for ui.alert YES_NO etc.
     dialogs: [],
     sidebars: [],
     promptQueue: [], // { button: 'OK'|'CANCEL', text }
@@ -535,13 +623,16 @@ function createEnv(opts) {
 
   const ui = {
     Button: { OK: 'OK', CANCEL: 'CANCEL', YES: 'YES', NO: 'NO' },
-    ButtonSet: { OK_CANCEL: 'OK_CANCEL', OK: 'OK' },
+    ButtonSet: { OK_CANCEL: 'OK_CANCEL', OK: 'OK', YES_NO: 'YES_NO' },
     createMenu(name) {
       const menu = new MockMenu(name);
       env.menus.push(menu);
       return menu;
     },
-    alert(message) { env.alerts.push(String(message)); },
+    alert(...args) {
+      env.alerts.push(args.map(String).join(' '));
+      return env.alertQueue.shift() || 'OK';
+    },
     prompt(title, message, buttons) {
       env.prompts.push({ title, message, buttons });
       const answer = env.promptQueue.shift() ||
@@ -573,11 +664,22 @@ function createEnv(opts) {
       },
       getUi: () => ui,
       newRichTextValue() {
-        const rich = { text: '', linkUrl: '' };
+        const rich = { text: '', linkUrl: '', textStyles: [] };
         return {
           setText(v) { rich.text = v; return this; },
           setLinkUrl(v) { rich.linkUrl = v; return this; },
+          setTextStyle(start, end, style) {
+            rich.textStyles.push({ start, end, style });
+            return this;
+          },
           build() { return rich; },
+        };
+      },
+      newTextStyle() {
+        const style = {};
+        return {
+          setBold(v) { style.bold = v; return this; },
+          build() { return style; },
         };
       },
       newFilterCriteria() {
@@ -691,6 +793,8 @@ function createEnv(opts) {
             ? env.userProperties.get(k) : null,
           setProperty: (k, v) => { env.userProperties.set(k, v); },
           deleteProperty: (k) => { env.userProperties.delete(k); },
+          getProperties: () =>
+            Object.fromEntries(env.userProperties),
         };
       },
       getScriptProperties: () => ({
