@@ -1,5 +1,5 @@
 'use strict';
-/** Bound template scripts (Menu 60 + Sidebar 1 + WebApp 1 functions)
+/** Bound template scripts (Menu 62 + Sidebar 1 + WebApp 1 functions)
  * against a recording MSCRM stub and mocked Ui/HtmlService.
  * What this cannot cover off-sheet: real trigger firing, simple-
  * trigger auth limits, HTML dialogue rendering/client JS, and the
@@ -808,6 +808,85 @@ test('_firstRunKey_ _firstRunState_ _markSetupDone_ _syncWelcome_ apiFirstRunSta
   broken.env.userPropertiesThrow = true;
   assert.equal(broken.ctx._firstRunState_().firstRun, false);
   broken.ctx._markSetupDone_(); // must not throw
+});
+
+test('_forgetFeeder_ menuDisconnectFeeder pick, confirm, restage', () => {
+  let feeders = [
+    { brand: 'Brand 1', url: 'https://example.com/feed1' },
+    { brand: 'Brand 2', url: 'https://example.com/feed2' },
+  ];
+  const { env, ctx, mscrm } = setup({
+    listConnectedFeeders: () => feeders,
+    disconnectFeeder: (id, brand) => {
+      feeders = feeders.filter((f) => f.brand !== brand);
+      return { ok: true, brand, url: 'https://example.com/x',
+        importsCleared: 1 };
+    },
+    hasConnectedFeeder: () => feeders.length > 0,
+  }, SETTINGS('working', 'TRUE'));
+  ctx._markSetupDone_();
+  ctx._rememberFeeder_('Brand 1', 'feederId1111111111abcd');
+  ctx._rememberFeeder_('Brand 2', 'feederId2222222222abcd');
+  // Full working menu offers disconnect under Maintenance.
+  ctx.buildMenu_({ SHEET_ROLE: 'working',
+    SETUP_COMPLETE: 'TRUE' });
+  const maintenance = env.menus.filter((m) => m.added).pop()
+    .items.find((i) => i.type === 'submenu').menu;
+  assert.ok(maintenance.labels().some((l) =>
+    l.startsWith('Disconnect a feeder spreadsheet')),
+    'disconnect under Maintenance');
+  // Cancelling the pick changes nothing.
+  env.promptQueue.push({ button: 'CANCEL', text: '' });
+  ctx.menuDisconnectFeeder();
+  assert.equal(feeders.length, 2);
+  assert.ok(env.prompts[0].message.includes('1. Brand 1 Feeder'),
+    'connected feeders listed');
+  assert.ok(env.prompts[0].message.includes('2. Brand 2 Feeder'));
+  // Unknown pick changes nothing.
+  env.promptQueue.push({ button: 'OK', text: '9' });
+  ctx.menuDisconnectFeeder();
+  assert.equal(feeders.length, 2);
+  assert.ok(env.alerts.some((a) =>
+    a.includes('nothing was disconnected')));
+  // Declining the confirmation changes nothing.
+  env.promptQueue.push({ button: 'OK', text: 'Brand 1' });
+  env.alertQueue.push('NO');
+  ctx.menuDisconnectFeeder();
+  assert.equal(feeders.length, 2);
+  assert.equal(ctx._hasRememberedFeeder_(), true);
+  // Confirming by number disconnects only that feeder, forgets
+  // only its remembered ID, and rebuilds the menu.
+  env.promptQueue.push({ button: 'OK', text: '1' });
+  env.alertQueue.push('YES');
+  ctx.menuDisconnectFeeder();
+  assert.deepEqual(feeders.map((f) => f.brand), ['Brand 2']);
+  assert.ok(mscrm.calls.some((c) =>
+    c.method === 'disconnectFeeder' &&
+    c.args[0] === 'bound1' && c.args[1] === 'Brand 1'));
+  assert.ok(!env.userProperties.has(
+    'MSCRM_FEEDER_bound1_Brand%201'),
+    'disconnected brand remembered ID forgotten');
+  assert.ok(env.userProperties.has(
+    'MSCRM_FEEDER_bound1_Brand%202'),
+    'other brand remembered ID kept');
+  assert.ok(env.alerts.some((a) =>
+    a.includes('Brand 1 Feeder is disconnected') &&
+    a.includes('Add a feeder spreadsheet')),
+    'done message gives the reconnect path');
+  const rebuilt = env.menus.filter((m) => m.added).pop();
+  assert.ok(rebuilt.handlers().includes('openSidebar'),
+    'full menu rebuilt while a feeder remains');
+  // _forgetFeeder_ alone is idempotent.
+  ctx._forgetFeeder_('Brand 2');
+  ctx._forgetFeeder_('Brand 2');
+  assert.equal(ctx._hasRememberedFeeder_(), false);
+  // Nothing connected: plain message, no prompt.
+  feeders = [];
+  const promptsBefore = env.prompts.length;
+  ctx.menuDisconnectFeeder();
+  assert.equal(env.prompts.length, promptsBefore);
+  assert.ok(env.alerts.some((a) =>
+    a.includes('nothing to disconnect')));
 });
 
 test('_clearSetupDone_ _forgetFeeders_ menuResetFirstRun reset disconnects all feeders', () => {

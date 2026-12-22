@@ -217,6 +217,18 @@ function _forgetFeeders_() {
   } catch (e) {}
 }
 /**
+ * @function _forgetFeeder_
+ * @description Deletes one brand's remembered feeder spreadsheet ID from this person's UserProperties (disconnecting that feeder). Other brands' remembered IDs stay. Failures are swallowed; Settings AB:AC remains the shared record.
+ * @param {string} brand  brand whose remembered feeder ID to forget
+ * @returns {void}
+ */
+function _forgetFeeder_(brand) {
+  try {
+    PropertiesService.getUserProperties()
+      .deleteProperty(_feederKey_(brand));
+  } catch (e) {}
+}
+/**
  * @function _hasFeeder_
  * @description Feeder-exists signal for menu staging and the Getting Started guide rule: this person's remembered feeder IDs (UserProperties) OR the shared Settings AB:AC record via the library. Either one counts.
  * @returns {boolean} whether a feeder spreadsheet exists
@@ -332,6 +344,8 @@ function buildMenu_(settings) {
       .addItem('Show Getting Started page', 'openWelcome');
     maintenance
       .addItem('Add a feeder spreadsheet\u2026', 'openAddFeeder')
+      .addItem('Disconnect a feeder spreadsheet\u2026',
+        'menuDisconnectFeeder')
       .addItem('Filter brand page\u2026', 'openFilterPrompt')
       .addItem('Create new working spreadsheet\u2026', 'openCreateWorking')
       .addSeparator()
@@ -705,6 +719,80 @@ function apiClaimSheet() {
   _syncWelcome_();
   try { buildMenu_(_settings_()); } catch (e) {}
   return _firstRunState_();
+}
+/**
+ * @function menuDisconnectFeeder
+ * @description Menu action (Maintenance, working spreadsheet; Luke, Dec 22): lists the feeder spreadsheets connected to this working spreadsheet (Settings AB:AC via the library), lets the owner pick one by number or brand name, and after an explicit confirmation disconnects only that feeder — its Settings record and brand-page import cleared through the library, this person's remembered feeder ID for that brand forgotten — then rebuilds the menu so it restages (disconnecting the last feeder returns the Add a feeder / Your details / Getting Started menu and the guide). The feeder spreadsheet itself and the lead data in it are never touched; reconnecting is CRM Menu → Maintenance → Add a feeder spreadsheet… → connect existing. Cancelling, an unknown pick, or declining the confirmation changes nothing.
+ * @returns {void}
+ */
+function menuDisconnectFeeder() {
+  var ui = SpreadsheetApp.getUi();
+  /** @type {ConnectedFeeder[]} */
+  var feeders = [];
+  try { feeders = MSCRM.listConnectedFeeders(_ssId_()) || []; }
+  catch (e) { feeders = []; }
+  if (!feeders.length) {
+    ui.alert('No feeder spreadsheet is connected to this ' +
+      'spreadsheet, so there is nothing to disconnect. ' +
+      'Connect one with CRM Menu \u2192 Maintenance \u2192 ' +
+      'Add a feeder spreadsheet\u2026.');
+    return;
+  }
+  var list = feeders.map(function (f, i) {
+    return (i + 1) + '. ' + f.brand + ' Feeder';
+  }).join('\n');
+  var pick = ui.prompt('Disconnect a feeder spreadsheet',
+    'Connected feeder spreadsheets:\n\n' + list +
+    '\n\nType the number (or the brand name) of the feeder ' +
+    'to disconnect. Only the connection is removed \u2014 ' +
+    'the feeder spreadsheet and its leads stay untouched.',
+    ui.ButtonSet.OK_CANCEL);
+  if (pick.getSelectedButton() !== ui.Button.OK) return;
+  var answer = String(pick.getResponseText() || '').trim();
+  var chosen = null;
+  var byNumber = parseInt(answer, 10);
+  if (String(byNumber) === answer && byNumber >= 1 &&
+      byNumber <= feeders.length) {
+    chosen = feeders[byNumber - 1];
+  } else {
+    feeders.forEach(function (f) {
+      if (f.brand.toLowerCase() === answer.toLowerCase()) {
+        chosen = f;
+      }
+    });
+  }
+  if (!chosen) {
+    ui.alert('"' + answer + '" is not one of the connected ' +
+      'feeders, so nothing was disconnected.');
+    return;
+  }
+  var confirm = ui.alert('Disconnect the ' + chosen.brand +
+    ' Feeder?',
+    'This removes the connection between this spreadsheet ' +
+    'and the ' + chosen.brand + ' Feeder: its record in ' +
+    'Settings and the ' + chosen.brand + ' brand-page ' +
+    'import are cleared. The feeder spreadsheet itself ' +
+    'and the lead data in it are not deleted or changed, ' +
+    'and you can reconnect it any time with CRM Menu ' +
+    '\u2192 Maintenance \u2192 Add a feeder ' +
+    'spreadsheet\u2026.\n\nDisconnect the ' + chosen.brand +
+    ' Feeder now?',
+    ui.ButtonSet.YES_NO);
+  if (confirm !== ui.Button.YES) return;
+  var res = MSCRM.disconnectFeeder(_ssId_(), chosen.brand);
+  if (!res || !res.ok) {
+    ui.alert((res && res.message) ||
+      'That feeder could not be disconnected.');
+    return;
+  }
+  _forgetFeeder_(chosen.brand);
+  _syncWelcome_();
+  try { buildMenu_(_settings_()); } catch (e) {}
+  ui.alert('The ' + chosen.brand + ' Feeder is disconnected. ' +
+    'Its spreadsheet and lead data were not touched. ' +
+    'Reconnect it any time with CRM Menu \u2192 ' +
+    'Maintenance \u2192 Add a feeder spreadsheet\u2026 ' +
+    '\u2192 connect existing.');
 }
 /**
  * @function menuResetFirstRun

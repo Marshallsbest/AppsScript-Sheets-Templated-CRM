@@ -135,7 +135,13 @@ Deployment and live-testing remain Luke's gate.
   Maintenance → Add a feeder spreadsheet…),
   then hides (not deleted). Feeder IDs are also remembered per
   person in UserProperties (working ID + brand) alongside the
-  shared Settings AB:AC record. Tutorials/FAQs live on
+  shared Settings AB:AC record. CRM Menu → Maintenance →
+  Disconnect a feeder spreadsheet… lists connected feeders;
+  picking one and confirming clears only that feeder's AB:AC
+  record, its brand-page import and the remembered ID — the
+  feeder spreadsheet and its leads are untouched, and the menu
+  restages (last feeder gone returns the feeder-only menu).
+  Tutorials/FAQs live on
   Getting Started; CRM Menu → Show Getting Started page unhides it on request
   (cell-click links are not native in Sheets, so the menu item
   is the trigger). Flag present = other sheets' visibility left

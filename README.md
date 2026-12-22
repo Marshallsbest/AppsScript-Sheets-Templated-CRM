@@ -127,7 +127,10 @@ every sheet:
   Send a brand email…, Your details…,
   Show Getting Started page; manual/maintenance under
   CRM Menu → Maintenance — Add a feeder spreadsheet…,
-  Filter brand page…, Create new working spreadsheet…, force
+  Disconnect a feeder spreadsheet… (pick a connected feeder,
+  confirm; only its Settings record, brand-page import and
+  remembered ID clear — feeder spreadsheet and leads untouched,
+  menu restages), Filter brand page…, Create new working spreadsheet…, force
   functions). Feeder menu likewise (Compile leads top-level,
   manual items under Maintenance). A feeder created through
   Add a feeder arrives already set up for its creator

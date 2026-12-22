@@ -347,6 +347,60 @@ test('disconnectAllFeeders clears records + brand-page imports', () => {
     { ok: true, disconnected: 0, importsCleared: 0 });
 });
 
+test('listConnectedFeeders disconnectFeeder one feeder only', () => {
+  const { lib, ss } = setup();
+  lib.ensureSettings(ss);
+  assert.deepEqual(plain(lib.listConnectedFeeders('ss1')), []);
+  lib.setFeederUrl('ss1', 'Brand 1',
+    'https://docs.google.com/spreadsheets/d/feed1');
+  lib.setFeederUrl('ss1', 'Brand 2',
+    'https://docs.google.com/spreadsheets/d/feed2');
+  assert.deepEqual(plain(lib.listConnectedFeeders('ss1')), [
+    { brand: 'Brand 1',
+      url: 'https://docs.google.com/spreadsheets/d/feed1' },
+    { brand: 'Brand 2',
+      url: 'https://docs.google.com/spreadsheets/d/feed2' },
+  ]);
+  const page1 = ss.insertSheet('Brand 1');
+  page1.getRange(1, 3).setFormula(
+    '=IMPORTRANGE("https://docs.google.com/spreadsheets/d/feed1",' +
+    '"Lead Compiler!A1:AZ1000")');
+  const page2 = ss.insertSheet('Brand 2');
+  page2.getRange(1, 3).setFormula(
+    '=IMPORTRANGE("https://docs.google.com/spreadsheets/d/feed2",' +
+    '"Lead Compiler!A1:AZ1000")');
+  // Unknown brand refuses and changes nothing.
+  const refused = plain(lib.disconnectFeeder('ss1', 'Brand 9'));
+  assert.equal(refused.ok, false);
+  assert.match(refused.message, /No feeder spreadsheet/);
+  assert.equal(lib.listConnectedFeeders('ss1').length, 2);
+  // Disconnect Brand 1 (case-insensitive): only its record and
+  // import clear; Brand 2 stays connected and pulling.
+  const res = plain(lib.disconnectFeeder('ss1', 'brand 1'));
+  assert.deepEqual(res, {
+    ok: true, brand: 'Brand 1',
+    url: 'https://docs.google.com/spreadsheets/d/feed1',
+    importsCleared: 1,
+  });
+  assert.equal(lib.getFeederUrl('ss1', 'Brand 1'), '');
+  assert.equal(lib.getFeederUrl('ss1', 'Brand 2'),
+    'https://docs.google.com/spreadsheets/d/feed2');
+  assert.equal(page1.getRange(1, 3).getFormula(), '',
+    'disconnected brand page import cleared, sheet kept');
+  assert.match(page2.getRange(1, 3).getFormula(), /feed2/,
+    'other brand page import untouched');
+  assert.equal(lib.hasConnectedFeeder('ss1'), true,
+    'one feeder remains connected');
+  assert.deepEqual(plain(lib.listConnectedFeeders('ss1')), [
+    { brand: 'Brand 2',
+      url: 'https://docs.google.com/spreadsheets/d/feed2' },
+  ]);
+  // Disconnecting the last one leaves none; repeating refuses.
+  assert.equal(lib.disconnectFeeder('ss1', 'Brand 2').ok, true);
+  assert.equal(lib.hasConnectedFeeder('ss1'), false);
+  assert.equal(lib.disconnectFeeder('ss1', 'Brand 2').ok, false);
+});
+
 test('authorizeScopes touches every service and reports the account', () => {
   const { env, lib } = setup({ aliases: ['alias@example.com'] });
   const res = plain(lib.authorizeScopes('ss1'));

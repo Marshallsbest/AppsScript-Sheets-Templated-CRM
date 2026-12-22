@@ -318,6 +318,23 @@
  * @property {string} [message] why it could not connect
  */
 /**
+ * One feeder spreadsheet connected to a working spreadsheet,
+ * as recorded in Settings AB:AC.
+ * @typedef {Object} ConnectedFeeder
+ * @property {string} brand brand the feeder serves
+ * @property {string} url feeder spreadsheet URL
+ */
+/**
+ * Result of disconnectFeeder (one brand). brand/url/importsCleared
+ * on success; message when no feeder is connected for the brand.
+ * @typedef {Object} DisconnectFeederResult
+ * @property {boolean} ok
+ * @property {string} [brand] brand disconnected
+ * @property {string} [url] feeder URL that was disconnected
+ * @property {number} [importsCleared] brand-page IMPORTRANGEs cleared
+ * @property {string} [message] why it could not disconnect
+ */
+/**
  * Result of disconnectAllFeeders.
  * @typedef {Object} DisconnectFeedersResult
  * @property {boolean} ok

@@ -35,6 +35,8 @@ declare const MSCRM: {
   ensureWelcomeSheet: typeof ensureWelcomeSheet;
   setTabVisibilityForFirstRun: typeof setTabVisibilityForFirstRun;
   hasConnectedFeeder: typeof hasConnectedFeeder;
+  listConnectedFeeders: typeof listConnectedFeeders;
+  disconnectFeeder: typeof disconnectFeeder;
   disconnectAllFeeders: typeof disconnectAllFeeders;
   clearPersonalSettings: typeof clearPersonalSettings;
   saveYourDetails: typeof saveYourDetails;

@@ -540,6 +540,70 @@ function setFeederUrl(spreadsheetId, brand, url) {
 }
 
 /**
+ * @function listConnectedFeeders
+ * @description Lists the feeder spreadsheets connected to this working spreadsheet, from the shared Settings record (AB:AC): one entry per brand row that carries a feeder URL, in sheet order. Rows with a brand but no URL are not connected and are left out.
+ * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
+ * @returns {ConnectedFeeder[]} connected feeders as { brand, url }
+ */
+function listConnectedFeeders(spreadsheetId) {
+  var ss = _ss_(spreadsheetId);
+  var sh = _sheet_(ss, SETTINGS_SHEET);
+  /** @type {ConnectedFeeder[]} */
+  var out = [];
+  if (!sh || sh.getLastRow() < 2) return out;
+  sh.getRange(2, 28, sh.getLastRow() - 1, 2).getValues()
+    .forEach(function (r) {
+      var url = _norm_(r[1]);
+      if (url) out.push({ brand: _norm_(r[0]), url: url });
+    });
+  return out;
+}
+/**
+ * @function disconnectFeeder
+ * @description Disconnects one brand's feeder from this working spreadsheet (Luke, Dec 22): clears that brand's feeder URL record in Settings (AB:AC, other brands' records and the headers kept) and clears the brand page C1 IMPORTRANGE import that pointed at that feeder, leaving the brand page sheet, the brand, and the structure in place. The feeder spreadsheet itself and the lead data in it are never touched, so reconnecting later is Add a feeder spreadsheet… → connect existing. Refuses, changing nothing, when no feeder is connected for the brand.
+ * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
+ * @param {string} brand  brand whose feeder to disconnect
+ * @returns {DisconnectFeederResult} { ok, brand, url, importsCleared } or { ok: false, message }
+ */
+function disconnectFeeder(spreadsheetId, brand) {
+  var ss = _ss_(spreadsheetId);
+  var sh = _sheet_(ss, SETTINGS_SHEET);
+  var wanted = _key_(brand);
+  var foundBrand = '';
+  var foundUrl = '';
+  if (sh && sh.getLastRow() >= 2) {
+    var rows = sh.getRange(2, 28, sh.getLastRow() - 1, 2)
+      .getValues();
+    for (var i = 0; i < rows.length; i++) {
+      if (_key_(rows[i][0]) === wanted && _norm_(rows[i][1])) {
+        foundBrand = _norm_(rows[i][0]);
+        foundUrl = _norm_(rows[i][1]);
+        sh.getRange(i + 2, 28, 1, 2).clearContent();
+        break;
+      }
+    }
+  }
+  if (!foundUrl) {
+    return { ok: false,
+      message: 'No feeder spreadsheet is connected for ' +
+        (_norm_(brand) || 'that brand') + '.' };
+  }
+  var importsCleared = 0;
+  ss.getSheets().forEach(function (page) {
+    var cell = page.getRange(1, 3);
+    var formula = cell.getFormula() || '';
+    if (formula.indexOf('IMPORTRANGE') < 0) return;
+    var pointsAtFeeder = formula.indexOf(foundUrl) >= 0 ||
+      (_key_(page.getName()) === wanted &&
+        formula.indexOf('Lead Compiler') >= 0);
+    if (!pointsAtFeeder) return;
+    cell.clearContent();
+    importsCleared++;
+  });
+  return { ok: true, brand: foundBrand, url: foundUrl,
+           importsCleared: importsCleared };
+}
+/**
  * @function disconnectAllFeeders
  * @description Disconnects every feeder from this working spreadsheet: clears the feeder URL records in Settings (AB:AC, headers kept) and clears brand-page C1 IMPORTRANGE import formulas that pointed at those feeders, leaving the brand page sheets and structure in place. The feeder spreadsheets themselves and the lead data in them are never touched.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)

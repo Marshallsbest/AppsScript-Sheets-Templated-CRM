@@ -349,6 +349,19 @@ Reset first-run (testing)… disconnects all feeder spreadsheets and
 clears the flag again for testing — feeder spreadsheets and their
 lead data are not touched, only the connection to them.
 
+**Disconnect a feeder spreadsheet…** — CRM Menu → Maintenance
+item on a working spreadsheet (Luke, Dec 22). Lists the feeder
+spreadsheets connected in Settings AB:AC; picking one and
+confirming removes only the connection — that feeder's AB:AC
+record, its brand-page IMPORTRANGE import, and the owner's
+remembered feeder ID for the brand. The feeder spreadsheet, its
+leads, the brand page and the brand stay; reconnecting is
+CRM Menu → Maintenance → Add a feeder spreadsheet… → connect
+existing. The menu restages at once; disconnecting the last
+feeder returns the Add a feeder / Your details / Getting Started
+menu. Distinct from Reset first-run (testing)…, which
+disconnects ALL feeders and resets setup.
+
 **Getting Started sheet** — The first sheet and guide resource: friendly
 first-setup steps, what authorization will ask, and a guide link,
 for the first open when Google blocks the setup dialogue. Visible
