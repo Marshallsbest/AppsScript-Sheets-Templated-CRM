@@ -123,6 +123,58 @@ var SETTINGS_SEED = [
   ['WORKING_SHEET_URL', '', false]
 ];
 
+// Plain-English help for every setting, shown as a section per
+// setting on the Welcome sheet; each Settings name cell links to
+// its section. Keep in step with SETTINGS_SEED.
+/** @type {Object.<string, string>} */
+var SETTING_HELP = {
+  'SHEET_ROLE': 'What this sheet is: working (your calling sheet) ' +
+    'or feeder (raw leads for one brand). Set at setup; changing ' +
+    'it by hand can break menus — re-run setup instead.',
+  'SETUP_COMPLETE': 'TRUE once first setup finished for this ' +
+    'copy. While FALSE the setup dialogue opens on open. You ' +
+    'should not need to edit this.',
+  'BLUEPRINT_VERSION': 'Which blueprint version built this ' +
+    'sheet\u2019s tabs. Stamped by setup/update; do not edit.',
+  'USER_FULLNAME': 'Your full name, used in email sign-offs and ' +
+    'placeholders. Example: Jane Smith.',
+  'USER_MOBILE': 'Your mobile number, shown in emails so ' +
+    'prospects can call you back. Example: (555) 123-4567.',
+  'USER_EMAIL': 'The email address your template emails send ' +
+    'from / reply to. Example: you@example.com.',
+  'USER_COMPANY': 'Your company name for email footers and ' +
+    'placeholders.',
+  'USER_COMPANY_ADDRESS': 'Your company postal address for ' +
+    'email footers.',
+  'USER_COMP_PHONE': 'Company phone number for email footers, ' +
+    'with extension if you have one. Example: 1-800-555-0100 x12.',
+  'USER_WEBSITE': 'Your website address for email links.',
+  'USER_BRANDS': 'The brands you work, comma-separated. This ' +
+    'list drives brand pages and per-brand templates; creating ' +
+    'a feeder for a new brand adds it here automatically. ' +
+    'Example: Brand One, Brand Two.',
+  'USER_BRAND_COLOR': 'Header colour for your emails, as a hex ' +
+    'code. Example: #4A5568.',
+  'MENU_NAME': 'Name of the CRM menu in the menu bar. ' +
+    'Example: CRM Menu.',
+  'BOOKING_LINK': 'Your calendar booking link, used by the ' +
+    '"pick a time" button in emails. Paste the full address.',
+  'TAGLINE': 'Short line under your name in emails. ' +
+    'Example: Made with care, backed by science.',
+  'SHEET_BG_COLOR': 'Background colour of the calling form, ' +
+    'as a hex code.',
+  'FORM_CELL_COLOR': 'Colour of the calling form input cells, ' +
+    'as a hex code.',
+  'BORDER_COLOR': 'Border colour of the calling form, as a ' +
+    'hex code.',
+  'WEBAPP_URL': 'Address of the calling web app for this sheet, ' +
+    'filled in when it is deployed. Do not edit by hand.',
+  'FEEDER_BRAND': 'Feeder sheets only: the one brand this ' +
+    'feeder collects leads for. Stamped onto every compiled lead.',
+  'WORKING_SHEET_URL': 'Feeder sheets only: address of your ' +
+    'working sheet, so the two sheets know each other.'
+};
+
 /* Dashboard Header Location table imported from the original
  * CRM-Main Setup (V:X), Dec 15 2026: which form field sits in
  * which Action Dashboard cell, value direction. Seeded into

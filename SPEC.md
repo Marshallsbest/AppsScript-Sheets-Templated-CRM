@@ -122,7 +122,11 @@ Deployment and live-testing remain Luke's gate.
   Welcome; CRM Menu → Show Welcome page unhides it on request
   (cell-click links are not native in Sheets, so the menu item
   is the trigger). Flag present = visibility left as the owner
-  left it, Welcome hidden by default. See ADR 0006.
+  left it, Welcome hidden by default. Each Settings name cell
+  links (rich-text internal link, #gid + range) to that setting's
+  section in the Welcome Settings guide; values untouched. If a
+  link will not jump while Welcome is hidden, Show Welcome page
+  first. See ADR 0006.
 
 ## Creation and updates
 

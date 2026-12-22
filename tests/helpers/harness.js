@@ -184,6 +184,10 @@ class MockRange {
   setNumberFormat(v) { return this._meta('numberFormat', v); }
   setHorizontalAlignment(v) { return this._meta('hAlign', v); }
   setWrap(v) { return this._meta('wrap', v); }
+  setRichTextValue(v) {
+    this.sheet._setCell(this.row, this.col, v.text);
+    return this._meta('linkUrl', v.linkUrl);
+  }
 }
 
 class MockFilter {
@@ -214,6 +218,7 @@ class MockSheet {
     this._filter = null;
   }
   getName() { return this.name; }
+  getSheetId() { return this.sheetId || 0; }
   _valueAt(row, col) {
     const r = this.values[row - 1];
     const v = r ? r[col - 1] : undefined;
@@ -357,6 +362,7 @@ class MockSpreadsheet {
   }
   getId() { return this.id; }
   getName() { return this.name; }
+  getSheetId() { return this.sheetId || 0; }
   getUrl() { return 'https://docs.google.com/spreadsheets/d/' + this.id; }
   getSheetByName(name) {
     return this.sheets.find((s) => s.name === name) || null;
@@ -366,6 +372,7 @@ class MockSpreadsheet {
       throw new Error('Sheet already exists: ' + name);
     }
     const sheet = new MockSheet(name);
+    sheet.sheetId = 1000 + this.sheets.length;
     if (index == null) this.sheets.push(sheet);
     else this.sheets.splice(index, 0, sheet);
     return sheet;
@@ -565,6 +572,14 @@ function createEnv(opts) {
         return ss;
       },
       getUi: () => ui,
+      newRichTextValue() {
+        const rich = { text: '', linkUrl: '' };
+        return {
+          setText(v) { rich.text = v; return this; },
+          setLinkUrl(v) { rich.linkUrl = v; return this; },
+          build() { return rich; },
+        };
+      },
       newFilterCriteria() {
         const criteria = { value: null };
         return {

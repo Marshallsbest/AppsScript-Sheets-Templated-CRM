@@ -294,3 +294,15 @@ next/
 library/  bound/      previous system baseline clone
 tests/                unit tests (node --test; never pushed)
 ```
+
+
+## Welcome sheet and Settings guide
+
+The first tab is **Welcome**: first-setup steps, what
+authorization will ask, tutorials/FAQs, and a Settings guide with
+a section per setting. Each setting name on the Settings tab is a
+rich-text internal link to its Welcome section (values untouched).
+Welcome is the only visible tab while first run is pending, hides
+after setup, and returns via CRM Menu → Show Welcome page. If a
+Settings link will not jump while Welcome is hidden, show Welcome
+first, then click the setting name again.

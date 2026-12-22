@@ -237,6 +237,7 @@ function ensureSettings(ss) {
   }
   _syncBrandListColumn_(sh);
   sh.setFrozenRows(1);
+  try { linkSettingsToWelcome_(ss); } catch (e) {}
   return sh;
 }
 
@@ -529,6 +530,61 @@ function updateToBlueprint(spreadsheetId) {
 }
 
 /**
+ * @function _settingHelpRows_
+ * @description Welcome-sheet rows for the Settings guide: one headed section per setting explaining what it does and how to fill it, in SETTINGS_SEED order.
+ * @returns {string[][]} single-column rows to append to Welcome
+ */
+function _settingHelpRows_() {
+  /** @type {string[][]} */
+  var rows = [[''], ['SETTINGS GUIDE'],
+    ['Every setting name on the Settings tab links here. ' +
+     'If a link does not jump while this page is hidden, use ' +
+     'CRM Menu \u2192 Show Welcome page first, then click ' +
+     'the setting name again.']];
+  SETTINGS_SEED.forEach(function (seed) {
+    rows.push(['']);
+    rows.push(['SETTING: ' + seed[0]]);
+    rows.push([SETTING_HELP[seed[0]] || '']);
+  });
+  return rows;
+}
+/**
+ * @function linkSettingsToWelcome_
+ * @description Ensures the Welcome Settings guide exists, then makes each Settings name cell a rich-text internal link (#gid + range) to its Welcome section. Setting values are never touched.
+ * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
+ * @returns {void}
+ */
+function linkSettingsToWelcome_(ss) {
+  var welcome = _sheet_(ss, 'Welcome');
+  if (!welcome) {
+    ensureWelcomeSheet(ss.getId(), true);
+    welcome = _sheet_(ss, 'Welcome');
+  }
+  if (!welcome) return;
+  var settings = _sheet_(ss, SETTINGS_SHEET);
+  if (!settings) return;
+  settings = /** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (settings);
+  /** @type {Object.<string, number>} */
+  var anchors = {};
+  var wRows = _rows_(welcome);
+  wRows.forEach(function (r, i) {
+    var m = _norm_(r[0]).match(/^SETTING: (.+)$/);
+    if (m) anchors[m[1]] = i + 1;
+  });
+  var gid = welcome.getSheetId();
+  var settingsSheet = settings;
+  _rows_(settingsSheet).forEach(function (r, i) {
+    var key = _norm_(r[0]);
+    if (!key || !anchors[key]) return;
+    var rich = SpreadsheetApp.newRichTextValue()
+      .setText(key)
+      .setLinkUrl('#gid=' + gid + '&range=A' + anchors[key])
+      .build();
+    settingsSheet.getRange(i + 2, 1).setRichTextValue(rich);
+  });
+}
+
+/**
  * @function ensureWelcomeSheet
  * @description Ensures the Welcome landing sheet exists as the first tab, seeded with friendly first-setup instructions when newly created (existing content is never overwritten), and shows/activates or hides it. Welcome is a resource: hidden after setup, never deleted, unhide any time.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
@@ -605,6 +661,7 @@ function ensureWelcomeSheet(spreadsheetId, visible) {
       ['=HYPERLINK("https://github.com/Marshallsbest/' +
        'AppsScript-Sheets-Templated-CRM","Open the project guide")']
     ];
+    rows = rows.concat(_settingHelpRows_());
     sh.getRange(1, 1, rows.length, 1).setValues(rows);
     sh.setColumnWidth(1, 720);
     sh.getRange(1, 1, rows.length, 1).setWrap(true);
@@ -613,6 +670,15 @@ function ensureWelcomeSheet(spreadsheetId, visible) {
     [4, 8, 12, 18].forEach(function (r) {
       welcome.getRange(r, 1).setFontWeight('bold');
     });
+  }
+  var hasGuide = _rows_(sh).some(function (r) {
+    return _norm_(r[0]) === 'SETTINGS GUIDE';
+  });
+  if (!hasGuide) {
+    var help = _settingHelpRows_();
+    var at = sh.getLastRow() + 1;
+    sh.getRange(at, 1, help.length, 1).setValues(help);
+    sh.getRange(at, 1, help.length, 1).setWrap(true);
   }
   try { ss.setActiveSheet(sh); ss.moveActiveSheet(0); } catch (e) {}
   if (visible) {

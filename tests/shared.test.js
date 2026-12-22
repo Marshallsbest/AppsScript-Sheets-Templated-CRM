@@ -434,6 +434,36 @@ test('setTabVisibilityForFirstRun hides all but Welcome, then exposes', () => {
     feeder.env.sheet('ss1', 'Lead Compiler').isSheetHidden(), false);
 });
 
+test('_settingHelpRows_ linkSettingsToWelcome_ link Settings names to Welcome', () => {
+  const { env, lib, ss } = setup();
+  lib.runSetup('ss1', 'working', { brands: ['Brand 1'] });
+  lib.setSetting('ss1', 'USER_FULLNAME', 'Owner One');
+  lib.ensureSettings(ss);
+  const help = plain(lib._settingHelpRows_());
+  assert.ok(help.flat().includes('SETTINGS GUIDE'));
+  plain(lib.SETTINGS_SEED).forEach((seed) => {
+    assert.ok(help.flat().includes('SETTING: ' + seed[0]), seed[0]);
+    assert.ok(lib.SETTING_HELP[seed[0]], 'help text for ' + seed[0]);
+  });
+  const welcome = env.sheet('ss1', 'Welcome');
+  const guide = env.grid('ss1', 'Welcome').flat();
+  assert.ok(guide.includes('SETTING: USER_BRANDS'));
+  // Settings name cells carry internal links; values untouched.
+  const settings = env.sheet('ss1', 'Settings');
+  let linked = 0;
+  env.grid('ss1', 'Settings').forEach((row, i) => {
+    const meta = settings.metaAt(i + 1, 1);
+    if (meta.linkUrl) {
+      linked++;
+      assert.ok(meta.linkUrl.startsWith(
+        '#gid=' + welcome.getSheetId() + '&range=A'), meta.linkUrl);
+    }
+  });
+  assert.equal(linked, plain(lib.SETTINGS_SEED).length);
+  assert.equal(lib.getSetting('ss1', 'USER_FULLNAME'), 'Owner One');
+  assert.equal(lib.getSetting('ss1', 'USER_BRANDS'), 'Brand 1');
+});
+
 test('wipeForTransfer keeps Copy? settings, role and Field Map only', () => {
   const { env, lib, ss } = setup();
   lib.runSetup('ss1', 'feeder', { feederBrand: 'Brand 1' });

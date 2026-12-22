@@ -329,7 +329,10 @@ and active while first run is pending — every other tab hidden
 until setup completes, when role tabs are exposed and Welcome
 hides. Hidden, never deleted, once set up; survives a transfer
 wipe; CRM Menu \u2192 Show Welcome page brings it back (tutorials
-and FAQs live on the page itself). With the flag present, tab
+and FAQs live on the page itself). Each Settings name cell is a
+rich-text internal link to that setting's section in the Welcome
+Settings guide; if a link will not jump while Welcome is hidden,
+Show Welcome page first, then click again. With the flag present, tab
 visibility is otherwise left as the owner left it.
 
 **Connect feeder** — Linking a feeder to a brand on the working
