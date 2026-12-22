@@ -64,6 +64,14 @@ function ensureFeederWelcome_(ss) {
   var seededOverview = texts.indexOf('HOW THIS SYSTEM WORKS') >= 0;
   var onlyTitle = texts.length <= 1;
   if (fontSize < 50 && !seededOverview && !onlyTitle) return;
+  // Already the correct big title screen: leave it alone instead
+  // of clearing/re-merging/re-trimming on every preparation
+  // (Luke, Dec 22 — that rebuild was part of the 18–26 s dialogue
+  // wait). A changed brand/title still falls through and rebuilds.
+  if (fontSize >= 50 && onlyTitle && texts[0] === title &&
+      welcome.getMaxRows() <= 17 && welcome.getMaxColumns() <= 10) {
+    return;
+  }
   // Replace empty / seeded-overview / title-only Welcome with the
   // big merged title screen. Owner content above is preserved.
   try {
@@ -580,15 +588,20 @@ function _suggestCrmField_(sourceField) {
 
 /**
  * @function getHeaderMappingState
- * @description Returns the header-mapping dialogue state: every source sheet with its headers, current mapping, and suggested CRM field, plus the CRM field list. User-driven mapping (Luke, Dec 15): the owner pastes whatever headers a lead source has and maps each one; re-running adapts to new/renamed headers.
+ * @description Returns the header-mapping dialogue state: every source sheet with its headers, current mapping, and suggested CRM field, plus the CRM field list. User-driven mapping (Luke, Dec 15): the owner pastes whatever headers a lead source has and maps each one; re-running adapts to new/renamed headers. Light path only (Luke, Dec 22): reading headers must not run full feeder preparation — that took 18–26 s live and the dialogue looked stuck. Only the Field Map grid and any missing source sheets (with starter headers) are ensured here; checkboxes/status/Welcome/Settings repair belong to setup, Prepare and Compile.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
- * @returns {HeaderMappingState} { sheets: [{ sheet, headers: [{ name, mappedTo, suggestion }] }], crmFields }
+ * @returns {HeaderMappingState} { tabs: [{ tab, headers: [{ name, mappedTo, suggestion }] }], crmFields }
  */
 function getHeaderMappingState(spreadsheetId) {
   var ss = _ss_(spreadsheetId);
-  setupFeederTabs(ss);
-  // setupFeederTabs above ensures the Field Map exists.
-  var fm = /** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (_sheet_(ss, 'Field Map'));
+  var fm = _ensureSheet_(ss, 'Field Map');
+  ensureFieldMapGrid(fm);
+  BLUEPRINTS.feeder.sourceTabs.forEach(function (name) {
+    var sh = _ensureSheet_(ss, name);
+    if (!_headers_(sh).length && SOURCE_TAB_HEADERS[name]) {
+      _setHeaders_(sh, SOURCE_TAB_HEADERS[name]);
+    }
+  });
   var fmHeaders = _headers_(fm);
   /** @type {SourceTabMapping[]} */
   var tabs = [];
@@ -622,7 +635,7 @@ function getHeaderMappingState(spreadsheetId) {
  * @function saveHeaderMappings
  * @description Saves owner-chosen header mappings into the Field Map grid: removes each source field from every row of its sheet column, then adds it to the chosen CRM field row (creating the row for a new field). A blank CRM field leaves the header unmapped/ignored.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
- * @param {FieldMapping[]} mappings  [{ sheet, sourceField, crmField }]
+ * @param {FieldMapping[]} mappings  [{ tab, sourceField, crmField }]
  * @returns {SaveMappingsResult} { ok, saved }
  */
 function saveHeaderMappings(spreadsheetId, mappings) {

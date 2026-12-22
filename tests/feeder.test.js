@@ -411,6 +411,24 @@ test('getHeaderMappingState reports mapping and suggestions per tab', () => {
     'Import?/Status are not mapping candidates');
 });
 
+test('getHeaderMappingState stays light (no feeder preparation)', () => {
+  // Regression (Luke, Dec 22): reading headers ran full feeder
+  // preparation and took 18–26 s live, so the dialogue looked
+  // stuck. It must not re-insert checkboxes/status or rebuild
+  // the Welcome screen — setup/Prepare/Compile own that work.
+  const { env, lib } = feederSetup();
+  const meta = env.sheet('feed1', 'Meta Leads');
+  delete meta.metaAt(2, 1).checkboxes;
+  const welcome = env.sheet('feed1', 'Welcome');
+  welcome.metaAt(1, 1).fontFamily = 'Marker';
+  const state = plain(lib.getHeaderMappingState('feed1'));
+  assert.ok(state.tabs.some((t) => t.tab === 'Meta Leads'));
+  assert.equal(meta.metaAt(2, 1).checkboxes, undefined,
+    'checkboxes are not re-inserted by a header read');
+  assert.equal(welcome.metaAt(1, 1).fontFamily, 'Marker',
+    'Welcome is not rebuilt by a header read');
+});
+
 test('saveHeaderMappings moves a source field between CRM rows', () => {
   const { lib, ss } = feederSetup();
   const res = plain(lib.saveHeaderMappings('feed1', [
@@ -503,6 +521,12 @@ test('ensureFeederWelcome_ seeds and migrates the big title screen', () => {
   const welcome = env.sheet('feed1', 'Welcome');
   assert.equal(welcome.hiddenGridlines, true);
   assert.equal(welcome.metaAt(1, 1).fontSize, 95);
+  // Already-correct title screen is left alone, not rebuilt
+  // (Luke, Dec 22 — rebuild cost on every preparation).
+  welcome.metaAt(1, 1).fontFamily = 'Marker';
+  lib.ensureFeederWelcome_(ss);
+  assert.equal(welcome.metaAt(1, 1).fontFamily, 'Marker',
+    'correct title screen is not cleared/rebuilt');
   // Existing feeder still holding the seeded overview migrates.
   env.seed('feed1', 'Welcome', [
     ['Welcome'], ['HOW THIS SYSTEM WORKS'], ['overview text'],

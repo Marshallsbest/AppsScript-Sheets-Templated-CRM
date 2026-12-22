@@ -24,10 +24,18 @@ source changes its headers; new ones will show up unmapped.</p>
 <script>
 var state=null;
 var AUTO_COMPILE = <?= autoCompile ? 'true' : 'false' ?>;
+var loadStart=Date.now();
+var loadTimer=setInterval(function(){
+ var el=document.getElementById('body');
+ if(el) el.textContent='Reading your source sheets\u2026 ('+
+  Math.round((Date.now()-loadStart)/1000)+'s)';
+},1000);
+function stopLoadTimer(){clearInterval(loadTimer);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,
  function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',
  "'":'&#39;'}[c];});}
 google.script.run.withSuccessHandler(function(r){
+ stopLoadTimer();
  state=r;
  var tabs=(r&&r.tabs)||[];
  var html='';
@@ -55,6 +63,7 @@ google.script.run.withSuccessHandler(function(r){
  document.getElementById('body').innerHTML=html;
  document.getElementById('save').disabled=!tabs.length;
 }).withFailureHandler(function(e){
+ stopLoadTimer();
  document.getElementById('body').textContent='Error: '+e.message;
 }).apiHeaderMappingState();
 

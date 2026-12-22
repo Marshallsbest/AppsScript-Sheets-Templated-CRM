@@ -1032,6 +1032,8 @@ test('MapHeadersDialogue reads the library tabs/tab shape', () => {
       dir + ' no stale t.sheet field');
     assert.ok(!html.includes('{sheet:'),
       dir + ' no stale sheet save key');
+    assert.ok(html.includes('loadTimer'),
+      dir + ' shows elapsed seconds while loading');
   }
 });
 
