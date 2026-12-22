@@ -11,9 +11,13 @@ Deployment and live-testing remain Luke's gate.
   asks which: a new setup is always the working spreadsheet, and
   any spreadsheet created after it (CRM Menu → Add a feeder
   spreadsheet… — create new or connect existing, one dialogue) is
-  assigned the feeder role automatically. The role is stored in
-  Settings and only that role's code runs (shared library, separate
-  feeder and working modules, no needless code).
+  assigned the feeder role automatically. The role is designated
+  in Settings (`SHEET_ROLE`) at creation and only that role's code
+  runs (shared library, separate feeder and working modules, no
+  needless code). The Settings value always wins, so renaming a
+  spreadsheet cannot change its role; a title containing "Feeder"
+  is only a backup when `SHEET_ROLE` is missing or invalid, and
+  the inferred feeder role is then stamped back into Settings.
 - Sheets in the working spreadsheet: brand pages, Settings, Action Dashboard, CRM,
   CRM Sync. Feeder spreadsheets: Lead Compiler, Already Added, lead category
   (source) sheets, Field Map.

@@ -50,8 +50,12 @@ itself is not a working spreadsheet or a feeder and holds no live leads.
 **Role** — Which of the two jobs a copy of the template does:
 *working* or *feeder*. Never chosen by the user: setup always
 makes a working spreadsheet, feeders are assigned automatically
-when created from the menu. Stored in Settings (`SHEET_ROLE`),
-fixed for that copy. Only that role's
+when created from the menu and designated in Settings
+(`SHEET_ROLE`) at creation, fixed for that copy. Renaming the
+spreadsheet never changes its role; a title containing
+"Feeder" is only a backup signal if `SHEET_ROLE` is missing or
+invalid, in which case feeder is inferred and stamped back
+into Settings. Only that role's
 code and menus run in a copy; a feeder never runs working code and
 vice versa. Role is a property of a spreadsheet, never of a lead or
 a person.

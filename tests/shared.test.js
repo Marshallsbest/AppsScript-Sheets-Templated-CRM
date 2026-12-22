@@ -249,11 +249,32 @@ test('getBrandIndustryExclusions reads the AH:AI config table', () => {
     []);
 });
 
-test('getRole lower-cases SHEET_ROLE', () => {
-  const { lib } = setup();
+test('_roleFromTitle_ getRole: Settings wins, Feeder title is backup', () => {
+  const { env, lib } = setup();
+  assert.equal(lib._roleFromTitle_('Brand 1 Feeder'), 'feeder');
+  assert.equal(lib._roleFromTitle_('brand 1 FEEDER copy'), 'feeder');
+  assert.equal(lib._roleFromTitle_('Brand 1 leads'), '');
   assert.equal(lib.getRole('ss1'), '');
   lib.setSetting('ss1', 'SHEET_ROLE', ' Working ');
   assert.equal(lib.getRole('ss1'), 'working');
+  // Missing SHEET_ROLE + Feeder title: infer and stamp Settings.
+  env.addSpreadsheet('feedTitle', 'Brand 2 Feeder');
+  assert.equal(lib.getRole('feedTitle'), 'feeder');
+  assert.equal(lib.getSetting('feedTitle', 'SHEET_ROLE'), 'feeder',
+    'inferred role stamped back into Settings');
+  // Rename-proof: the stamped setting, not the title, is record.
+  env.spreadsheet('feedTitle').name = 'Renamed leads';
+  assert.equal(lib.getRole('feedTitle'), 'feeder');
+  // Invalid SHEET_ROLE also falls back to the title and is repaired.
+  env.addSpreadsheet('feedBadRole', 'Brand 3 feeder');
+  lib.setSetting('feedBadRole', 'SHEET_ROLE', 'banana');
+  assert.equal(lib.getRole('feedBadRole'), 'feeder');
+  assert.equal(lib.getSetting('feedBadRole', 'SHEET_ROLE'), 'feeder');
+  // A valid setting always wins over a Feeder title.
+  env.addSpreadsheet('workTitle', 'Working Feeder');
+  lib.setSetting('workTitle', 'SHEET_ROLE', 'working');
+  assert.equal(lib.getRole('workTitle'), 'working');
+  assert.equal(lib.getSetting('workTitle', 'SHEET_ROLE'), 'working');
 });
 
 test('getList reads Settings columns and falls back to seeds', () => {
@@ -880,6 +901,8 @@ test('createSheetFromTemplate feeder joins the working spreadsheet', () => {
   assert.ok(copy, 'copy registered');
   assert.equal(copy.getName(), 'Brand 2 Feeder');
   // The copy is set up as that brand's feeder, pointing back here.
+  assert.equal(lib.getSetting(res.id, 'SHEET_ROLE'), 'feeder',
+    'role designated in Settings at creation');
   assert.equal(lib.getRole(res.id), 'feeder');
   assert.equal(lib.getSetting(res.id, 'FEEDER_BRAND'), 'Brand 2');
   assert.equal(lib.getSetting(res.id, 'WORKING_SHEET_URL'),
@@ -902,6 +925,8 @@ test('createSheetFromTemplate working copy inherits the brand list', () => {
   lib.setSetting('ss1', 'USER_FULLNAME', 'Owner One');
   const res = plain(lib.createSheetFromTemplate(
     'ss1', 'working', 'Second Rep', {}));
+  assert.equal(lib.getSetting(res.id, 'SHEET_ROLE'), 'working',
+    'role designated in Settings at creation');
   assert.equal(lib.getRole(res.id), 'working');
   assert.deepEqual(plain(lib.getBrands(res.id)), ['Brand 1', 'Brand 2']);
   // Personal settings do not carry to the copy.

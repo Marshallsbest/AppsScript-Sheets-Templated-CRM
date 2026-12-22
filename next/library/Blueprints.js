@@ -138,8 +138,11 @@ var SETTING_HELP = {
   'SHEET_ROLE': 'What this spreadsheet is: working (your calling spreadsheet) ' +
     'or feeder (raw leads for one brand). Assigned automatically — ' +
     'setup always makes a working spreadsheet, and feeders are ' +
-    'created from CRM Menu \u2192 Add a feeder spreadsheet\u2026. ' +
-    'Do not edit by hand; changing it can break menus.',
+    'created from CRM Menu \u2192 Add a feeder spreadsheet\u2026, ' +
+    'and stamped here at creation. Renaming the spreadsheet ' +
+    'does not change it; a title containing Feeder is only a ' +
+    'backup if this setting goes missing. Do not edit by hand; ' +
+    'changing it can break menus.',
   'SETUP_COMPLETE': 'TRUE once first setup finished for this ' +
     'copy. While FALSE the setup dialogue opens on open. You ' +
     'should not need to edit this.',

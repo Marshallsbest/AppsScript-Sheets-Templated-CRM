@@ -135,6 +135,11 @@ every sheet:
   with FEEDER_BRAND set and connected back to its working
   spreadsheet counts as set up) — opening it shows the
   operational feeder menu, never the setup toast/dialogue.
+  Role is designated in Settings (`SHEET_ROLE`) at creation and
+  always wins, so renaming a spreadsheet cannot change it; a
+  title containing "Feeder" is only a backup when `SHEET_ROLE`
+  is missing or invalid, and the inferred feeder role is then
+  stamped back into Settings.
   Feeder spreadsheet IDs are
   also remembered per person in UserProperties, keyed by
   working spreadsheet ID + brand, as an additional

@@ -1,5 +1,5 @@
 'use strict';
-/** Bound template scripts (Menu 59 + Sidebar 1 + WebApp 1 functions)
+/** Bound template scripts (Menu 60 + Sidebar 1 + WebApp 1 functions)
  * against a recording MSCRM stub and mocked Ui/HtmlService.
  * What this cannot cover off-sheet: real trigger firing, simple-
  * trigger auth limits, HTML dialogue rendering/client JS, and the
@@ -10,9 +10,9 @@ const {
   createEnv, loadTemplate, mscrmStub, plain,
 } = require('./helpers/harness');
 
-function setup(returns, settingsRows) {
+function setup(returns, settingsRows, title) {
   const env = createEnv();
-  env.addSpreadsheet('bound1', 'Bound Sheet');
+  env.addSpreadsheet('bound1', title || 'Bound Sheet');
   if (settingsRows) env.seed('bound1', 'Settings', settingsRows);
   const mscrm = mscrmStub(returns);
   const ctx = loadTemplate(env, mscrm);
@@ -60,6 +60,44 @@ test('_settings_ prefers local role, falls back to the library', () => {
     assert.deepEqual(plain(guarded.ctx._settings_()), {},
       'non-object library return gives local settings: ' + String(bad));
   }
+});
+
+test('_roleFromSettings_ Settings role wins; Feeder title backup stamps', () => {
+  // Luke Dec 22: role designated in Settings at creation is the
+  // rename-proof record; title containing Feeder is only backup
+  // when SHEET_ROLE is missing/invalid.
+  const titled = setup(null, SETTINGS('', 'TRUE'), 'Brand 1 Feeder');
+  const settings = titled.ctx._settings_();
+  assert.equal(settings['SHEET_ROLE'], 'feeder');
+  assert.ok(titled.mscrm.calls.some((c) =>
+    c.method === 'setSetting' &&
+    c.args[1] === 'SHEET_ROLE' && c.args[2] === 'feeder'),
+    'inferred feeder role stamped into Settings');
+  titled.ctx._markSetupDone_();
+  titled.ctx.buildMenu_(settings);
+  assert.ok(titled.env.menus.filter((m) => m.added).pop()
+    .handlers().includes('menuCompile'),
+    'missing role + Feeder title builds feeder menu');
+  // Invalid setting is repaired the same way.
+  const invalid = setup(null, SETTINGS('banana', 'TRUE'),
+    'brand 2 feeder');
+  assert.equal(invalid.ctx._roleFromSettings_(
+    { SHEET_ROLE: 'banana' }), 'feeder');
+  // Valid Settings role wins even when title says Feeder, and a
+  // later rename cannot change a stamped feeder.
+  const working = setup(null, SETTINGS('working', 'TRUE'),
+    'Working Feeder');
+  assert.equal(working.ctx._roleFromSettings_(
+    { SHEET_ROLE: 'working' }), 'working');
+  assert.ok(!working.mscrm.calls.some((c) =>
+    c.method === 'setSetting'), 'valid role never overwritten');
+  const renamed = setup(null, SETTINGS('feeder', 'TRUE'),
+    'Renamed leads');
+  assert.equal(renamed.ctx._roleFromSettings_(
+    { SHEET_ROLE: 'feeder' }), 'feeder');
+  // No role and no Feeder title stays undecided/setup.
+  const plainSheet = setup(null, SETTINGS('', 'FALSE'));
+  assert.equal(plainSheet.ctx._roleFromSettings_({}), '');
 });
 
 test('buildMenu_ working menu is slim with Maintenance submenu', () => {
@@ -692,13 +730,16 @@ test('apiCreateSheet delegates, feeder creation hides Getting Started', () => {
     { method: 'createSheetFromTemplate',
       args: ['bound1', 'feeder', 'Brand 2 Feeder',
         { feederBrand: 'Brand 2' }] },
-    // New feeder arrives set up for its creator: stamped complete.
+    // Role designated in the new spreadsheet's Settings at
+    // creation; feeder also stamped complete for its creator.
+    { method: 'setSetting', args: ['copy1', 'SHEET_ROLE', 'feeder'] },
     { method: 'setSetting', args: ['copy1', 'SETUP_COMPLETE', 'TRUE'] },
     // First feeder exists now: Getting Started guide hides.
     { method: 'setTabVisibilityForFirstRun',
       args: ['bound1', false] },
     { method: 'createSheetFromTemplate',
       args: ['bound1', 'working', 'Second Rep', {}] },
+    { method: 'setSetting', args: ['copy1', 'SHEET_ROLE', 'working'] },
   ]);
   assert.equal(env.userProperties.get(
     'MSCRM_FEEDER_bound1_Brand%202'), 'copy1',

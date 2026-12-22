@@ -28,17 +28,42 @@ function _readSettingsLocal_() {
   return out;
 }
 /**
+ * @function _roleFromSettings_
+ * @description Resolves this spreadsheet's role. Settings SHEET_ROLE is the record — designated at creation, so renaming the spreadsheet never changes its role — and a valid value always wins. Only when it is missing or invalid does the title act as a backup (Luke, Dec 22): a title containing "Feeder" (any case) infers feeder, writes it into the settings map in hand, and stamps SHEET_ROLE=feeder back into Settings so the record exists from then on.
+ * @param {SettingsMap} settings  Settings key/value map, mutated when the role is inferred
+ * @returns {string} 'working', 'feeder', or empty string
+ */
+function _roleFromSettings_(settings) {
+  var role = String(settings['SHEET_ROLE'] || '')
+    .trim().toLowerCase();
+  if (role === 'working' || role === 'feeder') return role;
+  var title = '';
+  try {
+    title = SpreadsheetApp.getActiveSpreadsheet().getName();
+  } catch (e) {}
+  if (/feeder/i.test(String(title || ''))) {
+    settings['SHEET_ROLE'] = 'feeder';
+    try { MSCRM.setSetting(_ssId_(), 'SHEET_ROLE', 'feeder'); }
+    catch (e) {}
+    return 'feeder';
+  }
+  return '';
+}
+/**
  * @function _settings_
- * @description Settings for menu building: local read first, library read as fallback when the local copy has no role yet; a non-object library return falls back to the local read.
+ * @description Settings for menu building: local read first, library read as fallback when the local copy has no valid role yet; a non-object library return falls back to the local read. The role is resolved through _roleFromSettings_, so a missing/invalid SHEET_ROLE on a spreadsheet titled "... Feeder" still builds the feeder menu and stamps the setting.
  * @returns {SettingsMap} map of setting key to value
  */
 function _settings_() {
   var local = _readSettingsLocal_();
-  if (local['SHEET_ROLE']) return local;
+  if (_roleFromSettings_(local)) return local;
   try {
     var fromLibrary = MSCRM.getSettings(_ssId_());
     if (fromLibrary && typeof fromLibrary === 'object' &&
-        !Array.isArray(fromLibrary)) return fromLibrary;
+        !Array.isArray(fromLibrary)) {
+      _roleFromSettings_(fromLibrary);
+      return fromLibrary;
+    }
     return local;
   } catch (e) { return local; }
 }
@@ -73,13 +98,13 @@ function _firstRunState_(knownSettings) {
   // whatever the flag/stamp say (older copies can carry
   // SETUP_COMPLETE=FALSE and no personal flag).
   var connectedFeeder =
-    String(settings['SHEET_ROLE'] || '').toLowerCase() === 'feeder' &&
+    _roleFromSettings_(settings) === 'feeder' &&
     !!String(settings['FEEDER_BRAND'] || '').trim() &&
     !!String(settings['WORKING_SHEET_URL'] || '').trim();
   return {
     firstRun: !connectedFeeder && (flagAbsent || stampedIncomplete),
     setupComplete: setupComplete || connectedFeeder,
-    role: String(settings['SHEET_ROLE'] || '')
+    role: _roleFromSettings_(settings)
   };
 }
 /**
@@ -209,8 +234,7 @@ function _hasFeeder_() {
  */
 function _healStaleResetState_(settings) {
   try {
-    if (String(settings['SHEET_ROLE'] || '').toLowerCase() ===
-          'feeder' &&
+    if (_roleFromSettings_(settings) === 'feeder' &&
         String(settings['FEEDER_BRAND'] || '').trim() &&
         String(settings['WORKING_SHEET_URL'] || '').trim()) {
       if (String(settings['SETUP_COMPLETE'] || '')
@@ -262,8 +286,7 @@ function _syncWelcome_() {
       // them. Getting Started stays visible as guide until the
       // first feeder spreadsheet exists, then hides; showing
       // it never steals focus from the sheet being opened.
-      var role = String(settings['SHEET_ROLE'] || '')
-        .toLowerCase();
+      var role = _roleFromSettings_(settings);
       var keepGuide = role !== 'feeder' &&
         !_hasFeeder_();
       MSCRM.ensureWelcomeSheet(_ssId_(), keepGuide, false);
@@ -278,7 +301,7 @@ function _syncWelcome_() {
  */
 function buildMenu_(settings) {
   var ui = SpreadsheetApp.getUi();
-  var role = String(settings['SHEET_ROLE'] || '').toLowerCase();
+  var role = _roleFromSettings_(settings);
   var menuName = settings['MENU_NAME'] || 'CRM Menu';
   var menu = ui.createMenu(menuName);
   // Setup-only while first run is pending for this person OR
@@ -377,14 +400,12 @@ function onOpenInstallable() {
   var settings = _healStaleResetState_(_settings_());
   try { buildMenu_(settings); } catch (e) {}
   _syncWelcome_();
-  if (String(settings['SHEET_ROLE'] || '').toLowerCase() ===
-        'feeder' &&
+  if (_roleFromSettings_(settings) === 'feeder' &&
       String(settings['SETUP_COMPLETE'] || '').toUpperCase() ===
         'TRUE') {
     try { MSCRM.prepareFeeder(_ssId_()); } catch (e) {}
   }
-  if (String(settings['SHEET_ROLE'] || '').toLowerCase() ===
-        'working' &&
+  if (_roleFromSettings_(settings) === 'working' &&
       String(settings['SETUP_COMPLETE'] || '').toUpperCase() ===
         'TRUE') {
     try { MSCRM.prepareWorking(_ssId_()); } catch (e) {}
@@ -763,7 +784,14 @@ function apiConnectFeeder(brand, url) {
  */
 function apiCreateSheet(role, name, opts) {
   var res = MSCRM.createSheetFromTemplate(_ssId_(), role, name, opts || {});
-  if (res && res.id) _markSetupDone_(res.id);
+  if (res && res.id) {
+    _markSetupDone_(res.id);
+    // Designate the role in the new spreadsheet's Settings at
+    // creation (Luke, Dec 22): SHEET_ROLE is the rename-proof
+    // record; its title is only a backup if the setting is lost.
+    try { MSCRM.setSetting(res.id, 'SHEET_ROLE', role); }
+    catch (e) {}
+  }
   if (role === 'feeder' && res && res.id) {
     // The new feeder arrives already set up for its creator:
     // stamp it complete (personal flag marked above), so

@@ -440,13 +440,29 @@ function getBrandIndustryExclusions(spreadsheetId, brand) {
   return out;
 }
 /**
+ * @function _roleFromTitle_
+ * @description Backup role signal only: a spreadsheet title containing "Feeder" (any case) means feeder. Settings SHEET_ROLE is the record, stamped at creation, so renaming a spreadsheet never changes its role; the title is consulted only when that setting is missing or invalid, and the inferred role is then stamped back into Settings.
+ * @param {string} title  spreadsheet title
+ * @returns {string} 'feeder' when the title says so, else empty string
+ */
+function _roleFromTitle_(title) {
+  return /feeder/i.test(String(title || '')) ? 'feeder' : '';
+}
+/**
  * @function getRole
- * @description Returns the sheet role from Settings (SHEET_ROLE), lower-cased: working, feeder, or empty before setup.
+ * @description Returns the spreadsheet role from Settings (SHEET_ROLE), lower-cased: working, feeder, or empty before setup. The Settings value is designated at creation and always wins, so renaming the spreadsheet cannot change its role. Only when SHEET_ROLE is missing or invalid does the title act as a backup: a title containing "Feeder" infers feeder and stamps SHEET_ROLE=feeder back into Settings.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @returns {string} the role, or empty string
  */
 function getRole(spreadsheetId) {
-  return _key_(getSetting(spreadsheetId, 'SHEET_ROLE'));
+  var role = _key_(getSetting(spreadsheetId, 'SHEET_ROLE'));
+  if (role === 'working' || role === 'feeder') return role;
+  var inferred = _roleFromTitle_(_ss_(spreadsheetId).getName());
+  if (inferred) {
+    try { setSetting(spreadsheetId, 'SHEET_ROLE', inferred); }
+    catch (e) {}
+  }
+  return inferred;
 }
 /**
  * @function getList
@@ -1625,7 +1641,7 @@ function wipeForTransfer(ss) {
  */
 /**
  * @function createSheetFromTemplate
- * @description Create-menu sheet creation: Drive-copies this template spreadsheet (bound script and library pin travel with the copy), wipes it to headers, runs setup for the chosen role, and — for a feeder created from a working spreadsheet — records its URL against the brand, adds the brand to the USER_BRANDS settings list if new, and creates its brand page and Template Links rows.
+ * @description Create-menu sheet creation: Drive-copies this template spreadsheet (bound script and library pin travel with the copy), wipes it to headers, runs setup for the chosen role, designates that role in the copy's Settings (SHEET_ROLE, stamped at creation so a later rename cannot change it), and — for a feeder created from a working spreadsheet — records its URL against the brand, adds the brand to the USER_BRANDS settings list if new, and creates its brand page and Template Links rows.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @param {SheetRole} role  'working' or 'feeder'
  * @param {string} name  name for the new spreadsheet
@@ -1647,6 +1663,10 @@ function createSheetFromTemplate(spreadsheetId, role, name, opts) {
     feederBrand: opts.feederBrand || '',
     workingSheetUrl: role === 'feeder' ? ss.getUrl() : ''
   });
+  // Designate the role in the copy's Settings at creation
+  // (Luke, Dec 22): SHEET_ROLE is the rename-proof record;
+  // the spreadsheet title is only a backup if it goes missing.
+  setSetting(copyId, 'SHEET_ROLE', role);
   // A feeder created here arrives already set up for its
   // creator (Luke, Dec 22): stamp it complete explicitly, so
   // opening it never shows the setup toast/dialogue.
