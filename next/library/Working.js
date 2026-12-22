@@ -8,7 +8,7 @@
 
 /**
  * @function setupWorkingTabs
- * @description Builds/repairs the working-sheet tabs: Settings, blueprint tabs, CRM and CRM Sync with CRM headers, Action Dashboard form (built from the Dashboard Header Location table when no queue header exists), and one brand page per USER_BRANDS entry.
+ * @description Builds/repairs the working spreadsheet's sheets: Settings, blueprint sheets, CRM and CRM Sync with CRM headers, Action Dashboard form (built from the Dashboard Header Location table when no queue header exists), and one brand page per USER_BRANDS entry.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
  */
 function setupWorkingTabs(ss) {
@@ -32,7 +32,7 @@ function setupWorkingTabs(ss) {
  * @function ensureBrandPage
  * @description Creates/repairs a brand page: Use checkbox column A, Status column B with saved / in dashboard / new formulas (rows 2..501, written once), and the feeder IMPORTRANGE in C1 when a feeder URL is saved for the brand.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
- * @param {string} brand  brand name; also the page tab name
+ * @param {string} brand  brand name; also the page sheet name
  * @returns {GoogleAppsScript.Spreadsheet.Sheet} the brand page
  */
 function ensureBrandPage(ss, brand) {
@@ -697,7 +697,7 @@ function listAliases() { return GmailApp.getAliases(); }
 
 /**
  * @function prepareWorking
- * @description Bound-callable working-sheet preparation on open: seeds working tabs/Settings and Template Links.
+ * @description Bound-callable working-sheet preparation on open: seeds working sheets/Settings and Template Links.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @returns {OkResult} { ok }
  */

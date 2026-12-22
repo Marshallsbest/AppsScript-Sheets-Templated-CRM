@@ -22,7 +22,7 @@ function _ss_(spreadsheetId) {
  * @function _sheet_
  * @description Returns a sheet by name, or null when it does not exist.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
- * @param {string} name  sheet (tab) name
+ * @param {string} name  sheet (sheet) name
  * @returns {GoogleAppsScript.Spreadsheet.Sheet|null} the sheet, or null
  */
 function _sheet_(ss, name) { return ss.getSheetByName(name); }
@@ -30,7 +30,7 @@ function _sheet_(ss, name) { return ss.getSheetByName(name); }
  * @function _ensureSheet_
  * @description Returns a sheet by name, creating it first when it does not exist.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
- * @param {string} name  sheet (tab) name
+ * @param {string} name  sheet (sheet) name
  * @returns {GoogleAppsScript.Spreadsheet.Sheet} the existing or newly created sheet
  */
 function _ensureSheet_(ss, name) {
@@ -499,7 +499,7 @@ function authorizeScopes(spreadsheetId) {
 /* ---------------- Setup / blueprints ---------------- */
 /**
  * @function applyBlueprint
- * @description Ensures Settings plus every tab in the role blueprint exists. Additive only; never deletes data.
+ * @description Ensures Settings plus every sheet in the role blueprint exists. Additive only; never deletes data.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
  * @param {SheetRole} role  'working' or 'feeder'
  * @returns {WorkingBlueprint|FeederBlueprint} the blueprint that was applied
@@ -514,7 +514,7 @@ function applyBlueprint(ss, role) {
 
 /**
  * @function updateToBlueprint
- * @description Additive update to the current blueprint: missing tabs/headers only, never deletes data. Stamps BLUEPRINT_VERSION in Settings.
+ * @description Additive update to the current blueprint: missing sheets/headers only, never deletes data. Stamps BLUEPRINT_VERSION in Settings.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @returns {BlueprintUpdateResult} { ok, role, blueprint }, or { ok:false, message } when no role is set
  */
@@ -537,7 +537,7 @@ function updateToBlueprint(spreadsheetId) {
 function _settingHelpRows_() {
   /** @type {string[][]} */
   var rows = [[''], ['SETTINGS GUIDE'],
-    ['Every setting name on the Settings tab links here. ' +
+    ['Every setting name on the Settings sheet links here. ' +
      'If a link does not jump while this page is hidden, use ' +
      'CRM Menu \u2192 Show Welcome page first, then click ' +
      'the setting name again.']];
@@ -586,7 +586,7 @@ function linkSettingsToWelcome_(ss) {
 
 /**
  * @function ensureWelcomeSheet
- * @description Ensures the Welcome landing sheet exists as the first tab, seeded with friendly first-setup instructions when newly created (existing content is never overwritten), and shows/activates or hides it. Welcome is a resource: hidden after setup, never deleted, unhide any time.
+ * @description Ensures the Welcome landing sheet exists as the first sheet, seeded with friendly first-setup instructions when newly created (existing content is never overwritten), and shows/activates or hides it. Welcome is a resource: hidden after setup, never deleted, unhide any time.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @param {boolean} visible  true on first run for this person, false once set up
  * @returns {OkResult} { ok }
@@ -631,13 +631,13 @@ function ensureWelcomeSheet(spreadsheetId, visible) {
        'with checkboxes and dropdowns — no code needed.'],
       [''],
       ['After setup this page hides itself. It is not deleted: ' +
-       'right-click any tab \u2192 Unhide sheet \u2192 Welcome ' +
+       'right-click any sheet \u2192 Unhide sheet \u2192 Welcome ' +
        'brings it back whenever you want it.'],
       [''],
       [''],
       ['TUTORIALS & FAQs'],
       ['How do I add leads? Paste them into a feeder source ' +
-       'tab with whatever headers they arrived with, tick ' +
+       'sheet with whatever headers they arrived with, tick ' +
        'Import?, then CRM Menu \u2192 Compile leads. Unmatched ' +
        'headers open the mapping dialogue; unknown fields ' +
        'become new CRM fields, nothing is dropped.'],
@@ -650,7 +650,7 @@ function ensureWelcomeSheet(spreadsheetId, visible) {
        'email\u2026 shows the exact template with a live ' +
        'preview. Subject and message are editable for that ' +
        'send; untouched sends the template exactly.'],
-      ['Where are my settings? The Settings tab: brands, ' +
+      ['Where are my settings? The Settings sheet: brands, ' +
        'working hours, call length, dropdown lists, template ' +
        'links and exclusions — checkboxes and dropdowns, ' +
        'no code.'],
@@ -692,7 +692,7 @@ function ensureWelcomeSheet(spreadsheetId, visible) {
 
 /**
  * @function setTabVisibilityForFirstRun
- * @description First-run tab visibility: while first run is pending only Welcome is visible and every other tab is hidden; when setup completes the role tabs are exposed and Welcome hides. On a feeder, working-sheet tabs stay hidden. Tabs are never deleted.
+ * @description First-run sheet visibility: while first run is pending only Welcome is visible and every other sheet is hidden; when setup completes the role sheets are exposed and Welcome hides. On a feeder, working spreadsheet's sheets stay hidden. Sheets are never deleted.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @param {boolean} firstRun  true while first run is pending for this person
  * @returns {OkResult} { ok }
@@ -718,7 +718,7 @@ function setTabVisibilityForFirstRun(spreadsheetId, firstRun) {
 
 /**
  * @function runSetup
- * @description First-open setup. Stores the role (and brands / feeder brand / working-sheet URL when given), builds the role tabs, seeds Template Links on a working sheet, and stamps SETUP_COMPLETE. With opts.wipe, data is cleared to headers first (transfer to a new rep).
+ * @description First-open setup. Stores the role (and brands / feeder brand / working-sheet URL when given), builds the role sheets, seeds Template Links on a working sheet, and stamps SETUP_COMPLETE. With opts.wipe, data is cleared to headers first (transfer to a new rep).
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @param {SheetRole} role  'working' or 'feeder'
  * @param {SetupOptions} [opts]  { brands, feederBrand, workingSheetUrl, wipe }
@@ -751,7 +751,7 @@ function runSetup(spreadsheetId, role, opts) {
 
 /**
  * @function wipeForTransfer
- * @description Clears a sheet copy for transfer to another salesperson: Settings values cleared except SHEET_ROLE and rows whose Copy? box is ticked, brand-bearing Settings tables (Template Links, Feeder URLs, Brand Industry Exclusions, Brands list) cleared, every other tab cleared to headers except the Field Map (standardized data, carries over intact), SETUP_COMPLETE reset so first-open setup runs again.
+ * @description Clears a sheet copy for transfer to another salesperson: Settings values cleared except SHEET_ROLE and rows whose Copy? box is ticked, brand-bearing Settings tables (Template Links, Feeder URLs, Brand Industry Exclusions, Brands list) cleared, every other sheet cleared to headers except the Field Map (standardized data, carries over intact), SETUP_COMPLETE reset so first-open setup runs again.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
  * @returns {void}
  */

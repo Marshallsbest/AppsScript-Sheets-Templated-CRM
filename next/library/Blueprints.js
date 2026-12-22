@@ -1,8 +1,8 @@
 /**
  * Blueprints.js — MS-CRM vNext (multi-brand test system).
- * Sheet blueprints as config the library reads: tab inventories,
+ * Sheet blueprints as config the library reads: sheet inventories,
  * headers, seed lists, template keys. Additive updates only —
- * existing copies gain missing tabs/headers, data is never deleted.
+ * existing copies gain missing sheets/headers, data is never deleted.
  */
 var MSCRM_NEXT_VERSION = '2026-12-14-vnext-test-1';
 var BLUEPRINT_VERSION = '1';
@@ -128,14 +128,14 @@ var SETTINGS_SEED = [
 // its section. Keep in step with SETTINGS_SEED.
 /** @type {Object.<string, string>} */
 var SETTING_HELP = {
-  'SHEET_ROLE': 'What this sheet is: working (your calling sheet) ' +
+  'SHEET_ROLE': 'What this spreadsheet is: working (your calling spreadsheet) ' +
     'or feeder (raw leads for one brand). Set at setup; changing ' +
     'it by hand can break menus — re-run setup instead.',
   'SETUP_COMPLETE': 'TRUE once first setup finished for this ' +
     'copy. While FALSE the setup dialogue opens on open. You ' +
     'should not need to edit this.',
   'BLUEPRINT_VERSION': 'Which blueprint version built this ' +
-    'sheet\u2019s tabs. Stamped by setup/update; do not edit.',
+    'spreadsheet\u2019s sheets. Stamped by setup/update; do not edit.',
   'USER_FULLNAME': 'Your full name, used in email sign-offs and ' +
     'placeholders. Example: Jane Smith.',
   'USER_MOBILE': 'Your mobile number, shown in emails so ' +

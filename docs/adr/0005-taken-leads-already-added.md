@@ -19,7 +19,7 @@ re-imports as duplicates.
 Ticking a lead's Use checkbox takes it, in one motion: the lead is
 copied into the Action Dashboard call queue, removed from the
 feeder's Lead Compiler, and saved in full CRM form — Customer
-Number and all — to the feeder's Already Added tab as the back-end
+Number and all — to the feeder's Already Added sheet as the back-end
 record. The compiler rule follows: if a lead is in Already Added it
 never appears on the compiler; the compiler only ever shows fresh,
 untaken leads. Compile also checks Already Added (and Flagged

@@ -11,22 +11,22 @@ Deployment and live-testing remain Luke's gate.
   dialogue asks feeder or working sheet; the choice is stored in
   Settings and only that role's code runs (shared library, separate
   feeder and working modules, no needless code).
-- Working sheet tabs: brand pages, Settings, Action Dashboard, CRM,
-  CRM Sync. Feeder tabs: Lead Compiler, Already Added, lead category
-  (source) tabs, Field Map.
+- Sheets in the working spreadsheet: brand pages, Settings, Action Dashboard, CRM,
+  CRM Sync. Feeder sheets: Lead Compiler, Already Added, lead category
+  (source) sheets, Field Map.
 - Create-menu items make new feeder or working sheets in one step
   (a code-created bare spreadsheet cannot carry the bound script,
   HTML, or library pin).
-- Saved call outcomes live in one master CRM tab in the working
+- Saved call outcomes live in one master CRM sheet in the working
   (salesperson) spreadsheet.
 
 ## Feeder sheets (one per brand)
 
-- Raw source tabs plus field mapping; no mapping on the working sheet.
-- Field Map lives in the feeder: one mapping per source tab. A new
-  lead source means a new tab plus mapping rows.
+- Raw source sheets plus field mapping; no mapping on the working sheet.
+- Field Map lives in the feeder: one mapping per source sheet. A new
+  lead source means a new sheet plus mapping rows.
 - The lead compiler outputs standardized rows whose headers are
-  identical to the master CRM tab headers, led by a generated
+  identical to the master CRM sheet headers, led by a generated
   Customer Number (stable ID keeping checkbox/status on the right
   lead). Compiler code to map source fields is still to build.
 - The compiler's rule (Luke, Dec 14): if a lead is not in the
@@ -36,14 +36,14 @@ Deployment and live-testing remain Luke's gate.
 - Taking a lead (Luke, Dec 14): ticking the brand-page checkbox
   copies the lead into the working sheet's Action Dashboard, and
   the lead is removed from the feeder's Lead Compiler and saved to
-  the feeder's Already Added tab — in full CRM form, Customer
+  the feeder's Already Added sheet — in full CRM form, Customer
   Number and all — as the back-end record. Because the removal is
   script-driven from the tick, the script shifts the brand page's
   checkbox/status cells up in sync, so remaining checkboxes stay
   glued to their leads.
 - Brand attribution is automatic: each feeder carries its brand name
   (set at feeder setup), the compiler stamps Brand on every compiled
-  row, and it flows through the brand page into the master CRM tab.
+  row, and it flows through the brand page into the master CRM sheet.
   The brand follows the lead from its lead sheet, never picked by
   hand per lead.
 - Feeder setup stores the working sheet URL alongside the brand name
@@ -112,13 +112,13 @@ Deployment and live-testing remain Luke's gate.
   setup dialogue offers "New owner" (transfer wipe before setup)
   or "Already mine" (record flag, change nothing). Never wipe
   silently; a properties failure is never first run.
-- Welcome sheet (Luke, Dec 22): first tab, friendly first-setup
+- Welcome sheet (Luke, Dec 22): first sheet, friendly first-setup
   instructions and authorization explanation, visible/active
   while first run is pending, hidden (not deleted) after setup,
   seeded by blueprint so copies and existing sheets gain it
   without a data wipe. While first run is pending only Welcome
-  is visible (all other tabs hidden); setup completion exposes
-  the role tabs and hides Welcome. Tutorials/FAQs live on
+  is visible (all other sheets hidden); setup completion exposes
+  the role sheets and hides Welcome. Tutorials/FAQs live on
   Welcome; CRM Menu → Show Welcome page unhides it on request
   (cell-click links are not native in Sheets, so the menu item
   is the trigger). Flag present = visibility left as the owner
@@ -130,7 +130,7 @@ Deployment and live-testing remain Luke's gate.
 
 ## Creation and updates
 
-- Creation code is library-side. Sheet blueprints (tab inventories,
+- Creation code is library-side. Sheet blueprints (sheet inventories,
   headers, structure) are config the library reads, updatable via an
   admin function, plus an additive update function for existing
   copies that never deletes data.

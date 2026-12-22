@@ -93,7 +93,7 @@ function _syncWelcome_() {
     if (_firstRunState_().firstRun) {
       MSCRM.setTabVisibilityForFirstRun(_ssId_(), true);
     } else {
-      // Flag present: leave tab visibility as the owner left
+      // Flag present: leave sheet visibility as the owner left
       // it; only Welcome defaults to hidden.
       MSCRM.ensureWelcomeSheet(_ssId_(), false);
     }
@@ -140,7 +140,7 @@ function buildMenu_(settings) {
       .addItem('Show Welcome page', 'openWelcome');
     maintenance
       .addItem('Map source headers\u2026', 'openMapHeaders')
-      .addItem('Prepare source tabs (checkboxes + status)',
+      .addItem('Prepare source sheets (checkboxes + status)',
         'menuPrepareFeeder')
       .addItem('Update to current blueprint', 'menuUpdateBlueprint')
       .addItem('Setup / authorize\u2026', 'openSetup');
@@ -568,7 +568,7 @@ function apiHeaderMappingState() {
 /**
  * @function apiSaveHeaderMappings
  * @description Dialogue pass-through: save owner-chosen header mappings to the Field Map.
- * @param {FieldMapping[]} mappings  [{ tab, sourceField, crmField }]
+ * @param {FieldMapping[]} mappings  [{ sheet, sourceField, crmField }]
  * @returns {SaveMappingsResult} library saveHeaderMappings result
  */
 function apiSaveHeaderMappings(mappings) {
@@ -577,13 +577,13 @@ function apiSaveHeaderMappings(mappings) {
 
 /**
  * @function menuPrepareFeeder
- * @description Menu action (Maintenance): prepares feeder source tabs (Import? checkboxes + Status) and explains the tick-then-compile flow.
+ * @description Menu action (Maintenance): prepares feeder source sheets (Import? checkboxes + Status) and explains the tick-then-compile flow.
  * @returns {void}
  */
 function menuPrepareFeeder() {
   MSCRM.prepareFeeder(_ssId_());
   SpreadsheetApp.getUi().alert(
-    'Source tabs prepared: Import? checkboxes in column A, ' +
+    'Source sheets prepared: Import? checkboxes in column A, ' +
     'Status in column B. Tick the leads you want, then ' +
     'Compile leads.');
 }

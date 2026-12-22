@@ -17,7 +17,7 @@ Design record: `SPEC.md`. Starter email templates:
 
 ## The two roles
 
-**Working sheet** (one per salesperson) — tabs: Action
+**Working sheet** (one per salesperson) — sheets: Action
 Dashboard, CRM, CRM Sync, Settings, plus one generated brand
 page per brand in the settings list.
 
@@ -27,10 +27,10 @@ page per brand in the settings list.
 - Ticking a lead loads it into the Action Dashboard call form
   (built at the top of the sheet from the Dashboard Header
   Location table in Settings, call queue below it) and moves it
-  to the feeder's Already Added tab, so taken leads never
+  to the feeder's Already Added sheet, so taken leads never
   reappear.
 - Saving a call outcome writes one surgical row to the master
-  CRM tab (matched by Customer Number + Brand), stamps notes
+  CRM sheet (matched by Customer Number + Brand), stamps notes
   and Last Contacted, and books the follow-up at the next free
   slot inside the owner's working hours — Calendar event and
   Task created with it. One master CRM across brands; the Brand
@@ -38,18 +38,18 @@ page per brand in the settings list.
   automatically, stamped by the feeder compiler, never picked
   by hand.
 
-**Feeder sheet** (one per brand) — tabs: Lead Compiler,
-Already Added, Field Map, Settings, and lead source tabs
+**Feeder sheet** (one per brand) — sheets: Lead Compiler,
+Already Added, Field Map, Settings, and lead source sheets
 (Meta / Canadian / American / Trade Show Leads, Flagged Leads).
 
-- Raw leads are pasted into a source tab exactly as they
+- Raw leads are pasted into a source sheet exactly as they
   arrive. The Field Map (sources across the top, one CRM field
   per row) maps source headers to CRM fields; unmapped headers
   open a mapping dialogue, defaulting to "add as new CRM
   field" so all fields import. Unknown fields become real CRM
   fields flowing compiler → brand page → dashboard → CRM.
 - Only ticked (`Import?`) source rows compile; Status is
-  written back to the source tab. Compiler headers are
+  written back to the source sheet. Compiler headers are
   identical to the master CRM headers, led by a generated
   brand-prefixed Customer Number (the stable ID that keeps
   checkboxes glued to the right lead), with Brand and Industry
@@ -81,12 +81,12 @@ the working sheet.
 
 ### Library modules (`next/library/`)
 
-- **Blueprints.js** — configuration the library reads: tab
+- **Blueprints.js** — configuration the library reads: sheet
   inventories per role, CRM headers, seed dropdown lists,
   generic template keys, working-hours/call-length defaults,
   the Settings seed (key, default, copy-on-transfer flag), and
   the Dashboard Header Location table. Updates are additive:
-  existing copies gain missing tabs/headers, data is never
+  existing copies gain missing sheets/headers, data is never
   deleted.
 - **Shared.js** — settings storage (including the
   `USER_BRANDS` list: `getBrands`/`setBrands`/`addBrand`,
@@ -96,11 +96,11 @@ the working sheet.
   per-setting Copy? flags decide what carries over),
   create-sheet-from-template, brand/industry exclusions, and
   the working-hours follow-up slot finder.
-- **Feeder.js** — feeder tabs, source-tab preparation
+- **Feeder.js** — feeder sheets, source-sheet preparation
   (Import? checkboxes + Status), the Field Map grid and
   header-mapping state/dialogue support, the lead compiler,
   take-lead (compiler → Already Added), feeder status.
-- **Working.js** — working tabs and brand pages (generation,
+- **Working.js** — working sheets and brand pages (generation,
   feeder connection, import formula), Template Links seeding,
   brand-page tick handling and filtering, the calling queue,
   save-outcome, the Action Dashboard form builder, and the
@@ -298,11 +298,11 @@ tests/                unit tests (node --test; never pushed)
 
 ## Welcome sheet and Settings guide
 
-The first tab is **Welcome**: first-setup steps, what
+The first sheet is **Welcome**: first-setup steps, what
 authorization will ask, tutorials/FAQs, and a Settings guide with
-a section per setting. Each setting name on the Settings tab is a
+a section per setting. Each setting name on the Settings sheet is a
 rich-text internal link to its Welcome section (values untouched).
-Welcome is the only visible tab while first run is pending, hides
+Welcome is the only visible sheet while first run is pending, hides
 after setup, and returns via CRM Menu → Show Welcome page. If a
 Settings link will not jump while Welcome is hidden, show Welcome
 first, then click the setting name again.

@@ -25,14 +25,14 @@ wiped silently, and a properties failure never counts as first
 run. Completing setup, claiming the sheet, or creating a sheet
 records the flag; later opens are normal.
 
-A Welcome sheet is the first tab and the landing resource:
+A Welcome sheet is the first sheet and the landing resource:
 friendly step-by-step first-setup instructions, what authorization
 will ask, tutorials/FAQs, and a link to the project guide. While
-first run is pending it is the only visible tab; setup completion
-exposes the role tabs and hides Welcome (never deleted; CRM Menu
+first run is pending it is the only visible sheet; setup completion
+exposes the role sheets and hides Welcome (never deleted; CRM Menu
 → Show Welcome page unhides it — cell-click links are not native
 in Sheets, so the menu item is the reliable trigger). It survives
-a transfer wipe. With the flag present, tab visibility is left
+a transfer wipe. With the flag present, sheet visibility is left
 as the owner left it, Welcome hidden by default.
 
 ## Consequences

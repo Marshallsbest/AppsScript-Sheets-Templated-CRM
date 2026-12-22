@@ -12,13 +12,13 @@ button.primary:disabled{opacity:.55}
 #msg{white-space:pre-wrap;margin-top:10px}
 </style></head><body>
 <h2>Map source headers</h2>
-<p>Paste leads into a source tab with whatever headers they arrive
+<p>Paste leads into a source sheet with whatever headers they arrive
 with, then map each header to a CRM field here. Suggestions are
 pre-filled where a match looks obvious &mdash; change any of them,
 choose <b>Add as new CRM field</b> to keep a field the CRM
 doesn&rsquo;t have yet, or <b>Don&rsquo;t import</b> to leave it out. Run this again whenever a
 source changes its headers; new ones will show up unmapped.</p>
-<div id="body">Reading your source tabs&hellip;</div>
+<div id="body">Reading your source sheets&hellip;</div>
 <button class="primary" id="save" disabled>Save mappings</button>
 <div id="msg"></div>
 <script>
@@ -30,17 +30,17 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,
 google.script.run.withSuccessHandler(function(r){
  state=r;
  var html='';
- if(!r.tabs.length){
-  html='<p>No source tabs with headers found yet. Paste leads '+
-   '(with their header row) into a source tab first.</p>';
+ if(!r.sheets.length){
+  html='<p>No source sheets with headers found yet. Paste leads '+
+   '(with their header row) into a source sheet first.</p>';
  }
- r.tabs.forEach(function(t,ti){
-  html+='<h3>'+esc(t.tab)+'</h3>';
+ r.sheets.forEach(function(t,ti){
+  html+='<h3>'+esc(t.sheet)+'</h3>';
   t.headers.forEach(function(h,hi){
    var chosen=h.mappedTo||h.suggestion||'__new__';
    html+='<div class="row"><div class="src">'+esc(h.name)+
     '</div><div class="arrow">&rarr;</div>'+
-    '<select data-tab="'+ti+'" data-header="'+hi+'">'+
+    '<select data-sheet="'+ti+'" data-header="'+hi+'">'+
     '<option value="__new__"'+(chosen==='__new__'?' selected':'')+
     '>\u2795 Add as new CRM field</option>'+
     '<option value="">Don&rsquo;t import</option>';
@@ -52,7 +52,7 @@ google.script.run.withSuccessHandler(function(r){
   });
  });
  document.getElementById('body').innerHTML=html;
- document.getElementById('save').disabled=!r.tabs.length;
+ document.getElementById('save').disabled=!r.sheets.length;
 }).withFailureHandler(function(e){
  document.getElementById('body').textContent='Error: '+e.message;
 }).apiHeaderMappingState();
@@ -62,9 +62,9 @@ document.getElementById('save').onclick=function(){
  document.getElementById('msg').textContent='Saving\\u2026';
  var mappings=[];
  document.querySelectorAll('select').forEach(function(sel){
-  var t=state.tabs[+sel.getAttribute('data-tab')];
+  var t=state.sheets[+sel.getAttribute('data-sheet')];
   var h=t.headers[+sel.getAttribute('data-header')];
-  mappings.push({tab:t.tab,sourceField:h.name,
+  mappings.push({sheet:t.sheet,sourceField:h.name,
    crmField:sel.value==='__new__'?h.name:sel.value});
  });
  google.script.run.withSuccessHandler(function(r){

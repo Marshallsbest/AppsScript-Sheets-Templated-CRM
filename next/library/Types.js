@@ -63,21 +63,21 @@
  * @typedef {'working'|'feeder'} SheetRole
  */
 /**
- * Working-sheet blueprint: tabs every working sheet carries, plus
+ * Working-sheet blueprint: sheets every working sheet carries, plus
  * one generated brand page per brand in the brand list.
  * @typedef {Object} WorkingBlueprint
- * @property {string[]} tabs tab names ensured on setup/update
+ * @property {string[]} tabs sheet names ensured on setup/update
  * @property {boolean} brandPagePerBrand generate a brand page per brand
  */
 /**
- * Feeder-sheet blueprint: tabs every feeder carries, and which of
- * them are lead source tabs (raw leads, one category/route each).
+ * Feeder-sheet blueprint: sheets every feeder carries, and which of
+ * them are lead source sheets (raw leads, one category/route each).
  * @typedef {Object} FeederBlueprint
- * @property {string[]} tabs tab names ensured on setup/update
- * @property {string[]} sourceTabs lead source tab names
+ * @property {string[]} tabs sheet names ensured on setup/update
+ * @property {string[]} sourceTabs lead source sheet names
  */
 /**
- * Tab inventories per role, as read from Blueprints.js.
+ * Sheet inventories per role, as read from Blueprints.js.
  * @typedef {Object} Blueprints
  * @property {WorkingBlueprint} working
  * @property {FeederBlueprint} feeder
@@ -110,7 +110,7 @@
  * @typedef {[string, string, string]} DashboardHeaderLocationRow
  */
 /**
- * Starter headers per source tab, by source tab name.
+ * Starter headers per source sheet, by source sheet name.
  * @typedef {Object.<string, string[]>} SourceTabHeaders
  */
 /**
@@ -217,7 +217,7 @@
 /* ---- Feeder: field map, compile, status ---- */
 
 /**
- * One source tab's Field Map column read as a lookup: lower-case
+ * One source sheet's Field Map column read as a lookup: lower-case
  * source header name to the CRM field it supplies.
  * @typedef {Object.<string, string>} SourceFieldMap
  */
@@ -226,7 +226,7 @@
  * A blank crmField leaves the header unmapped/ignored; a new
  * crmField name becomes a real CRM field (import all fields).
  * @typedef {Object} FieldMapping
- * @property {string} tab source tab name
+ * @property {string} tab source sheet name
  * @property {string} sourceField header text as pasted
  * @property {string} crmField CRM field it supplies, or blank
  */
@@ -239,13 +239,13 @@
  * @property {string} suggestion suggested CRM field, or ''
  */
 /**
- * One source tab in the mapping dialogue state.
+ * One source sheet in the mapping dialogue state.
  * @typedef {Object} SourceTabMapping
- * @property {string} tab source tab name
+ * @property {string} tab source sheet name
  * @property {HeaderMappingInfo[]} headers its mappable headers
  */
 /**
- * Header-mapping dialogue state: every source tab plus the CRM
+ * Header-mapping dialogue state: every source sheet plus the CRM
  * field list to map into.
  * @typedef {Object} HeaderMappingState
  * @property {SourceTabMapping[]} tabs

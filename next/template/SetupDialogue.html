@@ -160,8 +160,8 @@ function setup(){
   workingSheetUrl:document.getElementById('workingUrl').value,
   wipe:!!(firstRun&&owner&&owner.value==='new')};
  var stages=(role==='feeder')
-  ?['Creating feeder tabs','Seeding settings','Building lead compiler and field map','Finishing touches']
-  :['Creating tabs','Seeding settings','Building brand pages','Seeding email templates','Finishing touches'];
+  ?['Creating feeder sheets','Seeding settings','Building lead compiler and field map','Finishing touches']
+  :['Creating sheets','Seeding settings','Building brand pages','Seeding email templates','Finishing touches'];
  var stepsEl=document.getElementById('steps');
  var msg=document.getElementById('msg');
  document.getElementById('setupBtn').disabled=true;
@@ -178,7 +178,7 @@ function setup(){
   msg.innerHTML='<span class="spin"></span>Setting up… '+secs+'s '+
    (secs>180
     ?'(longer than expected — safe to close this and check the '+
-     'tabs; setup can be re-run from the menu)'
+     'sheets; setup can be re-run from the menu)'
     :'(first setup can take a minute — it is working)');
   var upto=Math.min(stages.length-1,Math.floor(secs/8));
   while(i<upto){rows[i].className='done';i++;rows[i].className='active';}
