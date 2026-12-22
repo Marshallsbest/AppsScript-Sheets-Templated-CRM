@@ -6,8 +6,10 @@
  * library pin itself — the wrappers' delegation is what is tested. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const {
-  createEnv, loadTemplate, mscrmStub, plain,
+  ROOT, createEnv, loadTemplate, mscrmStub, plain,
 } = require('./helpers/harness');
 
 function setup(returns, settingsRows, title) {
@@ -1006,6 +1008,31 @@ test('openMapHeaders passes the autoCompile flag to the template', () => {
   assert.equal(env.dialogs[0].html.height, 620);
   assert.equal(env.dialogs[0].html.templateProps.autoCompile, true);
   assert.equal(env.dialogs[1].html.templateProps.autoCompile, false);
+});
+
+test('MapHeadersDialogue reads the library tabs/tab shape', () => {
+  // Regression (Luke, Dec 22): the dialogue read r.sheets/t.sheet
+  // while getHeaderMappingState returns { tabs: [{ tab, headers }] }
+  // and saveHeaderMappings expects { tab, sourceField, crmField }.
+  // The success handler died silently and the dialogue hung on
+  // "Reading your source sheets…" forever. The harness does not
+  // run dialogue client JS, so guard the field names in the HTML
+  // against the library shape directly, in both bound copies.
+  for (const dir of ['next/template', 'next/feeder-brand-1']) {
+    const html = fs.readFileSync(
+      path.join(ROOT, dir, 'MapHeadersDialogue.html'), 'utf8');
+    assert.ok(html.includes('r.tabs'), dir + ' reads r.tabs');
+    assert.ok(html.includes('esc(t.tab)'), dir + ' reads t.tab');
+    assert.ok(html.includes('state.tabs'), dir + ' saves from state.tabs');
+    assert.ok(html.includes('{tab:t.tab,sourceField:h.name'),
+      dir + ' save payload carries tab');
+    assert.ok(!html.includes('.sheets'),
+      dir + ' no stale .sheets field');
+    assert.ok(!html.includes('t.sheet'),
+      dir + ' no stale t.sheet field');
+    assert.ok(!html.includes('{sheet:'),
+      dir + ' no stale sheet save key');
+  }
 });
 
 test('menuPrepareFeeder prepares and explains the tick flow', () => {

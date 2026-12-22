@@ -29,13 +29,14 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,
  "'":'&#39;'}[c];});}
 google.script.run.withSuccessHandler(function(r){
  state=r;
+ var tabs=(r&&r.tabs)||[];
  var html='';
- if(!r.sheets.length){
+ if(!tabs.length){
   html='<p>No source sheets with headers found yet. Paste leads '+
    '(with their header row) into a source sheet first.</p>';
  }
- r.sheets.forEach(function(t,ti){
-  html+='<h3>'+esc(t.sheet)+'</h3>';
+ tabs.forEach(function(t,ti){
+  html+='<h3>'+esc(t.tab)+'</h3>';
   t.headers.forEach(function(h,hi){
    var chosen=h.mappedTo||h.suggestion||'__new__';
    html+='<div class="row"><div class="src">'+esc(h.name)+
@@ -52,7 +53,7 @@ google.script.run.withSuccessHandler(function(r){
   });
  });
  document.getElementById('body').innerHTML=html;
- document.getElementById('save').disabled=!r.sheets.length;
+ document.getElementById('save').disabled=!tabs.length;
 }).withFailureHandler(function(e){
  document.getElementById('body').textContent='Error: '+e.message;
 }).apiHeaderMappingState();
@@ -62,9 +63,9 @@ document.getElementById('save').onclick=function(){
  document.getElementById('msg').textContent='Saving\\u2026';
  var mappings=[];
  document.querySelectorAll('select').forEach(function(sel){
-  var t=state.sheets[+sel.getAttribute('data-sheet')];
+  var t=state.tabs[+sel.getAttribute('data-sheet')];
   var h=t.headers[+sel.getAttribute('data-header')];
-  mappings.push({sheet:t.sheet,sourceField:h.name,
+  mappings.push({tab:t.tab,sourceField:h.name,
    crmField:sel.value==='__new__'?h.name:sel.value});
  });
  google.script.run.withSuccessHandler(function(r){
