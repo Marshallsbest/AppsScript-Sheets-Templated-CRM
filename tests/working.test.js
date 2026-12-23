@@ -998,3 +998,28 @@ test('getEmailDialogueState opens editor loaded; missing template flagged', () =
     'work1', 5, 2, 'Introduction')),
     { ok: true, infoSelected: 'Introduction' });
 });
+
+test('handleDashboardFormEdit follow-up pick generates date/time', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  env.write('work1', 'Action Dashboard', 41, 1, [[
+    'BRAN-1001', 'Brand 1', 'Salon A', 'Ada', '5550100',
+    'ada@example.com', 'Meta Leads']]);
+  lib.getQueue('work1');
+  const before = Date.now();
+  const res = plain(lib.handleDashboardFormEdit(
+    'work1', 5, 3, 'Callback in 1 week'));
+  const when = new Date(res.followUpDate).getTime();
+  assert.ok(Math.abs(when - (before + 168 * 3600000)) < 60000,
+    'one week out');
+  const cell = env.cell('work1', 'Action Dashboard', 'D5');
+  assert.equal(typeof cell.getTime, 'function');
+  const dash = env.sheet('work1', 'Action Dashboard');
+  assert.equal(dash.metaAt(5, 4).numberFormat,
+    'yyyy-mm-dd h:mm AM/PM');
+  const item = plain(lib.getQueue('work1')).items[0];
+  assert.equal(item['Follow-up'], 'Callback in 1 week');
+  assert.ok(item['Follow-up date/time']);
+  // Call time cell is time-formatted, not date.
+  lib.logCallTime('work1');
+  assert.equal(dash.metaAt(5, 1).numberFormat, 'h:mm:ss AM/PM');
+});

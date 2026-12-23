@@ -235,6 +235,7 @@
  * @property {boolean} ok
  * @property {boolean} [loggedCallTime] set when the edit was the Log call time tick
  * @property {string} [infoSelected] template chosen in Info to be sent
+ * @property {string} [followUpDate] ISO follow-up date generated from the pick
  */
 
 /* ---- Feeder: field map, compile, status ---- */

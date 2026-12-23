@@ -489,6 +489,13 @@ function _loadDashboardForm_(ss, rec) {
       }
     }
     var cell = dash.getRange(pos.row, pos.col);
+    if (field === 'Call time') {
+      try { cell.setNumberFormat('h:mm:ss AM/PM'); } catch (e) {}
+    }
+    if (field === 'Follow-up date/time') {
+      try { cell.setNumberFormat('yyyy-mm-dd h:mm AM/PM'); }
+      catch (e) {}
+    }
     if (checkboxFields.indexOf(field) >= 0) {
       cell.setValue(value === true ||
         _norm_(value).toUpperCase() === 'TRUE');
@@ -510,7 +517,8 @@ function logCallTime(spreadsheetId) {
   var now = new Date();
   var cells = _formValueCells_(ss);
   var callCell = cells['Call time'] || { row: 5, col: 1 };
-  q.dash.getRange(callCell.row, callCell.col).setValue(now);
+  q.dash.getRange(callCell.row, callCell.col).setValue(now)
+    .setNumberFormat('h:mm:ss AM/PM');
   try {
     q.dash.getRange(callCell.row + 1, callCell.col)
       .setValue(false);
@@ -570,6 +578,29 @@ function handleDashboardFormEdit(spreadsheetId, row, col, value) {
   var headers = _ensureHeaders_(q.data, [recordField]);
   q.data.getRange(target + 2, headers.indexOf(recordField) + 1)
     .setValue(value);
+  if (field === 'Follow-up') {
+    // Choosing a follow-up generates its date/time straight
+    // away (Luke, Dec 23: Callback in 1 week left the date
+    // blank). Custom keeps whatever is typed by hand; None
+    // clears it.
+    var when = followUpDateFor(spreadsheetId, _norm_(value));
+    var dateCell = cells['Follow-up date/time'];
+    if (when || _norm_(value) === '-- None --' ||
+        !_norm_(value)) {
+      var dateValue = when ? new Date(when) : '';
+      var dateHeaders = _ensureHeaders_(q.data,
+        ['Follow-up date/time']);
+      q.data.getRange(target + 2,
+        dateHeaders.indexOf('Follow-up date/time') + 1)
+        .setValue(dateValue);
+      if (dateCell) {
+        q.dash.getRange(dateCell.row, dateCell.col)
+          .setValue(dateValue)
+          .setNumberFormat('yyyy-mm-dd h:mm AM/PM');
+      }
+    }
+    return { ok: true, followUpDate: when };
+  }
   if (field === 'Info to be sent' && _norm_(value)) {
     return { ok: true, infoSelected: _norm_(value) };
   }
@@ -1518,6 +1549,12 @@ function buildDashboardForm(ss) {
       value.setBackground('#ffffff')
         .setBorder(true, true, true, true, false, false,
           '#999999', SpreadsheetApp.BorderStyle.SOLID);
+      if (e.field === 'Call time') {
+        value.setNumberFormat('h:mm:ss AM/PM');
+      }
+      if (e.field === 'Follow-up date/time') {
+        value.setNumberFormat('yyyy-mm-dd h:mm AM/PM');
+      }
       if (checkboxFields.indexOf(e.field) >= 0) {
         value.insertCheckboxes();
       } else if (dropdowns[e.field]) {
