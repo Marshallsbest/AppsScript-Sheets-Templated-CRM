@@ -1009,8 +1009,10 @@ test('handleDashboardFormEdit follow-up pick generates date/time', () => {
   const res = plain(lib.handleDashboardFormEdit(
     'work1', 5, 3, 'Callback in 1 week'));
   const when = new Date(res.followUpDate).getTime();
-  assert.ok(Math.abs(when - (before + 168 * 3600000)) < 60000,
-    'one week out');
+  assert.ok(when >= before + 167.9 * 3600000, 'at least one week');
+  const whenDate = new Date(when);
+  assert.ok(whenDate.getHours() >= 9 && whenDate.getHours() < 17,
+    'inside working hours, not 1am');
   const cell = env.cell('work1', 'Action Dashboard', 'D5');
   assert.equal(typeof cell.getTime, 'function');
   const dash = env.sheet('work1', 'Action Dashboard');

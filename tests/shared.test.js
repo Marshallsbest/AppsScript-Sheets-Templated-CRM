@@ -1077,15 +1077,22 @@ test('findNextSlot returns null when no hours are configured', () => {
   assert.equal(lib.findNextSlot('ss1', '2026-12-21T08:00:00'), null);
 });
 
-test('followUpDateFor converts labels via the durations list', () => {
+test('followUpDateFor converts labels via durations, snapped to working hours', () => {
   const { lib, ss } = setup();
   lib.ensureSettings(ss);
   const before = Date.now();
-  const tomorrow = lib.followUpDateFor('ss1', 'Callback tomorrow');
-  const deltaH = (new Date(tomorrow) - before) / 3600000;
-  assert.ok(deltaH > 23.9 && deltaH < 24.1, 'delta ' + deltaH);
-  const twoHours = lib.followUpDateFor('ss1', 'Callback in 2 hours');
-  assert.ok(Math.abs((new Date(twoHours) - before) / 3600000 - 2) < 0.1);
+  const tomorrow = new Date(lib.followUpDateFor(
+    'ss1', 'Callback tomorrow'));
+  // At least ~24h out, and inside Mon-Fri 09:00-17:00, not lunch.
+  assert.ok(tomorrow - before >= 23.9 * 3600000);
+  assert.ok(tomorrow.getDay() >= 1 && tomorrow.getDay() <= 5);
+  const mins = tomorrow.getHours() * 60 + tomorrow.getMinutes();
+  assert.ok(mins >= 540 && mins < 1020, 'inside working day');
+  assert.ok(mins < 720 || mins >= 780, 'not lunch');
+  const week = new Date(lib.followUpDateFor(
+    'ss1', 'Callback in 1 week'));
+  assert.ok(week - before >= 167.9 * 3600000);
+  assert.ok(week.getHours() >= 9 && week.getHours() < 17);
   assert.equal(lib.followUpDateFor('ss1', '-- None --'), '');
   assert.equal(lib.followUpDateFor('ss1', 'Custom date/time'), '');
   assert.equal(lib.followUpDateFor('ss1', 'No such label'), '');

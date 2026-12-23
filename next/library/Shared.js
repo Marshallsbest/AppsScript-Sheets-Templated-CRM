@@ -1855,7 +1855,7 @@ function findNextSlot(spreadsheetId, fromDate) {
 }
 /**
  * @function followUpDateFor
- * @description Converts a follow-up pick (e.g. Callback tomorrow) into a target date/time using the Follow-up durations list; unknown or Custom picks give an empty string.
+ * @description Converts a follow-up pick (e.g. Callback tomorrow) into a target date/time using the Follow-up durations list, snapped into the Settings working-hours table (start of day, lunch off, end of day, weekends off) via findNextSlot — the Multi Sheet CRM logic (Luke, Dec 23: a 1-week callback generated at 1:48 am must land at 9:00 am, not 1:48 am). Unknown or Custom picks give an empty string; no configured hours falls back to the raw target.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @param {string} label  follow-up option label
  * @returns {string} ISO date/time, or empty string
@@ -1867,5 +1867,7 @@ function followUpDateFor(spreadsheetId, label) {
   if (i < 0 || durations[i] === '' || durations[i] == null) return '';
   var hours = Number(durations[i]);
   if (!hours) return '';
-  return new Date(Date.now() + hours * 3600000).toISOString();
+  var target = new Date(Date.now() + hours * 3600000);
+  var slot = findNextSlot(spreadsheetId, target);
+  return slot ? slot.start : target.toISOString();
 }
