@@ -597,6 +597,8 @@ function createEnv(opts) {
     htmlThrows: false,
     logs: [],
     copyCounter: 0,
+    driveFolders: new Map(), // path -> folder mock
+    driveFileCounter: 0,
     eventCounter: 0,
     taskCounter: 0,
   };
@@ -649,6 +651,16 @@ function createEnv(opts) {
   env.addDriveFile = (id, content, name) => {
     env.driveFiles.set(id, { name: name || id, content });
   };
+  env._driveFolder = (path) => {
+    // Reuse the DriveApp mock factory via a throwaway env ref.
+    return env._driveApp._folder(path);
+  };
+  env._driveFile = (id, f) => ({
+    getId: () => id,
+    getName: () => f.name,
+    getUrl: () => 'https://drive.example.com/' + id,
+    getBlob: () => ({ getDataAsString: () => f.content }),
+  });
 
   const ui = {
     Button: { OK: 'OK', CANCEL: 'CANCEL', YES: 'YES', NO: 'NO' },
@@ -681,6 +693,7 @@ function createEnv(opts) {
     Logger: { log: (...args) => env.logs.push(args.join(' ')) },
     SpreadsheetApp: {
       Dimension: { ROWS: 'ROWS', COLUMNS: 'COLUMNS' },
+      BorderStyle: { SOLID: 'SOLID', DASHED: 'DASHED' },
       openById(id) {
         const ss = env.spreadsheets.get(id);
         if (!ss) throw new Error('No spreadsheet with ID ' + id);
@@ -730,7 +743,48 @@ function createEnv(opts) {
         };
       },
     },
+    MimeType: { HTML: 'text/html' },
     DriveApp: {
+      _folder(path) {
+        if (!env.driveFolders.has(path)) {
+          const folder = {
+            path,
+            getName: () => path.split('/').pop(),
+            getFoldersByName(name) {
+              const child = env.driveFolders.get(path + '/' + name);
+              const items = child ? [child] : [];
+              return { hasNext: () => items.length > 0,
+                next: () => items.shift() };
+            },
+            createFolder(name) {
+              return env._driveFolder(path + '/' + name);
+            },
+            getFilesByName(name) {
+              const items = [...env.driveFiles.entries()]
+                .filter(([, f]) => f.folder === path &&
+                  f.name === name)
+                .map(([id, f]) => env._driveFile(id, f));
+              return { hasNext: () => items.length > 0,
+                next: () => items.shift() };
+            },
+            createFile(name, content, mime) {
+              const id = 'drive-file-' + (++env.driveFileCounter);
+              env.driveFiles.set(id,
+                { name, content, folder: path, mime });
+              return env._driveFile(id, env.driveFiles.get(id));
+            },
+          };
+          env.driveFolders.set(path, folder);
+        }
+        return env.driveFolders.get(path);
+      },
+      getFoldersByName(name) {
+        const folder = env.driveFolders.get(name);
+        const items = folder ? [folder] : [];
+        return { hasNext: () => items.length > 0,
+          next: () => items.shift() };
+      },
+      createFolder(name) { return this._folder(name); },
       getFileById(id) {
         const file = env.driveFiles.get(id);
         const ss = env.spreadsheets.get(id);
@@ -877,6 +931,7 @@ function createEnv(opts) {
       },
     },
   };
+  env._driveApp = env.globals.DriveApp;
   return env;
 }
 

@@ -187,7 +187,8 @@ var FIELD_MAP_ALIASES = {
   'Country': 'country, Country',
   'Industry': 'industry, Industry',
   'Website': 'website, Website',
-  'Address': 'address, Address'
+  'Address': 'address, Address, street_address, Street Address',
+  'Postal Code': 'postal_code, zip_code, Postal Code, Postal/Zip, zip'
 };
 
 /**
@@ -457,6 +458,12 @@ function compileLeads(spreadsheetId) {
         rec[h] = '';
       });
       headers.forEach(function (h, i) {
+        // Import?/Status are the feeder's own control columns:
+        // their write-back words (Not imported, Imported,
+        // Duplicate, Flagged) never enter the lead record
+        // (Luke, Dec 22 — "Not imported" was landing in the
+        // dashboard Status dropdown and erroring).
+        if (hasChecks && i < 2) return;
         var target = map[_key_(h)] ||
           (CRM_HEADERS.indexOf(h) >= 0 ? h : '');
         if (target && !_norm_(rec[target])) rec[target] = row[i];

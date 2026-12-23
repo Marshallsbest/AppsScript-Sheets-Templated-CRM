@@ -34,7 +34,22 @@ page per brand in the settings list.
   deleted — one scrolling direction, Luke Dec 22); full queued
   records live on the hidden Queue Data sheet. First queued
   lead loads into the form on open and after each save; form
-  value edits write back to the queued record.
+  value edits write back to the queued record. Dashboard shape
+  (Luke, Dec 22): 50 rows x columns A:H (H buffer), gridlines
+  off, Notes merged E5:G6, Log call time tick-box below Call
+  time (also CRM Menu -> Log call time). Queue import fills
+  everything already known: phone cleansed to digits, Assigned
+  Rep defaulted to the owner, First/Last Name split, full
+  address composed/split, City & Province combined, form-label
+  aliases (Intent, Position, Street Address, Postal/Zip...)
+  resolved, feeder status words never entering the record.
+- Email template starter files: working setup creates Drive
+  folder MS-CRM Email Templates, one subfolder per brand, one
+  HTML file per template category (lorem ipsum structure,
+  placeholder brand image, placeholders listed), linked in
+  Settings Template Links. Existing files/links never
+  overwritten; CRM Menu -> Maintenance -> Create email
+  template files... covers existing sheets/new brands.
 - Saving a call outcome writes one surgical row to the master
   CRM sheet (matched by Customer Number + Brand), stamps notes
   and Last Contacted, and books the follow-up at the next free

@@ -338,6 +338,7 @@ function buildMenu_(settings) {
       .addItem('Show Getting Started page', 'openWelcome');
   } else if (role === 'working') {
     menu.addItem('Open calling sidebar', 'openSidebar')
+      .addItem('Log call time', 'menuLogCallTime')
       .addItem('Send a brand email\u2026', 'openEmailDialogue')
       .addItem('Your details\u2026', 'openYourDetails')
       .addSeparator()
@@ -349,6 +350,8 @@ function buildMenu_(settings) {
       .addItem('Filter brand page\u2026', 'openFilterPrompt')
       .addItem('Create new working spreadsheet\u2026', 'openCreateWorking')
       .addSeparator()
+      .addItem('Create email template files\u2026',
+        'menuCreateTemplateFiles')
       .addItem('Prepare working spreadsheet', 'menuPrepareWorking')
       .addItem('Rebuild dashboard form', 'menuRebuildDashboard')
       .addItem('Regenerate brand pages', 'menuRegenerate')
@@ -1092,6 +1095,31 @@ function menuPrepareFeeder() {
     'Compile leads.');
 }
 
+/**
+ * @function menuLogCallTime
+ * @description Menu action: stamps the current date/time into the dashboard Call time field and the loaded lead's record (same as the Log call time tick-box on the Action Dashboard).
+ * @returns {void}
+ */
+function menuLogCallTime() {
+  var res = MSCRM.logCallTime(_ssId_());
+  SpreadsheetApp.getActiveSpreadsheet().toast(
+    'Call time logged' +
+    (res.customerNumber ? ' for ' + res.customerNumber : '') +
+    '.', 'MS-CRM', 5);
+}
+/**
+ * @function menuCreateTemplateFiles
+ * @description Menu action (Maintenance): creates any missing email template starter files (one per brand/category, lorem ipsum structure) in Drive and links them in Settings Template Links; existing files/links untouched.
+ * @returns {void}
+ */
+function menuCreateTemplateFiles() {
+  var res = MSCRM.createEmailTemplateFiles(_ssId_());
+  SpreadsheetApp.getUi().alert(
+    'Email template files ready in Drive folder "' + res.folder +
+    '": ' + res.created + ' created, ' + res.existing +
+    ' already linked and left alone. Edit the lorem ipsum ' +
+    'content, placeholder image and links in each file.');
+}
 /**
  * @function menuPrepareWorking
  * @description Menu action (Maintenance): prepares the working spreadsheet and points at the Dashboard Header Location table in Settings.

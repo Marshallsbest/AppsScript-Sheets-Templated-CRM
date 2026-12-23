@@ -128,7 +128,7 @@ test('Blueprints: SETTINGS_SEED keys unique, transfer flags sane', () => {
 
 test('Blueprints: DASHBOARD_HEADER_LOCATION table invariants', () => {
   const table = plain(lib.DASHBOARD_HEADER_LOCATION);
-  assert.equal(table.length, 71);
+  assert.equal(table.length, 64);
   table.forEach((r) => {
     assert.equal(r.length, 3);
     assert.ok(r[0].length > 0);
@@ -138,16 +138,14 @@ test('Blueprints: DASHBOARD_HEADER_LOCATION table invariants', () => {
   const isA1 = (ref) => /^[A-Z]+\d+$/.test(ref);
   // Known anomalies, pinned so a table fix is a deliberate change:
   // two fields have no cell location at all.
+  // Luke's Dec 22 layout: every field has a real cell, no
+  // duplicates, no collisions.
   const noCell = table.filter((r) => !isA1(r[1])).map((r) => r[0]);
-  assert.deepEqual(noCell.sort(), ['Comments', 'Purchase']);
-  // Phone and Email each appear twice at the same cell.
+  assert.deepEqual(noCell, []);
   const cells = table.filter((r) => isA1(r[1])).map((r) => r[1]);
   const dupes = cells.filter((c, i) => cells.indexOf(c) !== i);
-  assert.deepEqual([...new Set(dupes)].sort(), ['D1', 'E1']);
-  // Mobile Number's header cell is Lead Source's value cell (G12):
-  // the dashboard builder must skip it rather than corrupt the form.
-  const leadSource = table.find((r) => r[0] === 'Lead Source');
-  const mobile = table.find((r) => r[0] === 'Mobile Number');
-  assert.equal(leadSource[1], 'G11');
-  assert.equal(mobile[1], 'G12');
+  assert.deepEqual([...new Set(dupes)], []);
+  assert.equal(table.find((r) => r[0] === 'Lead Source')[1], 'G11');
+  assert.equal(table.find((r) => r[0] === 'Notes')[1], 'E4');
+  assert.equal(table.find((r) => r[0] === 'Assigned Rep')[1], 'F17');
 });

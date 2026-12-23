@@ -1,5 +1,5 @@
 'use strict';
-/** Working.js — one or more tests per function (34 functions). */
+/** Working.js — one or more tests per function (41 functions). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createEnv, loadLibrary, plain } = require('./helpers/harness');
@@ -176,7 +176,7 @@ test('handleBrandPageEdit queues the lead and moves it in the feeder', () => {
   assert.equal(env.cell('work1', 'Action Dashboard', 'C2'),
     'Salon A', 'Company Name C1 -> value C2 loaded');
   assert.equal(env.cell('work1', 'Action Dashboard', 'D2'),
-    '555-0100', 'Phone D1 -> value D2 loaded');
+    '5550100', 'Phone cleansed to digits, D1 -> value D2 loaded');
   assert.equal(env.cell('work1', 'Action Dashboard', 'B2'),
     'Ada', 'Full name B1 -> value B2 reads Customer Name');
   // Gone from the compiler, present in Already Added.
@@ -449,7 +449,8 @@ test('templateRowFor finds rows case-insensitively or returns null', () => {
   const row = plain(lib.templateRowFor('work1', 'brand 1', 'pricing'));
   assert.equal(row.brand, 'Brand 1');
   assert.equal(row.key, 'Pricing');
-  assert.equal(row.link, '');
+  assert.match(row.link, /^https:\/\/drive\.example\.com\//,
+    'setup created the starter template file and linked it');
   assert.equal(row.subject, 'Brand 1 pricing for [SALON_NAME]');
   assert.equal(lib.templateRowFor('work1', 'Brand 9', 'Pricing'), null);
   const bare = setup();
@@ -732,14 +733,9 @@ test('buildDashboardForm places the seeded form and queue below it', () => {
   assert.equal(res.ok, true);
   assert.equal(res.queueRow, 40);
   assert.equal(res.queued, 0);
-  // 71 table rows - 2 with no cell - 1 collision - 2 duplicates.
-  assert.equal(res.placed, 66);
-  assert.equal(res.skipped.length, 3);
-  assert.ok(res.skipped.includes('Comments'));
-  assert.ok(res.skipped.includes('Purchase'));
-  assert.ok(res.skipped.some((s) =>
-    s.startsWith('Mobile Number (collides with Lead Source')),
-    JSON.stringify(res.skipped));
+  // Luke's Dec 22 layout: all 64 fields placed, none skipped.
+  assert.equal(res.placed, 64);
+  assert.deepEqual(res.skipped, []);
   // Header at its location, value cell below it.
   assert.equal(env.cell('work1', 'Action Dashboard', 'D1'), 'Phone');
   const dash = env.sheet('work1', 'Action Dashboard');
@@ -751,13 +747,19 @@ test('buildDashboardForm places the seeded form and queue below it', () => {
     ['Customer Number', 'Brand', 'Company Name', 'Customer Name',
      'Phone', 'Email', 'Lead Source'],
     'queue summary is A:G only (Luke, Dec 22)');
-  assert.equal(dash.getMaxColumns(), 7,
-    'dashboard columns beyond G deleted');
+  assert.equal(dash.getMaxColumns(), 8,
+    'dashboard trimmed to A:H, H buffer');
+  assert.equal(dash.getMaxRows(), 50, 'rows trimmed to 50');
+  assert.equal(dash.hiddenGridlines, true, 'gridlines off');
+  assert.deepEqual(dash.merged, [[5, 5, 2, 3]],
+    'Notes merged E5:G6');
+  assert.equal(env.cell('work1', 'Action Dashboard', 'B6'),
+    'Log call time');
   // Dropdown and checkbox value cells are wired.
   const statusValue = dash.metaAt(2, 1); // Status A1 -> value A2
   assert.ok(statusValue.validation.list.includes('Save to CRM'));
-  assert.equal(dash.metaAt(16, 1).checkboxes, true,
-    'Wants samples A15 -> checkbox at A16');
+  assert.equal(dash.metaAt(15, 1).checkboxes, true,
+    'Wants samples A14 -> checkbox at A15');
 });
 
 test('buildDashboardForm honours directions and preserves the queue', () => {
@@ -811,10 +813,10 @@ test('_queueData_/_ensureQueue_ migrate legacy queue to A:G + Queue Data', () =>
     ['Customer Number', 'Brand', 'Company Name', 'Customer Name',
      'Phone', 'Email', 'Lead Source']);
   assert.deepEqual(env.grid('work1', 'Action Dashboard')[40],
-    ['BRAN-1001', 'Brand 1', 'Salon A', 'Ada', '555-0100',
+    ['BRAN-1001', 'Brand 1', 'Salon A', 'Ada', '5550100',
      'ada@example.com', 'Meta Leads']);
   assert.equal(env.sheet('work1', 'Action Dashboard')
-    .getMaxColumns(), 7);
+    .getMaxColumns(), 8);
   // Idempotent: second ensure does not duplicate the record.
   lib._ensureQueue_(ss);
   assert.equal(env.grid('work1', 'Queue Data').length, 2);
@@ -829,7 +831,8 @@ test('_loadDashboardForm_ loads and clears the form viewport', () => {
   });
   assert.equal(env.cell('work1', 'Action Dashboard', 'B2'), 'Ada');
   assert.equal(env.cell('work1', 'Action Dashboard', 'C2'), 'Salon A');
-  assert.equal(env.cell('work1', 'Action Dashboard', 'D2'), '555-0100');
+  assert.equal(env.cell('work1', 'Action Dashboard', 'D2'), '555-0100',
+    'direct load does not cleanse; queue import does');
   assert.equal(env.cell('work1', 'Action Dashboard', 'E2'),
     'ada@example.com');
   assert.equal(env.cell('work1', 'Action Dashboard', 'F9'),
@@ -852,13 +855,98 @@ test('handleDashboardFormEdit writes form edits back to the queue', () => {
   assert.deepEqual(plain(lib.handleDashboardFormEdit(
     'work1', 2, 3, 'Salon B')), { ok: true });
   const item = plain(lib.getQueue('work1')).items[0];
-  assert.equal(item.Phone, '555-0199');
+  assert.equal(item.Phone, '5550199', 'queue preparation cleanses');
   assert.equal(item['Company Name'], 'Salon B');
   assert.equal(env.cell('work1', 'Action Dashboard', 'C41'),
     'Salon B', 'summary row follows the form edit');
   assert.equal(env.cell('work1', 'Action Dashboard', 'E41'),
-    '555-0199');
+    '5550199');
   // Non-form cells are ignored.
   assert.equal(lib.handleDashboardFormEdit('work1', 39, 1, 'x'),
     null);
+});
+
+test('_prepareLeadForQueue_ cleanses, defaults and derives', () => {
+  const { lib, ss } = workingSetup(null, ['Brand 1']);
+  lib.setSetting('work1', 'USER_FULLNAME', 'Owner Name');
+  const rec = lib._prepareLeadForQueue_(ss, {
+    'Customer Name': 'Robert Hudson', Phone: 'p:+19132683427',
+    Status: 'Not imported', City: 'Kansas City',
+    'Province/State': 'MO', Address: '1 Main St',
+    'Postal Code': '64108', Country: 'US',
+  });
+  assert.equal(rec.Phone, '19132683427');
+  assert.equal(rec.Status, '');
+  assert.equal(rec['Assigned Rep'], 'Owner Name');
+  assert.equal(rec['First Name'], 'Robert');
+  assert.equal(rec['Last Name'], 'Hudson');
+  assert.equal(rec.full_address,
+    '1 Main St, Kansas City, MO, 64108, US');
+  assert.equal(rec['City & Province'], 'Kansas City, MO');
+  // Reverse: combined address splits back into parts.
+  const rec2 = lib._prepareLeadForQueue_(ss, {
+    full_address: '2 Oak Ave, Fergus, ON, N1M 1A1, CA',
+  });
+  assert.equal(rec2.Address, '2 Oak Ave');
+  assert.equal(rec2.City, 'Fergus');
+  assert.equal(rec2['Province/State'], 'ON');
+});
+
+test('_formValueCells_/_trimDashboard_ shape and skip guard', () => {
+  const { env, lib, ss } = workingSetup(null, ['Brand 1']);
+  const cells = plain(lib._formValueCells_(ss));
+  assert.deepEqual(cells['Notes'], { row: 5, col: 5 });
+  assert.deepEqual(cells['Assigned Rep'], { row: 18, col: 6 });
+  assert.equal(cells['Mobile Number'], undefined);
+  const dash = env.sheet('work1', 'Action Dashboard');
+  lib._trimDashboard_(dash);
+  assert.equal(dash.getMaxRows(), 50);
+  assert.equal(dash.getMaxColumns(), 8);
+  assert.equal(dash.hiddenGridlines, true);
+});
+
+test('logCallTime stamps form and queued record, unticks box', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  env.write('work1', 'Action Dashboard', 41, 1, [crmRow(lib, {
+    'Customer Number': 'BRAN-1001', Brand: 'Brand 1',
+  })]);
+  lib.getQueue('work1');
+  const res = plain(lib.logCallTime('work1'));
+  assert.equal(res.ok, true);
+  assert.equal(res.customerNumber, 'BRAN-1001');
+  assert.equal(typeof env.cell('work1', 'Action Dashboard', 'A5')
+    .getTime, 'function');
+  assert.equal(env.cell('work1', 'Action Dashboard', 'A6'), false);
+  const item = plain(lib.getQueue('work1')).items[0];
+  assert.ok(item['Call time']);
+  // Tick-box path through the form edit handler.
+  assert.deepEqual(plain(lib.handleDashboardFormEdit(
+    'work1', 6, 1, true)), { ok: true });
+});
+
+test('_templateFileContent_/_driveFolder_/createEmailTemplateFiles starter kit', () => {
+  const { env, lib } = setup();
+  lib.runSetup('work1', 'working', { brands: ['Brand 1'] });
+  // Setup already created 15 files and linked them.
+  const files = [...env.driveFiles.values()]
+    .filter((f) => f.folder === 'MS-CRM Email Templates/Brand 1');
+  assert.equal(files.length, 15);
+  assert.ok(files.some((f) => f.name === 'Brand 1 — Pricing.html'));
+  const content = lib._templateFileContent_('Brand 1', 'Pricing');
+  assert.match(content, /Lorem ipsum/);
+  assert.match(content, /placehold\.co\/1200x400\?text=Brand%201/);
+  assert.match(content, /\[SALON_NAME\]/);
+  assert.match(content, /\[BOOKING_LINK\]/);
+  const folder = lib._driveFolder_('MS-CRM Email Templates');
+  assert.equal(folder.getName(), 'MS-CRM Email Templates');
+  // Idempotent: nothing recreated, existing links left alone.
+  const again = plain(lib.createEmailTemplateFiles('work1'));
+  assert.deepEqual(again, { ok: true, created: 0, existing: 15,
+    folder: 'MS-CRM Email Templates' });
+  // Placeholders fill in preview from the starter file.
+  const draft = plain(lib.prepareEmail('work1', 'Brand 1',
+    'Pricing', { 'Company Name': 'Salon A',
+      Email: 'ada@example.com' }));
+  assert.ok(draft.htmlBody.includes('Salon A'));
+  assert.ok(!draft.htmlBody.includes('[SALON_NAME]'));
 });

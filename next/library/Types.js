@@ -374,6 +374,21 @@
  * @property {string[]} dataHeaders full-record headers on Queue Data
  */
 /**
+ * Result of logCallTime.
+ * @typedef {Object} LogCallTimeResult
+ * @property {boolean} ok always true
+ * @property {string} at ISO timestamp stamped
+ * @property {string} customerNumber loaded lead, or empty
+ */
+/**
+ * Result of createEmailTemplateFiles.
+ * @typedef {Object} TemplateFilesResult
+ * @property {boolean} ok always true
+ * @property {number} created files created this run
+ * @property {number} existing rows already linked, left alone
+ * @property {string} folder Drive folder name holding them
+ */
+/**
  * Result of takeTickedLeads (already-ticked sweep on open).
  * @typedef {Object} TakeTickedLeadsResult
  * @property {boolean} ok

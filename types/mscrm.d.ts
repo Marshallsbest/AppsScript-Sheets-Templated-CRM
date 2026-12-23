@@ -24,6 +24,8 @@ declare const MSCRM: {
   takeTickedLeads: typeof takeTickedLeads;
   addSourceSheet: typeof addSourceSheet;
   handleDashboardFormEdit: typeof handleDashboardFormEdit;
+  logCallTime: typeof logCallTime;
+  createEmailTemplateFiles: typeof createEmailTemplateFiles;
   listAliases: typeof listAliases;
   prepareEmail: typeof prepareEmail;
   prepareFeeder: typeof prepareFeeder;

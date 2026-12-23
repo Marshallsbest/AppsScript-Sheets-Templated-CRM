@@ -1630,6 +1630,9 @@ function runSetup(spreadsheetId, role, opts) {
   } else {
     setupWorkingTabs(ss);
     seedTemplateLinks(ss);
+    // Starter email template files per brand/category (Luke,
+    // Dec 22) so a new owner has emails to send immediately.
+    try { createEmailTemplateFiles(spreadsheetId); } catch (e) {}
   }
   setSetting(spreadsheetId, 'SETUP_COMPLETE', 'TRUE');
   setSetting(spreadsheetId, 'BLUEPRINT_VERSION', BLUEPRINT_VERSION);

@@ -193,6 +193,145 @@ var QUEUE_DISPLAY_HEADERS = ['Customer Number', 'Brand',
   'Lead Source'];
 var QUEUE_DATA_SHEET = 'Queue Data';
 
+/* Form field -> record field aliases (Luke, Dec 22 audit):
+ * the dashboard form labels differ from CRM record fields;
+ * without these, data that exists never shows. */
+ /** @type {Object.<string, string>} */
+var FORM_FIELD_ALIASES = {
+  'Full name': 'Customer Name',
+  'Street Address': 'Address',
+  'Postal/Zip': 'Postal Code',
+  'Intent': 'Intention',
+  'Position': 'Occupation',
+  'Assigned Rep': 'Assigned Rep',
+  'Mobile Number': 'Mobile',
+  'Purchase': 'Purchased',
+  'Comments': 'Notes'
+};
+
+/**
+ * @function _prepareLeadForQueue_
+ * @description Import preparation (Luke, Dec 22: fill everything already known at queue import, so the caller never types what the system holds): phone/mobile cleansed to digits only (the Oct 27 cleanse — p:+19132683427 becomes 19132683427), feeder write-back status words scrubbed, Assigned Rep defaulted to the spreadsheet owner's name, First/Last Name split from Customer Name when blank, full_address composed from the address parts when blank (and split back best-effort when only the combined address arrived), City & Province combined with a comma. Existing values are never overwritten.
+ * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the working spreadsheet
+ * @param {LeadRecord} rec  lead record, mutated in place
+ * @returns {LeadRecord} the prepared record
+ */
+function _prepareLeadForQueue_(ss, rec) {
+  ['Phone', 'Mobile'].forEach(function (f) {
+    if (_norm_(rec[f])) {
+      rec[f] = _norm_(rec[f]).replace(/\D/g, '');
+    }
+  });
+  if (['not imported', 'imported', 'duplicate', 'flagged',
+       'skipped (no contact)'].indexOf(_key_(rec['Status'])) >= 0) {
+    rec['Status'] = '';
+  }
+  if (!_norm_(rec['Assigned Rep'])) {
+    rec['Assigned Rep'] = _norm_(rec['Assigned']) ||
+      getSetting(ss.getId(), 'USER_FULLNAME') || '';
+  }
+  var fullName = _norm_(rec['Customer Name']);
+  if (fullName && (!_norm_(rec['First Name']) ||
+      !_norm_(rec['Last Name']))) {
+    var parts = fullName.split(/\s+/);
+    if (!_norm_(rec['First Name'])) rec['First Name'] = parts[0];
+    if (!_norm_(rec['Last Name']) && parts.length > 1) {
+      rec['Last Name'] = parts.slice(1).join(' ');
+    }
+  }
+  if (!_norm_(rec['full_address'])) {
+    rec['full_address'] = [_norm_(rec['Address']),
+      _norm_(rec['City']), _norm_(rec['Province/State']),
+      _norm_(rec['Postal Code']), _norm_(rec['Country'])]
+      .filter(Boolean).join(', ');
+  } else if (!_norm_(rec['Address']) && !_norm_(rec['City'])) {
+    var bits = _norm_(rec['full_address']).split(',')
+      .map(function (b) { return b.trim(); })
+      .filter(Boolean);
+    if (bits.length >= 2) {
+      rec['Address'] = bits[0];
+      rec['City'] = bits[1];
+      if (bits[2]) rec['Province/State'] = bits[2];
+      if (bits[3]) rec['Postal Code'] = bits[3];
+      if (bits[4]) rec['Country'] = bits[4];
+    }
+  }
+  rec['City & Province'] = [_norm_(rec['City']),
+    _norm_(rec['Province/State'])].filter(Boolean).join(', ');
+  return rec;
+}
+
+/**
+ * @function _formValueCells_
+ * @description Maps each dashboard form field to its value cell from the Dashboard Header Location table, skipping fields with no cell location, duplicates, and headers colliding with another field's value cell (Luke, Dec 22: a skipped field must write nothing — the stray G13 phone). Shared by form load, form edit write-back, and Log call time.
+ * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the working spreadsheet
+ * @returns {Object.<string, CellPosition>} field to { row, col }
+ */
+function _formValueCells_(ss) {
+  var table = _dashboardTable_(ss);
+  /** @type {Object.<string, string>} */
+  var valueCells = {};
+  table.forEach(function (e) {
+    if (!e.pos) return;
+    var vr = e.pos.row + (e.direction === 'DOWN' ? 1
+      : e.direction === 'UP' ? -1 : 0);
+    var vc = e.pos.col + (e.direction === 'RIGHT' ? 1
+      : e.direction === 'LEFT' ? -1 : 0);
+    valueCells[vr + ',' + vc] = e.field;
+  });
+  /** @type {Object.<string, CellPosition>} */
+  var out = {};
+  /** @type {Object.<string, boolean>} */
+  var seenHeaders = {};
+  table.forEach(function (e) {
+    if (!e.pos || out[e.field]) return;
+    var key = e.pos.row + ',' + e.pos.col;
+    if (seenHeaders[key]) return;
+    seenHeaders[key] = true;
+    if (valueCells[key] && valueCells[key] !== e.field) return;
+    var vRow = e.pos.row + (e.direction === 'DOWN' ? 1
+      : e.direction === 'UP' ? -1 : 0);
+    var vCol = e.pos.col + (e.direction === 'RIGHT' ? 1
+      : e.direction === 'LEFT' ? -1 : 0);
+    if (vRow < 1 || vCol < 1 || vCol > 7) return;
+    out[e.field] = { row: vRow, col: vCol };
+  });
+  return out;
+}
+
+/**
+ * @function _trimDashboard_
+ * @description Trims the Action Dashboard to Luke's Dec 22 shape: 50 rows, columns A:H (H one blank buffer column), gridlines off so only formatted borders show, G wide for Lead Source, H narrow.
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} dash  the Action Dashboard sheet
+ * @returns {void}
+ */
+function _trimDashboard_(dash) {
+  try { dash.setHiddenGridlines(true); } catch (e) {}
+  if (dash.getMaxColumns() > 8) {
+    try { dash.deleteColumns(9, dash.getMaxColumns() - 8); }
+    catch (e) {}
+  } else if (dash.getMaxColumns() < 8) {
+    try {
+      dash.insertColumnsAfter(dash.getMaxColumns(),
+        8 - dash.getMaxColumns());
+    } catch (e) {}
+  }
+  if (dash.getMaxRows() > 50) {
+    try { dash.deleteRows(51, dash.getMaxRows() - 50); }
+    catch (e) {}
+  } else if (dash.getMaxRows() < 50) {
+    try {
+      dash.insertRowsAfter(dash.getMaxRows(),
+        50 - dash.getMaxRows());
+    } catch (e) {}
+  }
+  try { dash.getRange(1, 8, 50, 1).clearContent(); } catch (e) {}
+  try {
+    dash.setColumnWidth(7, 210);
+    dash.setColumnWidth(8, 44);
+  } catch (e) {}
+}
+
 /**
  * @function _queueData_
  * @description Ensures the hidden Queue Data sheet holding full queued lead records (CRM headers, growing for extra fields), so the visible Action Dashboard queue can stay A:G wide.
@@ -255,6 +394,27 @@ function _ensureQueue_(ss) {
           function (h) { return rec[h] != null ? rec[h] : ''; })]);
     });
   }
+  // Prepare every queued record (cleanse/derive/default) and
+  // write back any change, so already-queued leads gain the
+  // import preparation too (Luke, Dec 22).
+  dataHeaders = _ensureHeaders_(data,
+    ['Assigned Rep', 'First Name', 'Last Name', 'full_address',
+     'City & Province', 'Mobile', 'Call time']);
+  var prepMap = _headerMap_(dataHeaders);
+  _rows_(data).forEach(function (r, i) {
+    if (!_norm_(r[prepMap['Customer Number']])) return;
+    /** @type {LeadRecord} */
+    var rec = {};
+    dataHeaders.forEach(function (h) { rec[h] = r[prepMap[h]]; });
+    var before = JSON.stringify(rec);
+    _prepareLeadForQueue_(ss, rec);
+    if (JSON.stringify(rec) !== before) {
+      data.getRange(i + 2, 1, 1, dataHeaders.length)
+        .setValues([dataHeaders.map(function (h) {
+          return rec[h] != null ? rec[h] : '';
+        })]);
+    }
+  });
   // Rewrite the visible queue as the A:G summary of Queue Data.
   var map2 = _headerMap_(dataHeaders);
   var records = _rows_(data).filter(function (r) {
@@ -267,19 +427,17 @@ function _ensureQueue_(ss) {
   }
   dash.getRange(qRow, 1, 1, 7)
     .setValues([QUEUE_DISPLAY_HEADERS]).setFontWeight('bold');
-  if (records.length) {
-    dash.getRange(qRow + 1, 1, records.length, 7).setValues(
-      records.map(function (r) {
+  var visible = records.slice(0, Math.max(50 - qRow, 0));
+  if (visible.length) {
+    dash.getRange(qRow + 1, 1, visible.length, 7).setValues(
+      visible.map(function (r) {
         return QUEUE_DISPLAY_HEADERS.map(function (h) {
           return map2[h] != null ? r[map2[h]] : '';
         });
       }));
   }
-  // One scrolling direction: nothing beyond column G.
-  if (dash.getMaxColumns() > 7) {
-    try { dash.deleteColumns(8, dash.getMaxColumns() - 7); }
-    catch (e) {}
-  }
+  // Luke's shape: 50 rows, A:H with H buffer, gridlines off.
+  _trimDashboard_(dash);
   return { dash: dash, qRow: qRow, data: data,
            dataHeaders: dataHeaders };
 }
@@ -294,30 +452,44 @@ function _ensureQueue_(ss) {
 function _loadDashboardForm_(ss, rec) {
   var dash = _ensureSheet_(ss, 'Action Dashboard');
   var checkboxFields = getList(ss.getId(), 'Checkbox fields');
-  _dashboardTable_(ss).forEach(function (e) {
-    if (!e.pos) return;
-    var vRow = e.pos.row + (e.direction === 'DOWN' ? 1
-      : e.direction === 'UP' ? -1 : 0);
-    var vCol = e.pos.col + (e.direction === 'RIGHT' ? 1
-      : e.direction === 'LEFT' ? -1 : 0);
-    if (vRow < 1 || vCol < 1 || vCol > 7) return;
+  /** @type {Object.<string, string>} */
+  var dropdowns = {
+    'Status': 'Status options',
+    'Follow-up': 'Follow-up options',
+    'New Status': 'New Status options',
+    'Info to be sent': 'Info to be sent'
+  };
+  var cells = _formValueCells_(ss);
+  Object.keys(cells).forEach(function (field) {
+    var pos = cells[field];
     /** @type {CellValue} */
     var value = '';
     if (rec) {
-      if (e.field === 'Full name') {
-        value = rec['Customer Name'] || rec['Full name'] || '';
-      } else if (e.field === 'Mobile' ||
-          e.field === 'Mobile Number') {
-        value = rec['Phone'] || rec[e.field] || '';
-      } else if (e.field === 'City & Province') {
+      var recordField = FORM_FIELD_ALIASES[field] || field;
+      value = rec[recordField] != null ? rec[recordField] : '';
+      if (!_norm_(value) && rec[field] != null) value = rec[field];
+      if (field === 'City & Province' && !_norm_(value)) {
         value = [_norm_(rec['City']),
           _norm_(rec['Province/State'])].filter(Boolean).join(', ');
-      } else {
-        value = rec[e.field] != null ? rec[e.field] : '';
+      }
+      // Mobile shows only a distinct mobile number, never a
+      // copy of Phone (Luke, Dec 22: phone appeared 3 times).
+      if (field === 'Mobile' &&
+          _norm_(value).replace(/\D/g, '') ===
+            _norm_(rec['Phone']).replace(/\D/g, '')) {
+        value = '';
+      }
+      // Dropdown fields load only a value in their list;
+      // anything else leaves the cell blank, never an error
+      // (Luke, Dec 22: "Not imported" in Status).
+      if (dropdowns[field] && _norm_(value) &&
+          getList(ss.getId(), dropdowns[field])
+            .indexOf(_norm_(value)) < 0) {
+        value = '';
       }
     }
-    var cell = dash.getRange(vRow, vCol);
-    if (checkboxFields.indexOf(e.field) >= 0) {
+    var cell = dash.getRange(pos.row, pos.col);
+    if (checkboxFields.indexOf(field) >= 0) {
       cell.setValue(value === true ||
         _norm_(value).toUpperCase() === 'TRUE');
     } else {
@@ -327,26 +499,62 @@ function _loadDashboardForm_(ss, rec) {
 }
 
 /**
+ * @function logCallTime
+ * @description Log call time (Luke, Dec 22): stamps the current date/time into the form Call time value cell and the first queued lead's record, unticks the Log call time tick-box, and returns the stamp. Bound to the dashboard tick-box below Call time and CRM Menu -> Log call time.
+ * @param {string} spreadsheetId  ID of the working spreadsheet (from the bound wrapper)
+ * @returns {LogCallTimeResult} { ok, at, customerNumber }
+ */
+function logCallTime(spreadsheetId) {
+  var ss = _ss_(spreadsheetId);
+  var q = _ensureQueue_(ss);
+  var now = new Date();
+  var cells = _formValueCells_(ss);
+  var callCell = cells['Call time'] || { row: 5, col: 1 };
+  q.dash.getRange(callCell.row, callCell.col).setValue(now);
+  try {
+    q.dash.getRange(callCell.row + 1, callCell.col)
+      .setValue(false);
+  } catch (e) {}
+  var map = _headerMap_(q.dataHeaders);
+  var rows = _rows_(q.data);
+  var customerNumber = '';
+  for (var i = 0; i < rows.length; i++) {
+    if (!_norm_(rows[i][map['Customer Number']])) continue;
+    customerNumber = _norm_(rows[i][map['Customer Number']]);
+    var headers = _ensureHeaders_(q.data, ['Call time']);
+    q.data.getRange(i + 2, headers.indexOf('Call time') + 1)
+      .setValue(now);
+    break;
+  }
+  return { ok: true, at: now.toISOString(),
+           customerNumber: customerNumber };
+}
+
+/**
  * @function handleDashboardFormEdit
- * @description Form edit write-back (bound installable onEdit forwards Action Dashboard edits here): typing in a form value cell writes through to the first queued lead's full record on Queue Data (and its A:G summary row), so the form is a real working surface and the sidebar save sees the same values. Edits outside form value cells, or with an empty queue, are ignored.
+ * @description Form edit write-back (bound installable onEdit forwards Action Dashboard edits here): ticking the Log call time tick-box stamps the call time; typing in a form value cell writes through to the first queued lead's full record on Queue Data (and its A:G summary row), so the form is a real working surface and the sidebar save sees the same values. Edits outside form value cells, or with an empty queue, are ignored.
  * @param {string} spreadsheetId  ID of the working spreadsheet (from the bound wrapper)
  * @param {number} row  edited row (1-based)
  * @param {number} col  edited column (1-based)
  * @param {CellValue} value  new cell value
- * @returns {OkResult|null} { ok } when written back, else null
+ * @returns {OkResult|null} { ok } when handled, else null
  */
 function handleDashboardFormEdit(spreadsheetId, row, col, value) {
   var ss = _ss_(spreadsheetId);
+  var cells = _formValueCells_(ss);
+  var callCell = cells['Call time'];
+  if (callCell && value === true &&
+      row === callCell.row + 1 && col === callCell.col) {
+    logCallTime(spreadsheetId);
+    return { ok: true };
+  }
   var field = '';
-  _dashboardTable_(ss).forEach(function (e) {
-    if (!e.pos || field) return;
-    var vRow = e.pos.row + (e.direction === 'DOWN' ? 1
-      : e.direction === 'UP' ? -1 : 0);
-    var vCol = e.pos.col + (e.direction === 'RIGHT' ? 1
-      : e.direction === 'LEFT' ? -1 : 0);
-    if (vRow === row && vCol === col) field = e.field;
+  Object.keys(cells).forEach(function (f) {
+    if (!field && cells[f].row === row && cells[f].col === col) {
+      field = f;
+    }
   });
-  if (!field || field === 'City & Province') return null;
+  if (!field) return null;
   var q = _ensureQueue_(ss);
   var map = _headerMap_(q.dataHeaders);
   var rows = _rows_(q.data);
@@ -355,14 +563,12 @@ function handleDashboardFormEdit(spreadsheetId, row, col, value) {
     if (_norm_(rows[i][map['Customer Number']])) { target = i; break; }
   }
   if (target < 0) return null;
-  var recordField = field === 'Full name' ? 'Customer Name'
-    : (field === 'Mobile' || field === 'Mobile Number')
-      ? 'Phone' : field;
+  var recordField = FORM_FIELD_ALIASES[field] || field;
   var headers = _ensureHeaders_(q.data, [recordField]);
-  var colIdx = headers.indexOf(recordField);
-  q.data.getRange(target + 2, colIdx + 1).setValue(value);
+  q.data.getRange(target + 2, headers.indexOf(recordField) + 1)
+    .setValue(value);
   var displayIdx = QUEUE_DISPLAY_HEADERS.indexOf(recordField);
-  if (displayIdx >= 0) {
+  if (displayIdx >= 0 && q.qRow + 1 + target <= 50) {
     q.dash.getRange(q.qRow + 1 + target, displayIdx + 1)
       .setValue(value);
   }
@@ -400,6 +606,7 @@ function handleBrandPageEdit(spreadsheetId, sheetName, row, col, value) {
   if (!customerNumber) return null;
   if (!_norm_(rec['Brand'])) rec['Brand'] = sheetName;
 
+  _prepareLeadForQueue_(ss, rec);
   var q = _ensureQueue_(ss);
   var wasEmpty = !_rows_(q.data).some(function (r) {
     return _norm_(r[0]);
@@ -658,6 +865,117 @@ function saveOutcome(spreadsheetId, payload) {
     }
   }
   return { ok: true, crmRow: targetRow, booking: booking };
+}
+
+/* -------- Email template starter files (Luke, Dec 22) -------- */
+/**
+ * @function _templateFileContent_
+ * @description Standard starter structure for one brand/category email template file: placeholder header image saying the brand name, headline, greeting, lorem ipsum body sections, bullet list, booking call-to-action, signature placeholders, and replace-me instructions. Structure ships, content is the owner's to replace; placeholders prove themselves in preview.
+ * @param {string} brand  brand name
+ * @param {string} key  template key / category
+ * @returns {string} HTML file content
+ */
+function _templateFileContent_(brand, key) {
+  var img = 'https://placehold.co/1200x400?text=' +
+    encodeURIComponent(brand);
+  return '<!DOCTYPE html>\n<html>\n<head>\n<meta charset="utf-8">\n' +
+    '<meta name="viewport" content="width=device-width, ' +
+    'initial-scale=1.0">\n<title>' + brand + ' — ' + key +
+    '</title>\n<!-- MS-CRM starter template: ' + brand + ' / ' +
+    key + '. Replace the lorem ipsum text, the placeholder ' +
+    'header image, and any links with your own. Placeholders ' +
+    'filled at send time: [SALON_NAME] [FIRST_NAME] [BRAND] ' +
+    '[BOOKING_LINK] [SENDER_NAME] [SENDER_PHONE] ' +
+    '[SENDER_EMAIL] [COMPANY_NAME] [COMPANY_PHONE] ' +
+    '[COMPANY_ADDRESS] [WEBSITE] [TAGLINE]. -->\n</head>\n' +
+    '<body style="margin:0;padding:0;background-color:#EDEAE4;">\n' +
+    '<table role="presentation" width="100%" cellpadding="0" ' +
+    'cellspacing="0" border="0"><tr><td align="center">' +
+    '<table role="presentation" width="640" cellpadding="0" ' +
+    'cellspacing="0" border="0" ' +
+    'style="background-color:#ffffff;">' +
+    '<tr><td><img src="' + img + '" alt="' + brand +
+    '" width="640" style="display:block;width:100%;"></td></tr>' +
+    '<tr><td style="padding:28px 36px;font-family:Arial,' +
+    'Helvetica,sans-serif;color:#1c1b1f;">' +
+    '<h1 style="margin:0 0 16px;font-size:24px;">' + key +
+    ' — lorem ipsum headline</h1>' +
+    '<p style="margin:0 0 1em;font-size:15px;line-height:1.6;">' +
+    'Hi [SALON_NAME],</p>' +
+    '<p style="margin:0 0 1em;font-size:15px;line-height:1.6;">' +
+    'Lorem ipsum dolor sit amet, consectetur adipiscing elit. ' +
+    'Sed do eiusmod tempor incididunt ut labore et dolore ' +
+    'magna aliqua. Replace this paragraph with your ' +
+    key.toLowerCase() + ' message for [BRAND].</p>' +
+    '<ul style="margin:0 0 1em;font-size:15px;line-height:1.6;">' +
+    '<li>Lorem ipsum dolor sit amet</li>' +
+    '<li>Consectetur adipiscing elit</li>' +
+    '<li>Sed do eiusmod tempor</li></ul>' +
+    '<p style="margin:0 0 1em;font-size:15px;line-height:1.6;">' +
+    'Ut enim ad minim veniam, quis nostrud exercitation ' +
+    'ullamco laboris nisi ut aliquip ex ea commodo consequat.</p>' +
+    '<p style="margin:24px 0;"><a href="[BOOKING_LINK]" ' +
+    'style="background-color:#4a5568;color:#ffffff;' +
+    'padding:12px 24px;text-decoration:none;' +
+    'border-radius:6px;font-size:15px;">Book a call</a></p>' +
+    '<p style="margin:0 0 1em;font-size:15px;line-height:1.6;">' +
+    '[SENDER_NAME]<br>[COMPANY_NAME]<br>[SENDER_PHONE]<br>' +
+    '[SENDER_EMAIL]</p>' +
+    '<p style="margin:0;font-size:13px;color:#5f5a52;">' +
+    '[TAGLINE]<br>[COMPANY_ADDRESS] | [COMPANY_PHONE]<br>' +
+    '[WEBSITE]</p>' +
+    '</td></tr></table></td></tr></table>\n</body>\n</html>\n';
+}
+
+/**
+ * @function _driveFolder_
+ * @description Gets or creates a Drive folder by name, optionally inside a parent folder.
+ * @param {string} name  folder name
+ * @param {GoogleAppsScript.Drive.Folder} [parent]  parent folder, or omit for My Drive root
+ * @returns {GoogleAppsScript.Drive.Folder} the folder
+ */
+function _driveFolder_(name, parent) {
+  var it = parent ? parent.getFoldersByName(name)
+    : DriveApp.getFoldersByName(name);
+  if (it.hasNext()) return it.next();
+  return parent ? parent.createFolder(name)
+    : DriveApp.createFolder(name);
+}
+
+/**
+ * @function createEmailTemplateFiles
+ * @description Creates the email template starter files (Luke, Dec 22): Drive folder MS-CRM Email Templates, one subfolder per brand, one HTML file per template category with lorem ipsum structure and a placeholder brand image; each new file's link is written into the Settings Template Links table so the email dialogue works immediately. Existing links/files are never overwritten — only blanks are created. Runs at working setup and from CRM Menu -> Maintenance -> Create email template files.
+ * @param {string} spreadsheetId  ID of the working spreadsheet (from the bound wrapper)
+ * @returns {TemplateFilesResult} { ok, created, existing, folder }
+ */
+function createEmailTemplateFiles(spreadsheetId) {
+  var ss = _ss_(spreadsheetId);
+  seedTemplateLinks(ss);
+  var root = _driveFolder_('MS-CRM Email Templates');
+  var sh = ensureSettings(ss);
+  var last = Math.max(sh.getLastRow(), 2);
+  var rows = sh.getRange(2, 23, last - 1, 4).getValues();
+  var created = 0, existing = 0;
+  /** @type {Object.<string, GoogleAppsScript.Drive.Folder>} */
+  var brandFolders = {};
+  rows.forEach(function (r, i) {
+    var brand = _norm_(r[0]), key = _norm_(r[1]);
+    if (!brand || !key) return;
+    if (_norm_(r[2])) { existing++; return; }
+    if (!brandFolders[brand]) {
+      brandFolders[brand] = _driveFolder_(brand, root);
+    }
+    var folder = brandFolders[brand];
+    var fileName = brand + ' — ' + key + '.html';
+    var found = folder.getFilesByName(fileName);
+    var file = found.hasNext() ? found.next()
+      : folder.createFile(fileName,
+          _templateFileContent_(brand, key), MimeType.HTML);
+    sh.getRange(i + 2, 25).setValue(file.getUrl());
+    created++;
+  });
+  return { ok: true, created: created, existing: existing,
+           folder: 'MS-CRM Email Templates' };
 }
 
 /* -------- Email: per-brand template + alias -------- */
@@ -961,6 +1279,26 @@ function prepareWorking(spreadsheetId) {
   // Migrate/trim the queue and load the first queued lead into
   // the form viewport on open (Luke, Dec 22).
   var q = _ensureQueue_(ss);
+  // Notes merged block + Log call time tick-box on an existing
+  // dashboard that predates them (idempotent).
+  var cells = _formValueCells_(ss);
+  if (cells['Notes']) {
+    try {
+      q.dash.getRange(cells['Notes'].row, cells['Notes'].col,
+        2, 8 - cells['Notes'].col).merge()
+        .setWrap(true).setVerticalAlignment('top');
+    } catch (e) {}
+  }
+  if (cells['Call time'] &&
+      _norm_(q.dash.getRange(cells['Call time'].row + 1,
+        cells['Call time'].col + 1).getValue()) !==
+        'Log call time') {
+    q.dash.getRange(cells['Call time'].row + 1,
+      cells['Call time'].col).insertCheckboxes().setValue(false);
+    q.dash.getRange(cells['Call time'].row + 1,
+      cells['Call time'].col + 1).setValue('Log call time')
+      .setFontWeight('bold');
+  }
   var qMap = _headerMap_(q.dataHeaders);
   var first = _rows_(q.data).filter(function (r) {
     return _norm_(r[qMap['Customer Number']]);
@@ -1036,7 +1374,7 @@ function _queueHeaderRow_(dash) {
 }
 /**
  * @function buildDashboardForm
- * @description Builds the Action Dashboard call form from the Dashboard Header Location table (header at its Location, value cell in the Field Position direction, checkboxes/dropdowns applied), preserving existing queue records on hidden Queue Data and rebuilding the A:G call queue below the form, deleting dashboard columns beyond G and loading the first queued lead into the form. Fields with no cell location, or colliding with another field value cell, are skipped and reported.
+ * @description Builds the Action Dashboard call form from the Dashboard Header Location table (header at its Location, value cell in the Field Position direction, checkboxes/dropdowns applied), preserving existing queue records on hidden Queue Data and rebuilding the A:G call queue below the form, trimming to 50 rows x A:H with gridlines off and loading the first queued lead into the form. Fields with no cell location, or colliding with another field value cell, are skipped and reported.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
  * @returns {DashboardBuildResult} { ok, placed, skipped, queueRow, queued }
  */
@@ -1070,12 +1408,20 @@ function buildDashboardForm(ss) {
     maxCol = Math.max(maxCol, e.pos.col +
       (e.direction === 'RIGHT' ? 1 : 0));
   });
-  var queueRow = maxRow + 3;
-  // Clear form + old queue area, then rebuild.
+  // Luke's layout: Call queue label row 39, header row 40,
+  // unless a taller custom form needs the queue lower.
+  var queueRow = Math.max(40, maxRow + 3);
+  // Clear form + old queue area, then rebuild in Luke's
+  // Dec 22 formatting: warm sheet background, blue-grey bold
+  // headers, white value cells, grey borders, gridlines off.
+  try { dash.getRange(1, 1, 50, 8).breakApart(); } catch (e) {}
   dash.getRange(1, 1, Math.max(dash.getLastRow(), queueRow),
     Math.max(dash.getLastColumn(), queueHeaders.length))
     .clearContent().clearDataValidations();
+  _trimDashboard_(dash);
+  dash.getRange(1, 1, 50, 8).setBackground('#f5f2eb');
   var checkboxFields = getList(ss.getId(), 'Checkbox fields');
+  /** @type {Object.<string, string>} */
   /** @type {Object.<string, string>} */
   var dropdowns = {
     'Status': 'Status options',
@@ -1113,7 +1459,9 @@ function buildDashboardForm(ss) {
     }
     var header = dash.getRange(e.pos.row, e.pos.col);
     header.setValue(e.field).setFontWeight('bold')
-      .setBackground('#e8e0d0');
+      .setBackground('#d0e0e8')
+      .setBorder(true, false, false, false, false, false,
+        '#999999', SpreadsheetApp.BorderStyle.SOLID);
     var vRow = e.pos.row + (e.direction === 'DOWN' ? 1
       : e.direction === 'UP' ? -1 : 0);
     var vCol = e.pos.col + (e.direction === 'RIGHT' ? 1
@@ -1121,7 +1469,8 @@ function buildDashboardForm(ss) {
     if (vRow >= 1 && vCol >= 1) {
       var value = dash.getRange(vRow, vCol);
       value.setBackground('#ffffff')
-        .setBorder(true, true, true, true, false, false);
+        .setBorder(true, true, true, true, false, false,
+          '#999999', SpreadsheetApp.BorderStyle.SOLID);
       if (checkboxFields.indexOf(e.field) >= 0) {
         value.insertCheckboxes();
       } else if (dropdowns[e.field]) {
@@ -1166,22 +1515,43 @@ function buildDashboardForm(ss) {
   var allRecords = _rows_(data).filter(function (r) {
     return _norm_(r[dataMap['Customer Number']]);
   });
+  // Notes merged open block E5:G6 (Luke, Dec 22), wrapped.
+  var notesCell = _formValueCells_(ss)['Notes'];
+  if (notesCell) {
+    try {
+      dash.getRange(notesCell.row, notesCell.col, 2,
+        8 - notesCell.col).merge()
+        .setWrap(true).setVerticalAlignment('top')
+        .setBackground('#ffffff')
+        .setBorder(true, true, true, true, false, false,
+          '#999999', SpreadsheetApp.BorderStyle.SOLID);
+    } catch (e) {}
+  }
+  // Log call time tick-box below the Call time value.
+  var callCell = _formValueCells_(ss)['Call time'];
+  if (callCell) {
+    dash.getRange(callCell.row + 1, callCell.col)
+      .insertCheckboxes().setValue(false);
+    dash.getRange(callCell.row + 1, callCell.col + 1)
+      .setValue('Log call time').setFontWeight('bold');
+  }
   dash.getRange(queueRow - 1, 1).setValue('Call queue')
-    .setFontWeight('bold').setFontSize(12);
+    .setFontWeight('bold').setFontSize(12)
+    .setBackground('#d0e0e8');
   dash.getRange(queueRow, 1, 1, 7)
-    .setValues([QUEUE_DISPLAY_HEADERS]).setFontWeight('bold');
-  if (allRecords.length) {
-    dash.getRange(queueRow + 1, 1, allRecords.length, 7)
-      .setValues(allRecords.map(function (r) {
+    .setValues([QUEUE_DISPLAY_HEADERS]).setFontWeight('bold')
+    .setBackground('#f5f2eb');
+  var visibleRecords = allRecords.slice(0,
+    Math.max(50 - queueRow, 0));
+  if (visibleRecords.length) {
+    dash.getRange(queueRow + 1, 1, visibleRecords.length, 7)
+      .setValues(visibleRecords.map(function (r) {
         return QUEUE_DISPLAY_HEADERS.map(function (h) {
           return dataMap[h] != null ? r[dataMap[h]] : '';
         });
       }));
   }
-  if (dash.getMaxColumns() > 7) {
-    try { dash.deleteColumns(8, dash.getMaxColumns() - 7); }
-    catch (e) {}
-  }
+  _trimDashboard_(dash);
   dash.setFrozenRows(0);
   if (allRecords.length) {
     /** @type {LeadRecord} */

@@ -1,5 +1,5 @@
 'use strict';
-/** Bound template scripts (Menu 64 + Sidebar 1 + WebApp 1 functions)
+/** Bound template scripts (Menu 66 + Sidebar 1 + WebApp 1 functions)
  * against a recording MSCRM stub and mocked Ui/HtmlService.
  * What this cannot cover off-sheet: real trigger firing, simple-
  * trigger auth limits, HTML dialogue rendering/client JS, and the
@@ -1251,4 +1251,20 @@ test('dialogue chain: setup -> Your details -> Add a feeder, skip stops', () => 
     assert.match(feeder, /apiConnectFeeder\(brand,url\)/);
     assert.match(feeder, /id="feederUrl"/);
   }
+});
+
+test('menuLogCallTime/menuCreateTemplateFiles delegate and report', () => {
+  const { env, ctx, mscrm } = setup({
+    logCallTime: { ok: true, at: '2026-12-22T19:00:00Z',
+      customerNumber: 'BRAN-1001' },
+    createEmailTemplateFiles: { ok: true, created: 15,
+      existing: 0, folder: 'MS-CRM Email Templates' },
+  });
+  ctx.menuLogCallTime();
+  ctx.menuCreateTemplateFiles();
+  assert.deepEqual(plain(mscrm.calls), [
+    { method: 'logCallTime', args: ['bound1'] },
+    { method: 'createEmailTemplateFiles', args: ['bound1'] },
+  ]);
+  assert.ok(env.alerts[0].includes('15 created'));
 });

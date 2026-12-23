@@ -51,13 +51,21 @@ Deployment and live-testing remain Luke's gate.
   spreadsheet's call queue and loads it straight into the Action
   Dashboard form viewport in the same click — no extra step. The
   visible queue is A:G only (Customer Number, Brand, Company Name,
-  Customer Name, Phone, Email, Lead Source), dashboard columns
-  beyond G deleted; full records live on hidden Queue Data. First
-  queued lead loads on open and after each save; form edits write
-  back to the queued record. The lead is then removed from the
-  feeder's Lead Compiler and saved to
-  the lead is removed from the feeder's Lead Compiler and saved to
-  the feeder's Already Added sheet — in full CRM form, Customer
+  Customer Name, Phone, Email, Lead Source); dashboard trimmed to
+  50 rows x A:H (H buffer), gridlines off, Notes merged E5:G6,
+  Log call time tick-box + menu item; full records live on hidden
+  Queue Data. First queued lead loads on open and after each
+  save; form edits write back to the queued record. Queue import
+  preparation fills everything known: phone digits-only cleanse,
+  Assigned Rep = owner name when blank, First/Last split,
+  full-address compose/split, "City, Province", form-label alias
+  audit, feeder Import?/Status words excluded, dropdowns load
+  only listed values. Email starter files: setup creates Drive
+  MS-CRM Email Templates/<Brand>/<Brand> — <Category>.html for
+  all 15 keys (lorem ipsum, placeholder brand image), linked in
+  Template Links, never overwriting existing. The lead is then
+  removed from the feeder's Lead Compiler and saved to the
+  feeder's Already Added sheet — in full CRM form, Customer
   Number and all — as the back-end record. Because the removal is
   script-driven from the tick, the script shifts the brand page's
   checkbox/status cells up in sync, so remaining checkboxes stay

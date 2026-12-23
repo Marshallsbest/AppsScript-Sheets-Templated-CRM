@@ -284,7 +284,13 @@ full queued records live on the hidden **Queue Data** sheet, which
 is what the sidebar / web-app calling app presents. The first
 queued lead loads into the dashboard form on tick, on open and
 after each save; form value edits write back to its Queue Data
-record. A lead leaves the queue when its outcome is saved.
+record. Queue import preparation (Luke, Dec 22) fills everything
+already known before the caller sees the lead: phone cleansed to
+digits, Assigned Rep defaulted to the owner, First/Last Name
+split, full address composed or split, City & Province combined,
+form-label aliases resolved. The dashboard is trimmed to 50 rows
+x A:H (H buffer), gridlines off, Notes merged E5:G6, with a Log
+call time tick-box below Call time. A lead leaves the queue when its outcome is saved.
 Not the brand page: the queue holds only leads already taken.
 
 **Master CRM sheet** (CRM) — The working spreadsheet's sheet holding the

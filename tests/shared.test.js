@@ -152,8 +152,8 @@ test('ensureSettings seeds Dashboard Header Location only when working', () => {
   lib.ensureSettings(ss);
   assert.equal(env.cell('ss1', 'Settings', [1, 30]),
     'Dashboard Headers');
-  assert.equal(env.cell('ss1', 'Settings', [2, 30]), 'Full name');
-  assert.equal(env.cell('ss1', 'Settings', [72, 30]), 'Purchased');
+  assert.equal(env.cell('ss1', 'Settings', [2, 30]), 'Status');
+  assert.equal(env.cell('ss1', 'Settings', [65, 30]), 'google_id');
 });
 
 test('getSettings / getSetting read the key-value table', () => {
