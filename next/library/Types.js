@@ -233,6 +233,7 @@
  * Bare success result (prepareFeeder / prepareWorking).
  * @typedef {Object} OkResult
  * @property {boolean} ok
+ * @property {boolean} [loggedCallTime] set when the edit was the Log call time tick
  */
 
 /* ---- Feeder: field map, compile, status ---- */

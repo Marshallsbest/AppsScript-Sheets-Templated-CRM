@@ -921,7 +921,7 @@ test('logCallTime stamps form and queued record, unticks box', () => {
   assert.ok(item['Call time']);
   // Tick-box path through the form edit handler.
   assert.deepEqual(plain(lib.handleDashboardFormEdit(
-    'work1', 6, 1, true)), { ok: true });
+    'work1', 6, 1, true)), { ok: true, loggedCallTime: true });
 });
 
 test('_templateFileContent_/_driveFolder_/createEmailTemplateFiles starter kit', () => {
@@ -949,4 +949,19 @@ test('_templateFileContent_/_driveFolder_/createEmailTemplateFiles starter kit',
       Email: 'ada@example.com' }));
   assert.ok(draft.htmlBody.includes('Salon A'));
   assert.ok(!draft.htmlBody.includes('[SALON_NAME]'));
+});
+
+test('handleDashboardFormEdit log tick accepts TRUE string (trigger form)', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  env.write('work1', 'Action Dashboard', 41, 1, [crmRow(lib, {
+    'Customer Number': 'BRAN-1001', Brand: 'Brand 1',
+  })]);
+  lib.getQueue('work1');
+  env.sheet('work1', 'Action Dashboard').getRange(6, 1).setValue(true);
+  assert.deepEqual(plain(lib.handleDashboardFormEdit(
+    'work1', 6, 1, 'TRUE')), { ok: true, loggedCallTime: true });
+  assert.equal(env.cell('work1', 'Action Dashboard', 'A6'), false,
+    'tick-box clears itself once time is logged');
+  assert.equal(typeof env.cell('work1', 'Action Dashboard', 'A5')
+    .getTime, 'function');
 });

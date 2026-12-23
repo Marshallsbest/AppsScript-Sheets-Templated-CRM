@@ -503,9 +503,16 @@ function onEditInstallable(e) {
     var sheetName = e.range.getSheet().getName();
     if (sheetName === 'Action Dashboard') {
       // Form value edits write back to the queued lead.
-      MSCRM.handleDashboardFormEdit(_ssId_(),
-        e.range.getRow(), e.range.getColumn(),
-        /** @type {CellValue} */ (e.value));
+      // Checkbox edits arrive as 'TRUE'/'FALSE' strings.
+      var dashValue = e.value === 'TRUE' ? true
+        : e.value === 'FALSE' ? false
+        : /** @type {CellValue} */ (e.value);
+      var dashRes = MSCRM.handleDashboardFormEdit(_ssId_(),
+        e.range.getRow(), e.range.getColumn(), dashValue);
+      if (dashRes && dashRes.loggedCallTime) {
+        SpreadsheetApp.getActiveSpreadsheet().toast(
+          'Call time logged.', 'MS-CRM', 5);
+      }
       return;
     }
     var res = MSCRM.handleBrandPageEdit(_ssId_(),

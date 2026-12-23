@@ -543,10 +543,13 @@ function handleDashboardFormEdit(spreadsheetId, row, col, value) {
   var ss = _ss_(spreadsheetId);
   var cells = _formValueCells_(ss);
   var callCell = cells['Call time'];
-  if (callCell && value === true &&
+  // Checkbox edits arrive as the string 'TRUE' from the
+  // installable trigger (Luke, Dec 23: tick stayed on, nothing
+  // logged) — accept both forms.
+  if (callCell && (value === true || value === 'TRUE') &&
       row === callCell.row + 1 && col === callCell.col) {
     logCallTime(spreadsheetId);
-    return { ok: true };
+    return { ok: true, loggedCallTime: true };
   }
   var field = '';
   Object.keys(cells).forEach(function (f) {
