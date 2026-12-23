@@ -208,6 +208,11 @@ function load(){
     ' &nbsp; <a href="'+d.templateLink+'" target="_blank">'+
     'Open template file in Drive</a>';}
   preview();loadImages();
+  if(draft.hasFooter===false){
+   document.getElementById('msg').textContent=
+    'No designed footer saved for '+val('brand')+
+    ' yet — preview shows a default footer from Your '+
+    'details. Use CRM Menu \u2192 Design my email footer\u2026';}
  }).withFailureHandler(fail)
   .apiPrepareEmail(val('brand'),val('key'),lead());
 }

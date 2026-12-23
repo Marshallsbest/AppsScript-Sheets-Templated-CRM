@@ -1452,7 +1452,7 @@ function _textToHtml_(text) {
 }
 /**
  * @function _emailInsertPoint_
- * @description Finds where added text goes in a template: after the MS-CRM:INSERT marker comment when the template carries one; otherwise after the table row holding the first (header) image; otherwise after the first heading; otherwise just inside the body. Returns a character index into the HTML.
+ * @description Finds where added text goes in a template: after the MS-CRM:INSERT marker comment when the template carries one; otherwise below the header — after the title heading row when the layout has one (Section 1), else after the table row holding the first (hero) image, never after a Section 2/3 image row (Luke, Dec 23: added text landed after row two). Returns a character index into the HTML.
  * @param {string} html  template HTML (placeholders already filled)
  * @returns {number} insertion index
  */
@@ -1460,6 +1460,12 @@ function _emailInsertPoint_(html) {
   var marker = '<!-- MS-CRM:INSERT -->';
   var at = html.indexOf(marker);
   if (at >= 0) return at + marker.length;
+  var title = html.search(/<\/h1>/i);
+  if (title >= 0) {
+    var titleRowEnd = html.toLowerCase().indexOf('</tr>', title);
+    if (titleRowEnd >= 0) return titleRowEnd + 5;
+    return html.indexOf('>', title) + 1;
+  }
   var img = html.search(/<img\b/i);
   if (img >= 0) {
     var rowEnd = html.toLowerCase().indexOf('</tr>', img);
@@ -1574,7 +1580,19 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
       var link = settings['FOOTER_' + fkey] || '';
       var fid = (link.match(/\/file\/d\/([-\w]+)/) || [])[1] ||
         (link.split('/').pop() || '');
-      if (!fid) return '';
+      if (!fid) {
+        // No designed footer saved yet: show a default footer
+        // from Your details so the preview/send still carries
+        // one (Luke, Dec 23).
+        return buildFooterHtml({
+          name: settings['USER_FULLNAME'] || '',
+          company: settings['USER_COMPANY'] || '',
+          phone: settings['USER_MOBILE'] || '',
+          email: settings['USER_EMAIL'] || '',
+          website: settings['USER_WEBSITE'] || '',
+          layout: 'text', brandLine: true,
+        });
+      }
       try {
         return DriveApp.getFileById(fid).getBlob()
           .getDataAsString();
@@ -1609,6 +1627,8 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
     editableText: editableText,
     brand: brand, key: key,
     hasTemplate: !!_norm_(row.link),
+    hasFooter: !!settings['FOOTER_' +
+      _key_(brand).replace(/[^A-Z0-9]+/g, '_')],
     templateLink: _norm_(row.link)
   };
 }

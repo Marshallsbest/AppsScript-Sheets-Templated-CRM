@@ -1179,3 +1179,29 @@ test('buildFooterHtml/saveFooterDesign/getFooterDesign + template marker', () =>
       Email: 'ada@example.com' }));
   assert.match(draft2.htmlBody, /555-9999/);
 });
+
+test('added text inserts below title header; footer fallback preview', () => {
+  const { lib } = workingSetup(null, ['Brand 1']);
+  lib.setSetting('work1', 'USER_FULLNAME', 'Owner One');
+  lib.setSetting('work1', 'USER_COMPANY', 'Company One');
+  lib.createTemplateFromLayout('work1', 'Brand 1',
+    'Introduction', {
+      heroEnabled: true, heroImage: 'https://x.example/hero.jpg',
+      titleEnabled: true, titleText: 'The Title',
+      section2: { left: { type: 'image',
+          content: 'https://x.example/s2.jpg' },
+        right: { type: 'text', content: 'Section two words' } },
+      footerType: 'designed',
+    });
+  const draft = plain(lib.prepareEmail('work1', 'Brand 1',
+    'Introduction', { 'Company Name': 'Salon A',
+      Email: 'ada@example.com' }, { addedText: 'Made from Nature' }));
+  const addedAt = draft.htmlBody.indexOf('Made from Nature');
+  assert.ok(addedAt > draft.htmlBody.indexOf('The Title'));
+  assert.ok(addedAt < draft.htmlBody.indexOf('Section two words'),
+    'added text below header, before section 2');
+  // No designed footer saved: default footer shows in preview.
+  assert.equal(draft.hasFooter, false);
+  assert.match(draft.htmlBody, /Owner One/);
+  assert.match(draft.htmlBody, /Company One/);
+});

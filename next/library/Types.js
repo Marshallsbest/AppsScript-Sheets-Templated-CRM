@@ -549,6 +549,7 @@
  * @property {string} brand lead's brand
  * @property {string} key template key
  * @property {boolean} hasTemplate true when a linked template file supplied the body
+ * @property {boolean} [hasFooter] a designed footer is saved for the brand
  * @property {string} templateLink Drive link of the template file, '' when none
  */
 /**
