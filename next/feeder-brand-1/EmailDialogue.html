@@ -65,9 +65,13 @@ MS-CRM Email Templates / brand folder, and linked to the
 title selected above for that brand.</p>
 <div class="row">
 <div><label>Brand colour (dividers + button)</label>
-<input type="color" id="brandColor" value="#4a5568"></div>
+<input type="color" id="brandColor" value="#4a5568"
+ oninput="colourPreview()">
+<div id="brandColorPreview" style="margin-top:6px"></div></div>
 <div><label>Footer background colour</label>
-<input type="color" id="footerColor" value="#f3f0ea"></div>
+<input type="color" id="footerColor" value="#f3f0ea"
+ oninput="colourPreview()">
+<div id="footerColorPreview" style="margin-top:6px"></div></div>
 </div>
 <label><input type="checkbox" id="dividers" checked
  style="width:auto"> Brand-colour lines between sections</label>
@@ -113,6 +117,7 @@ a margin, image is full-bleed)</span></p>
 <p><b>Section 5 — footer signature</b></p>
 <label>Footer type</label>
 <select id="footerType">
+<option value="designed">Use my designed footer</option>
 <option value="text">Text signature</option>
 <option value="image">Signature image (full width)</option>
 </select>
@@ -356,4 +361,16 @@ function togglePicker(){
     p.style.display='none';};
    grid.appendChild(cell);});
  }).withFailureHandler(fail).apiListDriveImages();}
+
+function colourPreview(){
+ var brand=val('brandColor'),footer=val('footerColor');
+ document.getElementById('brandColorPreview').innerHTML=
+  '<hr style="border:0;border-top:4px solid '+brand+
+  ';margin:4px 0"><span class="hint">Selected: '+brand+
+  ' — divider lines and button will use this colour.</span>';
+ document.getElementById('footerColorPreview').innerHTML=
+  '<div style="background-color:'+footer+';padding:8px 12px;'+
+  'border:1px solid #ddd;border-radius:6px">Footer preview'+
+  '</div><span class="hint">Selected: '+footer+'</span>';}
+colourPreview();
 </script></body></html>

@@ -1,5 +1,5 @@
 'use strict';
-/** Working.js — one or more tests per function (50 functions). */
+/** Working.js — one or more tests per function (53 functions). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createEnv, loadLibrary, plain } = require('./helpers/harness');
@@ -1137,4 +1137,45 @@ test('listDriveImages lists Drive image files for the picker', () => {
   assert.match(imgs[0].url,
     /^https:\/\/drive\.google\.com\/file\/d\//);
   assert.match(imgs[0].thumbnail, /thumbnail\?id=/);
+});
+
+test('buildFooterHtml/saveFooterDesign/getFooterDesign + template marker', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  lib.setSetting('work1', 'USER_FULLNAME', 'Owner One');
+  const state = plain(lib.getFooterDesign('work1', ''));
+  assert.equal(state.brand, 'Brand 1');
+  assert.equal(state.design.name, 'Owner One');
+  assert.equal(state.hasFooter, false);
+  const design = { name: 'Owner One', title: 'Sales',
+    company: 'Company One', phone: '555-0199',
+    email: 'owner@example.com', website: 'https://example.com',
+    image: 'https://example.com/logo.jpg', layout: 'image-left',
+    backgroundColor: '#112233', textColor: '#ffffff',
+    brandColor: '#445566', brandLine: true };
+  assert.match(lib.buildFooterHtml(design),
+    /background-color:#112233;border-top:4px solid #445566/);
+  const res = plain(lib.saveFooterDesign('work1', 'Brand 1',
+    design));
+  assert.equal(res.ok, true);
+  const files = [...env.driveFiles.values()].filter((f) =>
+    f.name === 'Brand 1 Footer - Owner One.html');
+  assert.equal(files.length, 1);
+  assert.equal(plain(lib.getFooterDesign('work1', 'Brand 1'))
+    .hasFooter, true);
+  // Template referencing the designed footer picks it up live.
+  lib.createTemplateFromLayout('work1', 'Brand 1',
+    'Introduction', { titleEnabled: true, titleText: 'Hi',
+      footerType: 'designed' });
+  const draft = plain(lib.prepareEmail('work1', 'Brand 1',
+    'Introduction', { 'Company Name': 'Salon A',
+      Email: 'ada@example.com' }));
+  assert.match(draft.htmlBody, /Owner One/);
+  assert.match(draft.htmlBody, /background-color:#112233/);
+  // Footer edit propagates without touching the template.
+  design.phone = '555-9999';
+  lib.saveFooterDesign('work1', 'Brand 1', design);
+  const draft2 = plain(lib.prepareEmail('work1', 'Brand 1',
+    'Introduction', { 'Company Name': 'Salon A',
+      Email: 'ada@example.com' }));
+  assert.match(draft2.htmlBody, /555-9999/);
 });

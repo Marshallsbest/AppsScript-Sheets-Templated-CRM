@@ -1,5 +1,5 @@
 'use strict';
-/** Bound template scripts (Menu 72 + Sidebar 1 + WebApp 1 functions)
+/** Bound template scripts (Menu 75 + Sidebar 1 + WebApp 1 functions)
  * against a recording MSCRM stub and mocked Ui/HtmlService.
  * What this cannot cover off-sheet: real trigger firing, simple-
  * trigger auth limits, HTML dialogue rendering/client JS, and the
@@ -1308,4 +1308,20 @@ test('apiListDriveImages passes through', () => {
   ctx.apiListDriveImages();
   assert.deepEqual(plain(mscrm.calls).map((c) => c.method),
     ['listDriveImages']);
+});
+
+test('menuDesignFooter/apiFooterDesign/apiSaveFooterDesign', () => {
+  const { ctx, env, mscrm } = setup({
+    getFooterDesign: { brands: ['Brand 1'], brand: 'Brand 1',
+      design: {}, hasFooter: false },
+    saveFooterDesign: { ok: true, created: 1, existing: 0,
+      folder: 'MS-CRM Email Templates/Brand 1', link: 'x' },
+  });
+  ctx.menuDesignFooter();
+  assert.equal(env.dialogs[env.dialogs.length - 1].title,
+    'Design my email footer');
+  ctx.apiFooterDesign('Brand 1');
+  ctx.apiSaveFooterDesign('Brand 1', {});
+  assert.deepEqual(plain(mscrm.calls).map((c) => c.method), [
+    'getFooterDesign', 'saveFooterDesign']);
 });

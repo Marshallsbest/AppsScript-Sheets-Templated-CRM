@@ -424,6 +424,30 @@
  * @property {string} thumbnail thumbnail URL for the picker grid
  */
 /**
+ * A designed email footer/signature.
+ * @typedef {Object} FooterDesign
+ * @property {string} [name] salesperson name
+ * @property {string} [title] title/role
+ * @property {string} [company] company
+ * @property {string} [phone] phone
+ * @property {string} [email] email
+ * @property {string} [website] website
+ * @property {string} [image] logo/signature image URL or Drive link
+ * @property {string} [layout] image-left, image-top or text
+ * @property {string} [backgroundColor] footer background colour
+ * @property {string} [textColor] footer text colour
+ * @property {string} [brandColor] brand colour for the top line
+ * @property {boolean} [brandLine] brand-colour top line on
+ */
+/**
+ * Footer designer opening state.
+ * @typedef {Object} FooterDesignState
+ * @property {string[]} brands user brands
+ * @property {string} brand chosen brand
+ * @property {FooterDesign} design saved or prefilled design
+ * @property {boolean} hasFooter a footer is saved for the brand
+ */
+/**
  * Result of createEmailTemplateFiles.
  * @typedef {Object} TemplateFilesResult
  * @property {boolean} ok always true

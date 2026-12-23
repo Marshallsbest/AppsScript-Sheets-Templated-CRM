@@ -340,6 +340,7 @@ function buildMenu_(settings) {
     menu.addItem('Open calling sidebar', 'openSidebar')
       .addItem('Log call time', 'menuLogCallTime')
       .addItem('Send a brand email\u2026', 'openEmailDialogue')
+      .addItem('Design my email footer\u2026', 'menuDesignFooter')
       .addItem('Your details\u2026', 'openYourDetails')
       .addSeparator()
       .addItem('Show Getting Started page', 'openWelcome');
@@ -1179,6 +1180,36 @@ function menuLogCallTime() {
     'Call time logged' +
     (res.customerNumber ? ' for ' + res.customerNumber : '') +
     '.', 'MS-CRM', 5);
+}
+/**
+ * @function menuDesignFooter
+ * @description Menu action: opens the footer designer dialogue — design a reusable email footer/signature once per brand, referenced by templates so one change updates them all.
+ * @returns {void}
+ */
+function menuDesignFooter() {
+  var html = HtmlService.createTemplateFromFile('FooterDesigner')
+    .evaluate().setWidth(720).setHeight(760);
+  SpreadsheetApp.getUi().showModalDialog(html,
+    'Design my email footer');
+}
+/**
+ * @function apiFooterDesign
+ * @description Dialogue pass-through: footer designer opening state for a brand.
+ * @param {string} brand  brand name, blank for first brand
+ * @returns {FooterDesignState} library getFooterDesign result
+ */
+function apiFooterDesign(brand) {
+  return MSCRM.getFooterDesign(_ssId_(), brand);
+}
+/**
+ * @function apiSaveFooterDesign
+ * @description Dialogue pass-through: save the designed footer for a brand.
+ * @param {string} brand  brand name
+ * @param {FooterDesign} design  footer design fields
+ * @returns {TemplateFilesResult} library saveFooterDesign result
+ */
+function apiSaveFooterDesign(brand, design) {
+  return MSCRM.saveFooterDesign(_ssId_(), brand, design);
 }
 /**
  * @function menuCreateTemplateFiles

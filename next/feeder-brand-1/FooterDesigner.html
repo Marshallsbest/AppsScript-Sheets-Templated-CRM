@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><base target="_top">
+<style>
+body{font-family:Arial,Helvetica,sans-serif;color:#1c1b1f;
+margin:0;padding:20px;background:#f3f0ea}
+h2{font-size:17px;margin:0 0 4px}
+p{font-size:13px;line-height:1.5;color:#444}
+label{display:block;font-size:12px;font-weight:bold;margin:10px 0 4px}
+input,select{width:100%;box-sizing:border-box;padding:8px;
+border:1px solid #bbb;border-radius:6px;font-size:14px;background:#fff}
+input[type=color]{height:38px;padding:2px}
+.row{display:flex;gap:12px}.row>div{flex:1}
+.btns{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+button{padding:9px 16px;border-radius:6px;border:1px solid #4a5568;
+font-size:14px;cursor:pointer}
+.primary{background:#4a5568;color:#fff}
+.ghost{background:#fff;color:#4a5568}
+.hint{font-size:12px;color:#666;font-weight:normal}
+#msg{font-size:13px;margin-top:10px;white-space:pre-wrap}
+#previewWrap{margin-top:14px;border:1px solid #ccc;border-radius:8px;
+overflow:hidden;background:#fff}
+</style></head><body>
+<h2>Design my email footer</h2>
+<p>Design your footer/signature once per brand. Templates set to
+<b>Use my designed footer</b> reference this design, so changing it
+here updates every template that uses it. Drive images embed inline
+when the email sends.</p>
+<label>Brand</label><select id="brand" onchange="load()"></select>
+<div class="row">
+<div><label>Name</label><input id="name" oninput="preview()"></div>
+<div><label>Title / role</label><input id="title" oninput="preview()"></div>
+</div>
+<div class="row">
+<div><label>Company</label><input id="company" oninput="preview()"></div>
+<div><label>Phone</label><input id="phone" oninput="preview()"></div>
+</div>
+<div class="row">
+<div><label>Email</label><input id="email" oninput="preview()"></div>
+<div><label>Website</label><input id="website" oninput="preview()"></div>
+</div>
+<label>Logo / signature image
+<span class="hint">(web URL or Google Drive file link)</span></label>
+<input id="image" oninput="preview()">
+<div class="btns" style="justify-content:flex-start">
+<button class="ghost" onclick="togglePicker()">
+Pick an image from my Drive</button></div>
+<div id="picker" style="display:none">
+<div id="pickerGrid" style="display:flex;flex-wrap:wrap;gap:10px"></div>
+</div>
+<label>Layout</label>
+<select id="layout" onchange="preview()">
+<option value="image-left">Image left, text right</option>
+<option value="image-top">Image full width above text</option>
+<option value="text">Text only</option>
+</select>
+<div class="row">
+<div><label>Background colour</label>
+<input type="color" id="backgroundColor" value="#f3f0ea"
+ oninput="preview()"></div>
+<div><label>Text colour</label>
+<input type="color" id="textColor" value="#1c1b1f"
+ oninput="preview()"></div>
+<div><label>Brand colour (top line)</label>
+<input type="color" id="brandColor" value="#4a5568"
+ oninput="preview()"></div>
+</div>
+<label><input type="checkbox" id="brandLine" checked
+ style="width:auto" onchange="preview()">
+Brand-colour line across the top</label>
+<label>Preview</label>
+<div id="previewWrap"><table role="presentation" width="100%"
+cellpadding="0" cellspacing="0" border="0" id="preview"></table></div>
+<div class="btns">
+<button class="ghost" onclick="google.script.host.close()">Close</button>
+<button class="primary" onclick="save()">Save footer</button>
+</div>
+<div id="msg"></div>
+<script>
+function val(id){return document.getElementById(id).value.trim();}
+function esc(s){return String(s||'').replace(/&/g,'&amp;')
+ .replace(/</g,'&lt;').replace(/>/g,'&gt;')
+ .replace(/"/g,'&quot;');}
+function design(){return {
+ name:val('name'),title:val('title'),company:val('company'),
+ phone:val('phone'),email:val('email'),website:val('website'),
+ image:val('image'),layout:val('layout'),
+ backgroundColor:val('backgroundColor'),
+ textColor:val('textColor'),brandColor:val('brandColor'),
+ brandLine:document.getElementById('brandLine').checked};}
+function preview(){
+ var d=design();
+ var lines=[d.name?'<b>'+esc(d.name)+'</b>':'',esc(d.title),
+  esc(d.company),esc(d.phone),esc(d.email),
+  esc(d.website.replace(/^https?:\/\//,''))]
+  .filter(function(l){return l;}).join('<br>');
+ var text='<td valign="top" style="padding:24px 36px;'+
+  'font-family:Arial,Helvetica,sans-serif;color:'+d.textColor+
+  ';font-size:14px;line-height:1.6;">'+lines+'</td>';
+ var inner;
+ if(d.layout==='image-top'&&d.image){
+  inner='<tr><td style="padding:0;"><img src="'+esc(d.image)+
+   '" style="display:block;width:100%;"></td></tr><tr>'+text+'</tr>';
+ }else if(d.layout==='image-left'&&d.image){
+  inner='<tr><td width="180" valign="top" '+
+   'style="padding:24px 0 24px 36px;"><img src="'+esc(d.image)+
+   '" width="160" style="display:block;width:160px;"></td>'+
+   text+'</tr>';
+ }else{inner='<tr>'+text+'</tr>';}
+ document.getElementById('preview').innerHTML=
+  '<tr><td style="padding:0;background-color:'+d.backgroundColor+
+  (d.brandLine?';border-top:4px solid '+d.brandColor:'')+
+  ';"><table role="presentation" width="100%" cellpadding="0" '+
+  'cellspacing="0" border="0">'+inner+'</table></td></tr>';}
+function load(){
+ google.script.run.withSuccessHandler(function(state){
+  var sel=document.getElementById('brand');
+  sel.innerHTML='';
+  state.brands.forEach(function(b){
+   var o=document.createElement('option');o.value=b;o.text=b;
+   sel.appendChild(o);});
+  sel.value=state.brand;
+  var d=state.design;
+  ['name','title','company','phone','email','website','image',
+   'layout','backgroundColor','textColor','brandColor']
+   .forEach(function(id){
+    if(d[id]!=null)document.getElementById(id).value=d[id];});
+  document.getElementById('brandLine').checked=!!d.brandLine;
+  document.getElementById('msg').textContent=state.hasFooter
+   ?'Saved footer loaded for '+state.brand+
+    '. Edit and save to update every template using it.'
+   :'No footer saved for '+state.brand+
+    ' yet — prefilled from Your details.';
+  preview();
+ }).withFailureHandler(fail).apiFooterDesign(val('brand'));}
+function save(){
+ document.getElementById('msg').textContent='Saving footer…';
+ google.script.run.withSuccessHandler(function(r){
+  document.getElementById('msg').textContent=
+   'Footer saved in Drive '+r.folder+
+   '. Templates set to "Use my designed footer" now use it.';
+ }).withFailureHandler(fail)
+  .apiSaveFooterDesign(val('brand'),design());}
+function togglePicker(){
+ var p=document.getElementById('picker');
+ if(p.style.display!=='none'){p.style.display='none';return;}
+ p.style.display='block';
+ var grid=document.getElementById('pickerGrid');
+ grid.innerHTML='Loading your Drive images…';
+ google.script.run.withSuccessHandler(function(imgs){
+  grid.innerHTML='';
+  if(!imgs.length){grid.textContent='No images found in Drive.';
+   return;}
+  imgs.forEach(function(im){
+   var cell=document.createElement('div');
+   cell.style.cssText='width:110px;cursor:pointer;text-align:center';
+   var img=document.createElement('img');img.src=im.thumbnail;
+   img.style.cssText='width:110px;height:80px;object-fit:cover;'+
+    'border:1px solid #ddd;border-radius:6px';
+   var name=document.createElement('div');name.textContent=im.name;
+   name.style.cssText='font-size:11px;word-break:break-all';
+   cell.appendChild(img);cell.appendChild(name);
+   cell.onclick=function(){
+    document.getElementById('image').value=im.url;
+    p.style.display='none';preview();};
+   grid.appendChild(cell);});
+ }).withFailureHandler(fail).apiListDriveImages();}
+function fail(e){document.getElementById('msg').textContent=
+ 'Something went wrong: '+(e&&e.message?e.message:e);}
+load();
+</script></body></html>

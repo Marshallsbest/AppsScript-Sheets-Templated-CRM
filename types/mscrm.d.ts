@@ -31,6 +31,9 @@ declare const MSCRM: {
   createTemplateFromLayout: typeof createTemplateFromLayout;
   getTemplateImages: typeof getTemplateImages;
   listDriveImages: typeof listDriveImages;
+  buildFooterHtml: typeof buildFooterHtml;
+  saveFooterDesign: typeof saveFooterDesign;
+  getFooterDesign: typeof getFooterDesign;
   removeTemplateImage: typeof removeTemplateImage;
   listAliases: typeof listAliases;
   prepareEmail: typeof prepareEmail;

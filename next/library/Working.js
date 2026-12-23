@@ -1091,7 +1091,11 @@ function buildTemplateHtml(brand, title, layout) {
       '</a></td></tr>');
   }
   rows.push(divider);
-  if (layout.footerType === 'image') {
+  if (layout.footerType === 'designed') {
+    // Reference, not a copy: prepareEmail swaps in the current
+    // designed footer, so one footer change updates all templates.
+    rows.push('<!--MSCRM_FOOTER:' + _escapeHtml_(brand) + '-->');
+  } else if (layout.footerType === 'image') {
     rows.push('<tr><td style="padding:0;background-color:' +
       _escapeHtml_(footerColor) + ';"><img src="' +
       _escapeHtml_(_norm_(layout.footerImage)) +
@@ -1233,6 +1237,125 @@ function removeTemplateImage(spreadsheetId, brand, key, src) {
     new RegExp('<img[^>]+src="' + escaped + '"[^>]*>', 'gi'), '');
   file.setContent(cleaned);
   return { ok: true };
+}
+
+/* -------- Footer designer (Luke, Dec 23) -------- */
+/**
+ * @function buildFooterHtml
+ * @description Builds a reusable email footer/signature block from a footer design: image-left, image-top (full width) or text-only layout, background and text colours, optional brand-colour top line. Templates reference the saved footer by marker, so one design change updates every template using it.
+ * @param {FooterDesign} design  footer design fields
+ * @returns {string} footer table-row HTML
+ */
+function buildFooterHtml(design) {
+  design = design || {};
+  var bg = _norm_(design.backgroundColor) || '#f3f0ea';
+  var fg = _norm_(design.textColor) || '#1c1b1f';
+  var brand = _norm_(design.brandColor) || '#4a5568';
+  var lines = [
+    _norm_(design.name) ? '<b>' + _escapeHtml_(_norm_(design.name)) +
+      '</b>' : '',
+    _escapeHtml_(_norm_(design.title)),
+    _escapeHtml_(_norm_(design.company)),
+    _escapeHtml_(_norm_(design.phone)),
+    _norm_(design.email) ? '<a href="mailto:' +
+      _escapeHtml_(_norm_(design.email)) + '" style="color:' +
+      _escapeHtml_(fg) + ';">' + _escapeHtml_(_norm_(design.email)) +
+      '</a>' : '',
+    _norm_(design.website) ? '<a href="' +
+      _escapeHtml_(_norm_(design.website)) + '" style="color:' +
+      _escapeHtml_(fg) + ';">' +
+      _escapeHtml_(_norm_(design.website).replace(/^https?:\/\//, '')) +
+      '</a>' : '',
+  ].filter(function (l) { return l; }).join('<br>');
+  var textCell = '<td valign="top" style="padding:24px 36px;' +
+    'font-family:Arial,Helvetica,sans-serif;color:' +
+    _escapeHtml_(fg) + ';font-size:14px;line-height:1.6;">' +
+    lines + '</td>';
+  var topLine = design.brandLine
+    ? 'border-top:4px solid ' + _escapeHtml_(brand) + ';' : '';
+  var inner;
+  if (design.layout === 'image-top' && _norm_(design.image)) {
+    inner = '<tr><td style="padding:0;"><img src="' +
+      _escapeHtml_(_norm_(design.image)) + '" alt="" width="640" ' +
+      'style="display:block;width:100%;"></td></tr>' +
+      '<tr>' + textCell + '</tr>';
+  } else if (design.layout === 'image-left' &&
+      _norm_(design.image)) {
+    inner = '<tr><td width="180" valign="top" ' +
+      'style="padding:24px 0 24px 36px;"><img src="' +
+      _escapeHtml_(_norm_(design.image)) + '" alt="" width="160" ' +
+      'style="display:block;width:160px;"></td>' +
+      textCell + '</tr>';
+  } else {
+    inner = '<tr>' + textCell + '</tr>';
+  }
+  return '<tr><td style="padding:0;background-color:' +
+    _escapeHtml_(bg) + ';' + topLine + '">' +
+    '<table role="presentation" width="100%" cellpadding="0" ' +
+    'cellspacing="0" border="0">' + inner +
+    '</table></td></tr>';
+}
+
+/**
+ * @function saveFooterDesign
+ * @description Saves a designed footer for a brand: "<Brand> Footer - <Name>.html" in Drive MS-CRM Email Templates/<Brand>/, its link and design JSON remembered in Settings so the designer reopens as left and templates using the footer marker pick up changes (Luke, Dec 23).
+ * @param {string} spreadsheetId  ID of the working spreadsheet (from the bound wrapper)
+ * @param {string} brand  brand name
+ * @param {FooterDesign} design  footer design fields
+ * @returns {TemplateFilesResult} { ok, created, existing, folder, link }
+ */
+function saveFooterDesign(spreadsheetId, brand, design) {
+  var root = _driveFolder_('MS-CRM Email Templates');
+  var folder = _driveFolder_(brand, root);
+  var fileName = brand + ' Footer - ' +
+    (_norm_(design.name) || 'Salesperson') + '.html';
+  var content = buildFooterHtml(design);
+  var found = folder.getFilesByName(fileName);
+  var file;
+  if (found.hasNext()) {
+    file = found.next();
+    file.setContent(content);
+  } else {
+    file = folder.createFile(fileName, content, MimeType.HTML);
+  }
+  var key = _key_(brand).replace(/[^A-Z0-9]+/g, '_');
+  setSetting(spreadsheetId, 'FOOTER_' + key, file.getUrl());
+  setSetting(spreadsheetId, 'FOOTER_DESIGN_' + key,
+    JSON.stringify(design));
+  return { ok: true, created: 1, existing: 0,
+           folder: 'MS-CRM Email Templates/' + brand,
+           link: file.getUrl() };
+}
+
+/**
+ * @function getFooterDesign
+ * @description Opens the footer designer state for a brand: saved design when one exists, otherwise prefilled from Your details (name, phone, email, company).
+ * @param {string} spreadsheetId  ID of the working spreadsheet (from the bound wrapper)
+ * @param {string} brand  brand name
+ * @returns {FooterDesignState} { brands, brand, design, hasFooter }
+ */
+function getFooterDesign(spreadsheetId, brand) {
+  var brands = getBrands(spreadsheetId);
+  var chosen = _norm_(brand) || brands[0] || '';
+  var key = _key_(chosen).replace(/[^A-Z0-9]+/g, '_');
+  var saved = getSetting(spreadsheetId, 'FOOTER_DESIGN_' + key);
+  /** @type {FooterDesign} */
+  var design;
+  if (saved) {
+    try { design = JSON.parse(saved); } catch (e) { design = {}; }
+  } else {
+    design = {
+      name: getSetting(spreadsheetId, 'USER_FULLNAME'),
+      title: '', company: getSetting(spreadsheetId, 'USER_COMPANY'),
+      phone: getSetting(spreadsheetId, 'USER_MOBILE'),
+      email: getSetting(spreadsheetId, 'USER_EMAIL'),
+      website: '', image: '', layout: 'image-left',
+      backgroundColor: '#f3f0ea', textColor: '#1c1b1f',
+      brandColor: '#4a5568', brandLine: true,
+    };
+  }
+  return { brands: brands, brand: chosen, design: design,
+           hasFooter: !!getSetting(spreadsheetId, 'FOOTER_' + key) };
 }
 
 /* -------- Email: per-brand template + alias -------- */
@@ -1443,6 +1566,20 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
       '[SENDER_EMAIL].</p>' +
       '<p>[SENDER_NAME]<br>[COMPANY_NAME]<br>[COMPANY_PHONE]</p>';
   }
+  // Designed-footer marker: swap in the current saved footer
+  // for this brand, so footer edits reach every template.
+  body = body.replace(/<!--MSCRM_FOOTER:([^>]+)-->/g,
+    function (m, footerBrand) {
+      var fkey = _key_(footerBrand).replace(/[^A-Z0-9]+/g, '_');
+      var link = settings['FOOTER_' + fkey] || '';
+      var fid = (link.match(/\/file\/d\/([-\w]+)/) || [])[1] ||
+        (link.split('/').pop() || '');
+      if (!fid) return '';
+      try {
+        return DriveApp.getFileById(fid).getBlob()
+          .getDataAsString();
+      } catch (e) { return ''; }
+    });
   var html = _fillPlaceholders_(body, values);
   var at = _emailInsertPoint_(html);
   var headerHtml = html.slice(0, at);
