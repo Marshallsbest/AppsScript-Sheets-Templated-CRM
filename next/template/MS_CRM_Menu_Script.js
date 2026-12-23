@@ -513,6 +513,15 @@ function onEditInstallable(e) {
         SpreadsheetApp.getActiveSpreadsheet().toast(
           'Call time logged.', 'MS-CRM', 5);
       }
+      if (dashRes && dashRes.infoSelected) {
+        // A trigger cannot open a dialogue; point at the menu
+        // item, which opens the editor already loaded with
+        // this template and lead (Luke, Dec 23).
+        SpreadsheetApp.getActiveSpreadsheet().toast(
+          dashRes.infoSelected + ' selected. Open CRM Menu ' +
+          '\u2192 Send a brand email\u2026 for the email ' +
+          'editor.', 'MS-CRM', 8);
+      }
       return;
     }
     var res = MSCRM.handleBrandPageEdit(_ssId_(),
@@ -1028,6 +1037,22 @@ function apiPrepareEmail(brand, key, lead, opts) {
  */
 function apiSendEmail(brand, key, lead, token, opts) {
   return MSCRM.sendEmail(_ssId_(), brand, key, lead, token, opts);
+}
+/**
+ * @function apiEmailDialogueState
+ * @description Dialogue pass-through: email editor opening state (brands, template keys, loaded lead, dashboard-selected template, template file links).
+ * @returns {EmailDialogueState} library getEmailDialogueState result
+ */
+function apiEmailDialogueState() {
+  return MSCRM.getEmailDialogueState(_ssId_());
+}
+/**
+ * @function apiCreateTemplateFiles
+ * @description Dialogue pass-through: create any missing email template starter files and link them in Settings.
+ * @returns {TemplateFilesResult} library createEmailTemplateFiles result
+ */
+function apiCreateTemplateFiles() {
+  return MSCRM.createEmailTemplateFiles(_ssId_());
 }
 /**
  * @function apiListAliases

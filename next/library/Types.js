@@ -234,6 +234,7 @@
  * @typedef {Object} OkResult
  * @property {boolean} ok
  * @property {boolean} [loggedCallTime] set when the edit was the Log call time tick
+ * @property {string} [infoSelected] template chosen in Info to be sent
  */
 
 /* ---- Feeder: field map, compile, status ---- */
@@ -467,6 +468,7 @@
  * @property {string} [editedText] replacement body text
  * @property {string} [addedText] text inserted after the header
  * @property {string} [subject] subject override
+ * @property {string} [imageUrl] image inserted after the header for this send
  */
 /**
  * A prepared per-brand template email, placeholders filled,
@@ -480,6 +482,19 @@
  * @property {string} editableText body text below the header, for editing
  * @property {string} brand lead's brand
  * @property {string} key template key
+ * @property {boolean} hasTemplate true when a linked template file supplied the body
+ * @property {string} templateLink Drive link of the template file, '' when none
+ */
+/**
+ * Email dialogue opening state: brands, template keys, the
+ * loaded lead, the template selected on the dashboard, and
+ * which brand/template pairs already have a linked file.
+ * @typedef {Object} EmailDialogueState
+ * @property {string[]} brands owner brands
+ * @property {string[]} templateKeys template categories
+ * @property {LeadRecord|null} lead first queued lead, or null
+ * @property {string} selectedKey dashboard Info to be sent value
+ * @property {Object.<string, string>} templateLinks brand|key to Drive link
  */
 /**
  * Result of sendEmail; duplicate marks a send blocked by the

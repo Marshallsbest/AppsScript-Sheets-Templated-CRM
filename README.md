@@ -49,7 +49,13 @@ page per brand in the settings list.
   placeholder brand image, placeholders listed), linked in
   Settings Template Links. Existing files/links never
   overwritten; CRM Menu -> Maintenance -> Create email
-  template files... covers existing sheets/new brands.
+  template files... covers existing sheets/new brands. The
+  email editor opens already loaded (queued lead + dashboard
+  Info to be sent template); choosing a brand/template reloads
+  it immediately, a missing template file prompts creating the
+  starter file, an image address can be added per send, and
+  selecting Info to be sent on the dashboard toasts the menu
+  path to the editor.
 - Saving a call outcome writes one surgical row to the master
   CRM sheet (matched by Customer Number + Brand), stamps notes
   and Last Contacted, and books the follow-up at the next free

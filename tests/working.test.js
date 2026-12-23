@@ -1,5 +1,5 @@
 'use strict';
-/** Working.js — one or more tests per function (41 functions). */
+/** Working.js — one or more tests per function (42 functions). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createEnv, loadLibrary, plain } = require('./helpers/harness');
@@ -964,4 +964,37 @@ test('handleDashboardFormEdit log tick accepts TRUE string (trigger form)', () =
     'tick-box clears itself once time is logged');
   assert.equal(typeof env.cell('work1', 'Action Dashboard', 'A5')
     .getTime, 'function');
+});
+
+test('getEmailDialogueState opens editor loaded; missing template flagged', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  env.write('work1', 'Action Dashboard', 41, 1, [[
+    'BRAN-1001', 'Brand 1', 'Salon A', 'Ada', '5550100',
+    'ada@example.com', 'Meta Leads']]);
+  lib.getQueue('work1');
+  env.sheet('work1', 'Action Dashboard').getRange(5, 2)
+    .setValue('Pricing');
+  const st = plain(lib.getEmailDialogueState('work1'));
+  assert.deepEqual(st.brands, ['Brand 1']);
+  assert.equal(st.templateKeys.length, 15);
+  assert.equal(st.selectedKey, 'Pricing');
+  assert.equal(st.lead['Company Name'], 'Salon A');
+  // Setup created starter files, so Pricing is linked.
+  assert.match(st.templateLinks['Brand 1|Pricing'],
+    /^https:\/\/drive\.example\.com\//);
+  const draft = plain(lib.prepareEmail('work1', 'Brand 1',
+    'Pricing', st.lead,
+    { imageUrl: 'https://example.com/pic.jpg' }));
+  assert.equal(draft.hasTemplate, true);
+  assert.ok(draft.htmlBody.includes(
+    '<img src="https://example.com/pic.jpg"'));
+  // Unknown brand/category: no template, editor prompts create.
+  const bare = plain(lib.prepareEmail('work1', 'Brand 9',
+    'Introduction', st.lead));
+  assert.equal(bare.hasTemplate, false);
+  assert.equal(bare.templateLink, '');
+  // Dashboard Info selection reports itself for the toast.
+  assert.deepEqual(plain(lib.handleDashboardFormEdit(
+    'work1', 5, 2, 'Introduction')),
+    { ok: true, infoSelected: 'Introduction' });
 });

@@ -570,6 +570,9 @@ function handleDashboardFormEdit(spreadsheetId, row, col, value) {
   var headers = _ensureHeaders_(q.data, [recordField]);
   q.data.getRange(target + 2, headers.indexOf(recordField) + 1)
     .setValue(value);
+  if (field === 'Info to be sent' && _norm_(value)) {
+    return { ok: true, infoSelected: _norm_(value) };
+  }
   var displayIdx = QUEUE_DISPLAY_HEADERS.indexOf(recordField);
   if (displayIdx >= 0 && q.qRow + 1 + target <= 50) {
     q.dash.getRange(q.qRow + 1 + target, displayIdx + 1)
@@ -1197,7 +1200,12 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
     bodyHtml = _wrapInsertedText_(opts.editedText, headerHtml) +
       _closeOpenEmailTags_(headerHtml);
   }
-  var finalHtml = headerHtml +
+  var imageHtml = _norm_(opts.imageUrl)
+    ? '<p style="margin:0 0 1em;"><img src="' +
+      _norm_(opts.imageUrl).replace(/"/g, '&quot;') +
+      '" alt="" style="max-width:100%;display:block;"></p>'
+    : '';
+  var finalHtml = headerHtml + imageHtml +
     _wrapInsertedText_(opts.addedText, headerHtml) + bodyHtml;
   return {
     to: /** @type {string} */ (lead['Email'] || ''),
@@ -1207,7 +1215,43 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
     htmlBody: finalHtml,
     textBody: _htmlToText_(finalHtml),
     editableText: editableText,
-    brand: brand, key: key
+    brand: brand, key: key,
+    hasTemplate: !!_norm_(row.link),
+    templateLink: _norm_(row.link)
+  };
+}
+/**
+ * @function getEmailDialogueState
+ * @description Opening state for the email editor dialogue (Luke, Dec 23: selecting a template must bring up the editor): brands, template keys, the first queued lead, the template chosen in the dashboard Info to be sent field, and which brand/template pairs have a linked template file — so the dialogue opens already loaded, and a missing template prompts creating the starter file instead of doing nothing.
+ * @param {string} spreadsheetId  ID of the working spreadsheet (from the bound wrapper)
+ * @returns {EmailDialogueState} dialogue opening state
+ */
+function getEmailDialogueState(spreadsheetId) {
+  var ss = _ss_(spreadsheetId);
+  var q = getQueue(spreadsheetId);
+  var cells = _formValueCells_(ss);
+  var selectedKey = '';
+  if (cells['Info to be sent']) {
+    var dash = _ensureSheet_(ss, 'Action Dashboard');
+    selectedKey = _norm_(dash.getRange(
+      cells['Info to be sent'].row,
+      cells['Info to be sent'].col).getValue());
+  }
+  /** @type {Object.<string, string>} */
+  var links = {};
+  q.brands.forEach(function (brand) {
+    TEMPLATE_KEYS.forEach(function (key) {
+      var row = templateRowFor(spreadsheetId, brand, key);
+      links[brand + '|' + key] = row ? _norm_(row.link) : '';
+    });
+  });
+  return {
+    brands: q.brands,
+    templateKeys: TEMPLATE_KEYS.slice(),
+    lead: q.items.length ? q.items[0] : null,
+    selectedKey: TEMPLATE_KEYS.indexOf(selectedKey) >= 0
+      ? selectedKey : 'Introduction',
+    templateLinks: links
   };
 }
 /**

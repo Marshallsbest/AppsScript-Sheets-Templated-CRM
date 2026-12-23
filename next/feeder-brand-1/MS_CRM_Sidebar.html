@@ -68,6 +68,8 @@ function save(){
    notes:document.getElementById('notes').value,
    dashboardRow:current.dashboardRow});
 }
+document.getElementById('templateKey')
+ .addEventListener('change',function(){if(current)prepare();});
 function prepare(){
  google.script.run.withSuccessHandler(function(d){
   var p=document.getElementById('preview');p.style.display='block';

@@ -26,6 +26,7 @@ declare const MSCRM: {
   handleDashboardFormEdit: typeof handleDashboardFormEdit;
   logCallTime: typeof logCallTime;
   createEmailTemplateFiles: typeof createEmailTemplateFiles;
+  getEmailDialogueState: typeof getEmailDialogueState;
   listAliases: typeof listAliases;
   prepareEmail: typeof prepareEmail;
   prepareFeeder: typeof prepareFeeder;

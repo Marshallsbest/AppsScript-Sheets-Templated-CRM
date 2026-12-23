@@ -5,7 +5,7 @@ h2{margin:0 0 8px;font-size:17px}p{margin:0 0 12px}
 .ex{background:#f3f0ea;border-radius:9px;padding:10px 13px;font-size:13px;margin:0 0 14px}
 .ex b{color:#4a5568}label{display:block;font-weight:600;margin:12px 0 5px}
 .hint{font-weight:400;color:#5f5a52;font-size:12.5px}
-input,textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid #c9c4bb;border-radius:8px;font-size:14px;font-family:inherit}
+input,textarea,select{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid #c9c4bb;border-radius:8px;font-size:14px;font-family:inherit}
 textarea{line-height:1.55;resize:vertical}
 .row{display:flex;gap:12px}.row>div{flex:1}
 .btns{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
@@ -30,11 +30,23 @@ template, add “Great speaking with you this morning” in the
 add-text box, and it appears right under the header image in
 the preview, above the template wording.</div>
 
-<p><span class="step">1.</span> Choose the lead and template</p>
+<p><span class="step">1.</span> Choose the lead and template
+<span class="hint">(the editor loads itself — pick a template
+and it appears below)</span></p>
 <div class="row">
-<div><label>Brand</label><input id="brand" placeholder="e.g. Brand One"></div>
-<div><label>Template</label><input id="key" value="Introduction"></div>
+<div><label>Brand</label><select id="brand"></select></div>
+<div><label>Template</label><select id="key"></select></div>
 </div>
+<div id="noTemplate" class="ex" style="display:none">
+<b>No template file yet for this brand and category.</b>
+Create the starter template file (standard structure, lorem
+ipsum, placeholder brand image) in Drive, then edit its
+wording and images there — or add an image below for this
+send. The editor still works with the built-in wording
+meanwhile.
+<div class="btns" style="justify-content:flex-start">
+<button class="primary" onclick="createTemplate()">
+Create starter template file</button></div></div>
 <div class="row">
 <div><label>Lead email</label><input id="email" placeholder="name@salon.example"></div>
 <div><label>Salon / company name</label><input id="company"></div>
@@ -46,6 +58,11 @@ the preview, above the template wording.</div>
 <div id="meta"></div>
 <label>Subject <span class="hint">(edit for this send if you like)</span></label>
 <input id="subject">
+<label>Add an image <span class="hint">(optional — paste an
+image address; it appears under the header in this send.
+For a permanent template image, edit the template file in
+Drive)</span></label>
+<input id="imageUrl" placeholder="https://example.com/image.jpg">
 <label>Add text after the header
 <span class="hint">(optional — placed under the main header
 image / intro header, above the template wording)</span></label>
@@ -72,7 +89,8 @@ function val(id){return document.getElementById(id).value;}
 function lead(){return {'Email':val('email'),
  'Company Name':val('company')};}
 function opts(){return {subject:val('subject'),
- addedText:val('added'), editedText:val('edited')};}
+ addedText:val('added'), editedText:val('edited'),
+ imageUrl:val('imageUrl')};}
 function fail(e){document.getElementById('msg').textContent=
  (e&&e.message?e.message:JSON.stringify(e));}
 function load(){
@@ -91,6 +109,12 @@ function load(){
   document.getElementById('edited').value=d.editableText;
   document.getElementById('sendBtn').disabled=false;
   document.getElementById('msg').textContent='';
+  document.getElementById('noTemplate').style.display=
+   d.hasTemplate?'none':'block';
+  if(d.hasTemplate&&d.templateLink){
+   document.getElementById('meta').innerHTML+=
+    ' &nbsp; <a href="'+d.templateLink+'" target="_blank">'+
+    'Open template file in Drive</a>';}
   preview();
  }).withFailureHandler(fail)
   .apiPrepareEmail(val('brand'),val('key'),lead());
@@ -110,7 +134,7 @@ function queuePreview(){
  clearTimeout(previewTimer);
  previewTimer=setTimeout(preview,800);
 }
-['subject','added','edited'].forEach(function(id){
+['subject','added','edited','imageUrl'].forEach(function(id){
  document.getElementById(id)
   .addEventListener('input',queuePreview);
 });
@@ -126,4 +150,33 @@ function send(){
   document.getElementById('sendBtn').disabled=false;fail(e);
  }).apiSendEmail(val('brand'),val('key'),lead(),sendToken,opts());
 }
+function fillSelect(id,vals,selected){
+ var el=document.getElementById(id);el.innerHTML='';
+ vals.forEach(function(v){var o=document.createElement('option');
+  o.value=v;o.textContent=v;el.appendChild(o);});
+ if(selected)el.value=selected;}
+function createTemplate(){
+ document.getElementById('msg').textContent=
+  'Creating starter template files…';
+ google.script.run.withSuccessHandler(function(r){
+  document.getElementById('msg').textContent=
+   'Created '+r.created+' template file(s) in Drive folder "'+
+   r.folder+'". Reloading the editor…';
+  load();
+ }).withFailureHandler(fail).apiCreateTemplateFiles();}
+['brand','key'].forEach(function(id){
+ document.getElementById(id).addEventListener('change',load);});
+// Open already loaded: queued lead + dashboard-selected template.
+google.script.run.withSuccessHandler(function(st){
+ fillSelect('brand',st.brands,
+  st.lead?st.lead['Brand']:(st.brands[0]||''));
+ fillSelect('key',st.templateKeys,st.selectedKey);
+ if(st.lead){
+  document.getElementById('email').value=st.lead['Email']||'';
+  document.getElementById('company').value=
+   st.lead['Company Name']||st.lead['Customer Name']||'';}
+ load();
+}).withFailureHandler(function(e){
+ fillSelect('key',['Introduction'],'Introduction');fail(e);
+}).apiEmailDialogueState();
 </script></body></html>
