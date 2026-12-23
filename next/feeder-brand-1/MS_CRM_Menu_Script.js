@@ -1088,6 +1088,14 @@ function apiRemoveTemplateImage(brand, key, src) {
   return MSCRM.removeTemplateImage(_ssId_(), brand, key, src);
 }
 /**
+ * @function apiListDriveImages
+ * @description Dialogue pass-through: Drive images for the template image picker.
+ * @returns {DriveImage[]} library listDriveImages result
+ */
+function apiListDriveImages() {
+  return MSCRM.listDriveImages();
+}
+/**
  * @function apiListAliases
  * @description Dialogue pass-through: Gmail Send-mail-as aliases on the account.
  * @returns {string[]} alias email addresses

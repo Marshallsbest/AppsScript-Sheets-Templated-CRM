@@ -416,6 +416,14 @@
  * @property {boolean} [dividers] brand-colour lines between sections
  */
 /**
+ * One Drive image offered by the template image picker.
+ * @typedef {Object} DriveImage
+ * @property {string} id Drive file ID
+ * @property {string} name file name
+ * @property {string} url Drive file link for template fields
+ * @property {string} thumbnail thumbnail URL for the picker grid
+ */
+/**
  * Result of createEmailTemplateFiles.
  * @typedef {Object} TemplateFilesResult
  * @property {boolean} ok always true

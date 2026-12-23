@@ -1529,8 +1529,67 @@ function senderForBrand(spreadsheetId, brand) {
   return Session.getActiveUser().getEmail();
 }
 /**
+ * @function listDriveImages
+ * @description Lists image files from the user's Drive (newest first, capped) for the template dialogue's Drive image picker (Luke, Dec 23): picking one fills the image field with its Drive link, which sendEmail embeds inline.
+ * @param {number} [limit]  maximum images to return, default 60
+ * @returns {DriveImage[]} { id, name, url, thumbnail }
+ */
+function listDriveImages(limit) {
+  var cap = limit || 60;
+  /** @type {DriveImage[]} */
+  var out = [];
+  var types = [MimeType.JPEG, MimeType.PNG, MimeType.GIF];
+  for (var t = 0; t < types.length && out.length < cap; t++) {
+    var files = DriveApp.getFilesByType(types[t]);
+    while (files.hasNext() && out.length < cap) {
+      var f = files.next();
+      out.push({
+        id: f.getId(),
+        name: f.getName(),
+        url: 'https://drive.google.com/file/d/' + f.getId() +
+          '/view',
+        thumbnail: 'https://drive.google.com/thumbnail?id=' +
+          f.getId() + '&sz=w200',
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * @function _inlineDriveImages_
+ * @description Converts Drive-hosted template images to Gmail inline (cid:) attachments at send time (Gemini's DriveApp inlineImages pattern, brought in by Luke Dec 23): any img src that is a Google Drive file link, a Drive ?id= link, or a bare Drive file ID is fetched with DriveApp and embedded, so the file needs no public sharing and recipients see it in the body. Ordinary web image URLs are left as hosted links.
+ * @param {string} html  prepared email HTML
+ * @returns {{html: string, inlineImages: Object.<string, GoogleAppsScript.Base.Blob>}} rewritten HTML and inline image blobs by cid name
+ */
+function _inlineDriveImages_(html) {
+  /** @type {Object.<string, GoogleAppsScript.Base.Blob>} */
+  var inlineImages = {};
+  var count = 0;
+  var out = String(html || '').replace(
+    /<img([^>]*?)src="([^"]+)"([^>]*)>/gi,
+    function (tag, before, src, after) {
+      var id = (src.match(/drive\.google\.com\/file\/d\/([-\w]+)/) ||
+        src.match(/drive\.google\.com\/[^"]*[?&]id=([-\w]+)/) ||
+        src.match(/^([-\w]{25,})$/ ) || [])[1];
+      if (!id) return tag;
+      try {
+        var blob = DriveApp.getFileById(id).getBlob();
+        count++;
+        var cid = 'mscrmImage' + count;
+        inlineImages[cid] = blob;
+        return '<img' + before + 'src="cid:' + cid + '"' +
+          after + '>';
+      } catch (e) {
+        return tag;
+      }
+    });
+  return { html: out, inlineImages: inlineImages };
+}
+
+/**
  * @function sendEmail
- * @description Sends a prepared per-brand template email via Gmail (alias From when verified), blocking duplicate sends by send token.
+ * @description Sends a prepared per-brand template email via Gmail (alias From when verified), embedding Drive-hosted template images inline (cid:), blocking duplicate sends by send token.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @param {string} brand  brand name
  * @param {string} key  template key
@@ -1548,9 +1607,13 @@ function sendEmail(spreadsheetId, brand, key, lead, sendToken, opts) {
   }
   var draft = prepareEmail(spreadsheetId, brand, key, lead, opts);
   if (!draft.to) return { ok: false, message: 'Lead has no email.' };
+  var inlined = _inlineDriveImages_(draft.htmlBody);
   /** @type {GoogleAppsScript.Gmail.GmailAdvancedOptions} */
-  var options = { htmlBody: draft.htmlBody,
+  var options = { htmlBody: inlined.html,
                   name: getSetting(spreadsheetId, 'USER_FULLNAME') };
+  if (Object.keys(inlined.inlineImages).length) {
+    options.inlineImages = inlined.inlineImages;
+  }
   var aliases = GmailApp.getAliases();
   if (aliases.map(_key_).indexOf(_key_(draft.from)) >= 0) {
     options.from = draft.from;

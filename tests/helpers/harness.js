@@ -744,7 +744,7 @@ function createEnv(opts) {
         };
       },
     },
-    MimeType: { HTML: 'text/html' },
+    MimeType: { HTML: 'text/html', JPEG: 'image/jpeg', PNG: 'image/png', GIF: 'image/gif' },
     DriveApp: {
       _folder(path) {
         if (!env.driveFolders.has(path)) {
@@ -786,6 +786,14 @@ function createEnv(opts) {
           next: () => items.shift() };
       },
       createFolder(name) { return this._folder(name); },
+      getFilesByType(type) {
+        const list = [...env.driveFiles.entries()]
+          .filter(([, f]) => f.mime === type)
+          .map(([id, f]) => env._driveFile(id, f));
+        let i = 0;
+        return { hasNext: () => i < list.length,
+                 next: () => list[i++] };
+      },
       getFileById(id) {
         const file = env.driveFiles.get(id);
         const ss = env.spreadsheets.get(id);

@@ -1,5 +1,5 @@
 'use strict';
-/** Working.js — one or more tests per function (48 functions). */
+/** Working.js — one or more tests per function (50 functions). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createEnv, loadLibrary, plain } = require('./helpers/harness');
@@ -1091,4 +1091,50 @@ test('createTemplateFromLayout/_templateFile_/getTemplateImages/removeTemplateIm
       Email: 'ada@example.com' }));
   assert.equal(draft.hasTemplate, true);
   assert.match(draft.htmlBody, /Hello/);
+});
+
+test('_inlineDriveImages_ embeds Drive images as cid, leaves web URLs', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  const folder = lib._driveFolder_('MS-CRM Email Templates');
+  const sig = folder.createFile('sig.jpg', 'JPEGDATA',
+    'image/jpeg');
+  const html = '<img src="https://drive.google.com/file/d/' +
+    sig.getId() + '/view?usp=sharing">' +
+    '<img src="https://example.com/web.jpg">';
+  const out = lib._inlineDriveImages_(html);
+  assert.match(out.html, /src="cid:mscrmImage1"/);
+  assert.match(out.html, /example\.com\/web\.jpg/);
+  assert.deepEqual(Object.keys(out.inlineImages),
+    ['mscrmImage1']);
+  // Send path carries inlineImages through to Gmail.
+  lib.createTemplateFromLayout('work1', 'Brand 1',
+    'Introduction', {
+      heroEnabled: false, titleEnabled: true,
+      titleText: 'Hello', footerType: 'image',
+      footerImage: 'https://drive.google.com/file/d/' +
+        sig.getId() + '/view',
+      footerColor: '#eeeeee',
+    });
+  const res = plain(lib.sendEmail('work1', 'Brand 1',
+    'Introduction', { 'Company Name': 'Salon A',
+      Email: 'ada@example.com' }, 'tok-inline'));
+  assert.equal(res.ok, true);
+  const sent = env.sentMail[env.sentMail.length - 1];
+  assert.match(sent.options.htmlBody, /cid:mscrmImage1/);
+  assert.deepEqual(Object.keys(sent.options.inlineImages),
+    ['mscrmImage1']);
+});
+
+test('listDriveImages lists Drive image files for the picker', () => {
+  const { lib } = workingSetup(null, ['Brand 1']);
+  const folder = lib._driveFolder_('Pics');
+  folder.createFile('banner.jpg', 'JPEG', 'image/jpeg');
+  folder.createFile('logo.png', 'PNG', 'image/png');
+  folder.createFile('notes.html', 'HTML', 'text/html');
+  const imgs = plain(lib.listDriveImages());
+  const names = imgs.map((i) => i.name).sort();
+  assert.deepEqual(names, ['banner.jpg', 'logo.png']);
+  assert.match(imgs[0].url,
+    /^https:\/\/drive\.google\.com\/file\/d\//);
+  assert.match(imgs[0].thumbnail, /thumbnail\?id=/);
 });

@@ -74,7 +74,7 @@ title selected above for that brand.</p>
 <p><b>Section 1</b></p>
 <label><input type="checkbox" id="heroEnabled" checked
  style="width:auto"> Hero banner image</label>
-<input id="heroImage" placeholder="Hero image URL (blank = placeholder)">
+<input id="heroImage" placeholder="Hero image URL or Google Drive file link (blank = placeholder)">
 <label><input type="checkbox" id="titleEnabled" checked
  style="width:auto"> Custom title text below the hero</label>
 <input id="titleText" placeholder="Title text">
@@ -84,22 +84,22 @@ a margin, image is full-bleed)</span></p>
 <div><label>Left half</label><select id="s2lt">
 <option value="text">Text</option>
 <option value="image">Image</option></select>
-<textarea id="s2lc" rows="3" placeholder="Text, or image URL"></textarea></div>
+<textarea id="s2lc" rows="3" placeholder="Text, or image URL / Drive link"></textarea></div>
 <div><label>Right half</label><select id="s2rt">
 <option value="image">Image</option>
 <option value="text">Text</option></select>
-<textarea id="s2rc" rows="3" placeholder="Image URL, or text"></textarea></div>
+<textarea id="s2rc" rows="3" placeholder="Image URL / Drive link, or text"></textarea></div>
 </div>
 <p><b>Section 3</b> <span class="hint">(same as Section 2)</span></p>
 <div class="row">
 <div><label>Left half</label><select id="s3lt">
 <option value="image">Image</option>
 <option value="text">Text</option></select>
-<textarea id="s3lc" rows="3" placeholder="Image URL, or text"></textarea></div>
+<textarea id="s3lc" rows="3" placeholder="Image URL / Drive link, or text"></textarea></div>
 <div><label>Right half</label><select id="s3rt">
 <option value="text">Text</option>
 <option value="image">Image</option></select>
-<textarea id="s3rc" rows="3" placeholder="Text, or image URL"></textarea></div>
+<textarea id="s3rc" rows="3" placeholder="Text, or image URL / Drive link"></textarea></div>
 </div>
 <p><b>Section 4</b></p>
 <label><input type="checkbox" id="ctaEnabled" checked
@@ -116,13 +116,25 @@ a margin, image is full-bleed)</span></p>
 <option value="text">Text signature</option>
 <option value="image">Signature image (full width)</option>
 </select>
-<input id="footerImage" placeholder="Footer signature image URL">
+<input id="footerImage" placeholder="Footer signature image URL or Google Drive file link (embedded inline on send)">
 <textarea id="footerText" rows="3"
  placeholder="[SENDER_NAME]&#10;[COMPANY_NAME]&#10;[SENDER_PHONE]"></textarea>
 <div class="btns">
 <button class="primary" onclick="createFromLayout()">
 Create template from this layout</button></div>
 </div>
+
+<div class="btns" style="justify-content:flex-start">
+<button class="ghost" onclick="togglePicker()">
+Pick an image from my Drive</button></div>
+<div id="picker" style="display:none">
+<p class="hint">Click an image and it fills the image field
+you last clicked into (footer signature if none). Drive
+images are embedded inline when the email sends, so the
+file needs no public sharing.</p>
+<div id="pickerGrid" style="display:flex;flex-wrap:wrap;gap:10px">
+</div></div>
+
 <div id="imagesWrap" style="display:none">
 <label>Images currently in this template
 <span class="hint">(remove any you no longer want)</span></label>
@@ -309,4 +321,39 @@ function loadImages(){
    row.appendChild(btn);box.appendChild(row);});
  }).withFailureHandler(fail)
   .apiTemplateImages(val('brand'),val('key'));}
+
+var lastImageField='footerImage';
+['heroImage','footerImage','s2lc','s2rc','s3lc','s3rc',
+ 'imageUrl'].forEach(function(id){
+ var el=document.getElementById(id);
+ if(el)el.addEventListener('focus',function(){
+  lastImageField=id;});});
+function togglePicker(){
+ var p=document.getElementById('picker');
+ if(p.style.display!=='none'){p.style.display='none';return;}
+ p.style.display='block';
+ var grid=document.getElementById('pickerGrid');
+ grid.innerHTML='Loading your Drive images…';
+ google.script.run.withSuccessHandler(function(imgs){
+  grid.innerHTML='';
+  if(!imgs.length){grid.textContent=
+   'No images found in Drive.';return;}
+  imgs.forEach(function(im){
+   var cell=document.createElement('div');
+   cell.style.cssText='width:110px;cursor:pointer;text-align:center';
+   var img=document.createElement('img');img.src=im.thumbnail;
+   img.style.cssText='width:110px;height:80px;object-fit:cover;'+
+    'border:1px solid #ddd;border-radius:6px';
+   var name=document.createElement('div');
+   name.textContent=im.name;
+   name.style.cssText='font-size:11px;word-break:break-all';
+   cell.appendChild(img);cell.appendChild(name);
+   cell.title='Use in '+lastImageField;
+   cell.onclick=function(){
+    document.getElementById(lastImageField).value=im.url;
+    document.getElementById('msg').textContent=
+     im.name+' added. It will embed inline on send.';
+    p.style.display='none';};
+   grid.appendChild(cell);});
+ }).withFailureHandler(fail).apiListDriveImages();}
 </script></body></html>

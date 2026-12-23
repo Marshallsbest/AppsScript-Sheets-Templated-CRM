@@ -1,5 +1,5 @@
 'use strict';
-/** Bound template scripts (Menu 71 + Sidebar 1 + WebApp 1 functions)
+/** Bound template scripts (Menu 72 + Sidebar 1 + WebApp 1 functions)
  * against a recording MSCRM stub and mocked Ui/HtmlService.
  * What this cannot cover off-sheet: real trigger firing, simple-
  * trigger auth limits, HTML dialogue rendering/client JS, and the
@@ -1298,4 +1298,14 @@ test('apiCreateTemplateFromLayout/apiTemplateImages/apiRemoveTemplateImage pass 
   assert.deepEqual(plain(mscrm.calls).map((c) => c.method), [
     'createTemplateFromLayout', 'getTemplateImages',
     'removeTemplateImage']);
+});
+
+test('apiListDriveImages passes through', () => {
+  const { ctx, mscrm } = setup({
+    listDriveImages: [{ id: 'x', name: 'a.jpg', url: 'u',
+      thumbnail: 't' }],
+  });
+  ctx.apiListDriveImages();
+  assert.deepEqual(plain(mscrm.calls).map((c) => c.method),
+    ['listDriveImages']);
 });
