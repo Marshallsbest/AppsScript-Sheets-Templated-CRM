@@ -1055,6 +1055,39 @@ function apiCreateTemplateFiles() {
   return MSCRM.createEmailTemplateFiles(_ssId_());
 }
 /**
+ * @function apiCreateTemplateFromLayout
+ * @description Dialogue pass-through: build a template from the section layout grid and link it for the brand + title.
+ * @param {string} brand  brand name
+ * @param {string} title  template title/category
+ * @param {TemplateLayout} layout  section choices and content
+ * @returns {TemplateFilesResult} library createTemplateFromLayout result
+ */
+function apiCreateTemplateFromLayout(brand, title, layout) {
+  return MSCRM.createTemplateFromLayout(_ssId_(), brand, title,
+    layout);
+}
+/**
+ * @function apiTemplateImages
+ * @description Dialogue pass-through: image URLs currently in a brand/title template.
+ * @param {string} brand  brand name
+ * @param {string} key  template title/category
+ * @returns {string[]} image URLs
+ */
+function apiTemplateImages(brand, key) {
+  return MSCRM.getTemplateImages(_ssId_(), brand, key);
+}
+/**
+ * @function apiRemoveTemplateImage
+ * @description Dialogue pass-through: remove an image from a brand/title template file.
+ * @param {string} brand  brand name
+ * @param {string} key  template title/category
+ * @param {string} src  image URL to remove
+ * @returns {OkResult} library removeTemplateImage result
+ */
+function apiRemoveTemplateImage(brand, key, src) {
+  return MSCRM.removeTemplateImage(_ssId_(), brand, key, src);
+}
+/**
  * @function apiListAliases
  * @description Dialogue pass-through: Gmail Send-mail-as aliases on the account.
  * @returns {string[]} alias email addresses

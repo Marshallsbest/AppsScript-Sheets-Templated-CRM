@@ -1,5 +1,5 @@
 'use strict';
-/** Working.js — one or more tests per function (42 functions). */
+/** Working.js — one or more tests per function (48 functions). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createEnv, loadLibrary, plain } = require('./helpers/harness');
@@ -550,20 +550,21 @@ test('prepareEmail fallback body fills placeholders from lead/settings', () => {
   lib.setSetting('work1', 'USER_MOBILE', '555-0199');
   lib.setSetting('work1', 'BOOKING_LINK', 'https://example.com/book');
   lib.setSetting('work1', 'USER_COMPANY', 'Company One');
-  const draft = plain(lib.prepareEmail('work1', 'Brand 1', 'Pricing', {
+  // Brand 9 has no linked template file: built-in fallback.
+  const draft = plain(lib.prepareEmail('work1', 'Brand 9', 'Pricing', {
     'Customer Name': 'Ada Lovelace', 'Company Name': 'Salon A',
     Email: 'ada@example.com',
   }));
   assert.equal(draft.to, 'ada@example.com');
   assert.equal(draft.from, 'owner@example.com');
-  assert.equal(draft.subject, 'Brand 1 pricing for Salon A');
+  assert.equal(draft.subject, 'Brand 9 pricing for Salon A');
   assert.ok(draft.htmlBody.includes('Hello Salon A,'), draft.htmlBody);
   assert.ok(draft.htmlBody.includes('https://example.com/book'));
   assert.ok(draft.htmlBody.includes('555-0199'));
   assert.ok(!draft.htmlBody.includes('[SALON_NAME]'));
   assert.ok(draft.textBody.includes('Hello Salon A,'));
-  assert.ok(draft.editableText.includes('Following up on Brand 1'));
-  assert.equal(draft.brand, 'Brand 1');
+  assert.ok(draft.editableText.includes('Following up on Brand 9'));
+  assert.equal(draft.brand, 'Brand 9');
   assert.equal(draft.key, 'Pricing');
 });
 
@@ -1024,4 +1025,70 @@ test('handleDashboardFormEdit follow-up pick generates date/time', () => {
   // Call time cell is time-formatted, not date.
   lib.logCallTime('work1');
   assert.equal(dash.metaAt(5, 1).numberFormat, 'h:mm:ss AM/PM');
+});
+
+test('_layoutHalf_/buildTemplateHtml section grid, colours, footer toggle', () => {
+  const { lib } = setup();
+  assert.match(lib._layoutHalf_({ type: 'image',
+    content: 'https://x.example/a.jpg' }),
+    /padding:0.*width:100%/);
+  assert.match(lib._layoutHalf_({ type: 'text', content: 'Hi' }),
+    /padding:24px 36px/);
+  const html = lib.buildTemplateHtml('Brand 1', 'Introduction', {
+    brandColor: '#112233', footerColor: '#445566', dividers: true,
+    heroEnabled: true, heroImage: 'https://x.example/hero.jpg',
+    titleEnabled: true, titleText: 'Welcome in',
+    section2: { left: { type: 'text', content: 'Left words' },
+      right: { type: 'image', content: 'https://x.example/r.jpg' } },
+    section3: { left: { type: 'image',
+        content: 'https://x.example/l.jpg' },
+      right: { type: 'text', content: 'Right words' } },
+    ctaEnabled: true, ctaText: 'Book now', ctaLink: '',
+    footerType: 'image', footerImage: 'https://x.example/sig.jpg',
+  });
+  assert.match(html, /hero\.jpg/);
+  assert.match(html, /Welcome in/);
+  assert.match(html, /Left words/);
+  assert.match(html, /border-top:3px solid #112233/);
+  assert.match(html, /Book now/);
+  assert.match(html, /\[BOOKING_LINK\]/);
+  assert.match(html, /background-color:#445566.*sig\.jpg/s);
+  const textFooter = lib.buildTemplateHtml('Brand 1', 'Pricing', {
+    footerType: 'text', footerColor: '#aabbcc',
+    footerText: '[SENDER_NAME]',
+  });
+  assert.match(textFooter, /background-color:#aabbcc/);
+  assert.match(textFooter, /\[SENDER_NAME\]/);
+});
+
+test('createTemplateFromLayout/_templateFile_/getTemplateImages/removeTemplateImage', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  const res = plain(lib.createTemplateFromLayout('work1',
+    'Brand 1', 'Introduction', {
+      heroEnabled: true, heroImage: 'https://x.example/hero.jpg',
+      titleEnabled: true, titleText: 'Hello',
+      footerType: 'text', footerColor: '#eeeeee',
+    }));
+  assert.equal(res.ok, true);
+  assert.match(res.link, /^https:\/\/drive\.example\.com\//);
+  const files = [...env.driveFiles.values()].filter((f) =>
+    f.name === 'Introduction - Brand 1.html');
+  assert.equal(files.length, 1);
+  assert.equal(files[0].folder,
+    'MS-CRM Email Templates/Brand 1');
+  assert.ok(lib._templateFile_('work1', 'Brand 1', 'Introduction'));
+  assert.deepEqual(plain(lib.getTemplateImages(
+    'work1', 'Brand 1', 'Introduction')),
+    ['https://x.example/hero.jpg']);
+  assert.deepEqual(plain(lib.removeTemplateImage(
+    'work1', 'Brand 1', 'Introduction',
+    'https://x.example/hero.jpg')), { ok: true });
+  assert.deepEqual(plain(lib.getTemplateImages(
+    'work1', 'Brand 1', 'Introduction')), []);
+  // Editor preview uses the layout-built template.
+  const draft = plain(lib.prepareEmail('work1', 'Brand 1',
+    'Introduction', { 'Company Name': 'Salon A',
+      Email: 'ada@example.com' }));
+  assert.equal(draft.hasTemplate, true);
+  assert.match(draft.htmlBody, /Hello/);
 });

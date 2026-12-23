@@ -1,5 +1,5 @@
 'use strict';
-/** Bound template scripts (Menu 68 + Sidebar 1 + WebApp 1 functions)
+/** Bound template scripts (Menu 71 + Sidebar 1 + WebApp 1 functions)
  * against a recording MSCRM stub and mocked Ui/HtmlService.
  * What this cannot cover off-sheet: real trigger firing, simple-
  * trigger auth limits, HTML dialogue rendering/client JS, and the
@@ -1282,4 +1282,20 @@ test('apiEmailDialogueState/apiCreateTemplateFiles pass through', () => {
     { method: 'getEmailDialogueState', args: ['bound1'] },
     { method: 'createEmailTemplateFiles', args: ['bound1'] },
   ]);
+});
+
+test('apiCreateTemplateFromLayout/apiTemplateImages/apiRemoveTemplateImage pass through', () => {
+  const { ctx, mscrm } = setup({
+    createTemplateFromLayout: { ok: true, created: 1, existing: 0,
+      folder: 'MS-CRM Email Templates/Brand 1', link: 'x' },
+    getTemplateImages: ['https://x.example/a.jpg'],
+    removeTemplateImage: { ok: true },
+  });
+  ctx.apiCreateTemplateFromLayout('Brand 1', 'Introduction', {});
+  ctx.apiTemplateImages('Brand 1', 'Introduction');
+  ctx.apiRemoveTemplateImage('Brand 1', 'Introduction',
+    'https://x.example/a.jpg');
+  assert.deepEqual(plain(mscrm.calls).map((c) => c.method), [
+    'createTemplateFromLayout', 'getTemplateImages',
+    'removeTemplateImage']);
 });

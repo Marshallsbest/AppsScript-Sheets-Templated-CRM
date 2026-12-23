@@ -1015,6 +1015,226 @@ function createEmailTemplateFiles(spreadsheetId) {
            folder: 'MS-CRM Email Templates' };
 }
 
+/* -------- Template layout builder (Luke, Dec 23) -------- */
+/**
+ * @function _layoutHalf_
+ * @description One half of a two-half section: an image half is full-bleed with no margins, a text half keeps the consistent constrained margin from the email edge.
+ * @param {TemplateHalf} half  { type: 'text'|'image', content }
+ * @returns {string} table cell HTML
+ */
+function _layoutHalf_(half) {
+  half = half || { type: 'text', content: '' };
+  if (half.type === 'image') {
+    return '<td width="50%" style="padding:0;">' +
+      '<img src="' + _escapeHtml_(_norm_(half.content)) +
+      '" alt="" width="320" style="display:block;width:100%;">' +
+      '</td>';
+  }
+  return '<td width="50%" valign="top" ' +
+    'style="padding:24px 36px;font-family:Arial,Helvetica,' +
+    'sans-serif;color:#1c1b1f;font-size:15px;line-height:1.6;">' +
+    _textToHtml_(_norm_(half.content)) + '</td>';
+}
+
+/**
+ * @function buildTemplateHtml
+ * @description Builds a complete email template from the section layout grid (Luke, Dec 23): Section 1 hero banner image and/or custom title text below it; Sections 2 and 3 two halves each (text with constrained margin, image full-bleed no margins); Section 4 optional full-width centre call-to-action button; Section 5 footer signature as image URL or text (toggle), on a selectable footer background colour; brand-colour horizontal divider lines between sections when enabled. Consistent spacing throughout; placeholders stay live for send-time filling.
+ * @param {string} brand  brand name
+ * @param {string} title  template title/category
+ * @param {TemplateLayout} layout  section choices and content
+ * @returns {string} complete HTML template
+ */
+function buildTemplateHtml(brand, title, layout) {
+  layout = layout || {};
+  var brandColor = _norm_(layout.brandColor) || '#4a5568';
+  var footerColor = _norm_(layout.footerColor) || '#f3f0ea';
+  var divider = layout.dividers
+    ? '<tr><td style="padding:0 36px;"><hr style="border:0;' +
+      'border-top:3px solid ' + _escapeHtml_(brandColor) +
+      ';margin:0;"></td></tr>'
+    : '';
+  var rows = [];
+  if (layout.heroEnabled) {
+    rows.push('<tr><td style="padding:0;"><img src="' +
+      _escapeHtml_(_norm_(layout.heroImage) ||
+        ('https://placehold.co/1200x400?text=' +
+         encodeURIComponent(brand))) +
+      '" alt="' + _escapeHtml_(brand) +
+      '" width="640" style="display:block;width:100%;"></td></tr>');
+  }
+  if (layout.titleEnabled) {
+    rows.push('<tr><td style="padding:24px 36px 0;font-family:' +
+      'Arial,Helvetica,sans-serif;color:#1c1b1f;">' +
+      '<h1 style="margin:0;font-size:24px;">' +
+      _escapeHtml_(_norm_(layout.titleText) || title) +
+      '</h1></td></tr>');
+  }
+  [layout.section2, layout.section3].forEach(function (sec) {
+    if (!sec) return;
+    rows.push(divider);
+    rows.push('<tr><td style="padding:0;">' +
+      '<table role="presentation" width="100%" cellpadding="0" ' +
+      'cellspacing="0" border="0"><tr>' +
+      _layoutHalf_(sec.left) + _layoutHalf_(sec.right) +
+      '</tr></table></td></tr>');
+  });
+  if (layout.ctaEnabled) {
+    rows.push(divider);
+    rows.push('<tr><td align="center" style="padding:24px 36px;">' +
+      '<a href="' +
+      _escapeHtml_(_norm_(layout.ctaLink) || '[BOOKING_LINK]') +
+      '" style="background-color:' + _escapeHtml_(brandColor) +
+      ';color:#ffffff;padding:12px 28px;text-decoration:none;' +
+      'border-radius:6px;font-family:Arial,Helvetica,sans-serif;' +
+      'font-size:15px;display:inline-block;">' +
+      _escapeHtml_(_norm_(layout.ctaText) || 'Book a call') +
+      '</a></td></tr>');
+  }
+  rows.push(divider);
+  if (layout.footerType === 'image') {
+    rows.push('<tr><td style="padding:0;background-color:' +
+      _escapeHtml_(footerColor) + ';"><img src="' +
+      _escapeHtml_(_norm_(layout.footerImage)) +
+      '" alt="" width="640" style="display:block;width:100%;">' +
+      '</td></tr>');
+  } else {
+    rows.push('<tr><td style="padding:24px 36px;background-color:' +
+      _escapeHtml_(footerColor) + ';font-family:Arial,Helvetica,' +
+      'sans-serif;color:#1c1b1f;font-size:14px;line-height:1.6;">' +
+      _textToHtml_(_norm_(layout.footerText) ||
+        '[SENDER_NAME]\n[COMPANY_NAME]\n[SENDER_PHONE]\n' +
+        '[SENDER_EMAIL]') +
+      '</td></tr>');
+  }
+  return '<!DOCTYPE html>\n<html>\n<head>\n<meta charset="utf-8">\n' +
+    '<meta name="viewport" content="width=device-width, ' +
+    'initial-scale=1.0">\n<title>' + _escapeHtml_(title) +
+    ' - ' + _escapeHtml_(brand) + '</title>\n' +
+    '<!-- MS-CRM template built from the section layout grid: ' +
+    _escapeHtml_(brand) + ' / ' + _escapeHtml_(title) +
+    '. Placeholders filled at send time: [SALON_NAME] ' +
+    '[FIRST_NAME] [BRAND] [BOOKING_LINK] [SENDER_NAME] ' +
+    '[SENDER_PHONE] [SENDER_EMAIL] [COMPANY_NAME] ' +
+    '[COMPANY_PHONE] [COMPANY_ADDRESS] [WEBSITE] [TAGLINE]. ' +
+    '-->\n</head>\n' +
+    '<body style="margin:0;padding:0;background-color:#EDEAE4;">' +
+    '<table role="presentation" width="100%" cellpadding="0" ' +
+    'cellspacing="0" border="0"><tr><td align="center">' +
+    '<table role="presentation" width="640" cellpadding="0" ' +
+    'cellspacing="0" border="0" ' +
+    'style="background-color:#ffffff;">' +
+    rows.join('') +
+    '</table></td></tr></table>\n</body>\n</html>\n';
+}
+
+/**
+ * @function createTemplateFromLayout
+ * @description Creates (or replaces) one ready-to-use template from the layout grid: file "<Title> - <Brand>.html" inside Drive MS-CRM Email Templates/<Brand>/, linked into Settings Template Links for that brand + title, so the title dropdown defines which template is used per title per brand (Luke, Dec 23).
+ * @param {string} spreadsheetId  ID of the working spreadsheet (from the bound wrapper)
+ * @param {string} brand  brand name
+ * @param {string} title  template title/category
+ * @param {TemplateLayout} layout  section choices and content
+ * @returns {TemplateFilesResult} { ok, created, existing, folder } with link in folder field replaced by file URL in created count semantics — see link property
+ */
+function createTemplateFromLayout(spreadsheetId, brand, title,
+    layout) {
+  var ss = _ss_(spreadsheetId);
+  seedTemplateLinks(ss);
+  var root = _driveFolder_('MS-CRM Email Templates');
+  var folder = _driveFolder_(brand, root);
+  var fileName = title + ' - ' + brand + '.html';
+  var content = buildTemplateHtml(brand, title, layout);
+  var found = folder.getFilesByName(fileName);
+  var file;
+  if (found.hasNext()) {
+    file = found.next();
+    file.setContent(content);
+  } else {
+    file = folder.createFile(fileName, content, MimeType.HTML);
+  }
+  var sh = ensureSettings(ss);
+  var last = Math.max(sh.getLastRow(), 2);
+  var rows = sh.getRange(2, 23, last - 1, 4).getValues();
+  var placed = false;
+  for (var i = 0; i < rows.length; i++) {
+    if (_key_(rows[i][0]) === _key_(brand) &&
+        _key_(rows[i][1]) === _key_(title)) {
+      sh.getRange(i + 2, 25).setValue(file.getUrl());
+      placed = true;
+      break;
+    }
+  }
+  if (!placed) {
+    sh.getRange(last + 1, 23, 1, 4).setValues(
+      [[brand, title, file.getUrl(),
+        subjectForKey(brand, title)]]);
+  }
+  return { ok: true, created: 1, existing: 0,
+           folder: 'MS-CRM Email Templates/' + brand,
+           link: file.getUrl() };
+}
+
+/**
+ * @function _templateFile_
+ * @description Resolves the linked Drive template file for a brand + title, or null when none is linked/found.
+ * @param {string} spreadsheetId  ID of the working spreadsheet
+ * @param {string} brand  brand name
+ * @param {string} key  template title/category
+ * @returns {GoogleAppsScript.Drive.File|null} the file, or null
+ */
+function _templateFile_(spreadsheetId, brand, key) {
+  var row = templateRowFor(spreadsheetId, brand, key);
+  if (!row || !_norm_(row.link)) return null;
+  var fileId = (row.link.match(/\/file\/d\/([-\w]+)/) || [])[1] ||
+    _idFromUrl_(row.link) ||
+    (row.link.match(/[-\w]{25,}/) || [])[0] ||
+    (row.link.split('/').pop() || '');
+  if (!fileId) return null;
+  try { return DriveApp.getFileById(fileId); } catch (e) {
+    return null;
+  }
+}
+
+/**
+ * @function getTemplateImages
+ * @description Lists the image URLs currently used in a brand/title template file, so the editor can show and remove them (Luke, Dec 23).
+ * @param {string} spreadsheetId  ID of the working spreadsheet (from the bound wrapper)
+ * @param {string} brand  brand name
+ * @param {string} key  template title/category
+ * @returns {string[]} image source URLs in template order
+ */
+function getTemplateImages(spreadsheetId, brand, key) {
+  var file = _templateFile_(spreadsheetId, brand, key);
+  if (!file) return [];
+  var html = file.getBlob().getDataAsString();
+  /** @type {string[]} */
+  var out = [];
+  var re = /<img[^>]+src="([^"]+)"/gi;
+  var m;
+  while ((m = re.exec(html)) !== null) out.push(m[1]);
+  return out;
+}
+
+/**
+ * @function removeTemplateImage
+ * @description Removes every image tag using the given source URL from a brand/title template file and saves the file back to Drive (Luke, Dec 23).
+ * @param {string} spreadsheetId  ID of the working spreadsheet (from the bound wrapper)
+ * @param {string} brand  brand name
+ * @param {string} key  template title/category
+ * @param {string} src  image source URL to remove
+ * @returns {OkResult} { ok } false when no template file
+ */
+function removeTemplateImage(spreadsheetId, brand, key, src) {
+  var file = _templateFile_(spreadsheetId, brand, key);
+  if (!file) return { ok: false };
+  var html = file.getBlob().getDataAsString();
+  var escaped = _norm_(src).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  var cleaned = html.replace(
+    new RegExp('<img[^>]+src="' + escaped + '"[^>]*>', 'gi'), '');
+  file.setContent(cleaned);
+  return { ok: true };
+}
+
 /* -------- Email: per-brand template + alias -------- */
 /**
  * @function templateRowFor
@@ -1202,11 +1422,15 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
   };
   var body = '';
   if (row.link) {
-    var fileId = _idFromUrl_(row.link) ||
-      (row.link.match(/[-\w]{25,}/) || [])[0];
+    var fileId = (row.link.match(/\/file\/d\/([-\w]+)/) || [])[1] ||
+      _idFromUrl_(row.link) ||
+      (row.link.match(/[-\w]{25,}/) || [])[0] ||
+      (row.link.split('/').pop() || '');
     if (fileId) {
-      body = DriveApp.getFileById(fileId).getBlob()
-        .getDataAsString();
+      try {
+        body = DriveApp.getFileById(fileId).getBlob()
+          .getDataAsString();
+      } catch (e) { body = ''; }
     }
   }
   if (!body) {

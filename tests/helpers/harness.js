@@ -660,6 +660,7 @@ function createEnv(opts) {
     getName: () => f.name,
     getUrl: () => 'https://drive.example.com/' + id,
     getBlob: () => ({ getDataAsString: () => f.content }),
+    setContent: (content) => { f.content = content; },
   });
 
   const ui = {
@@ -795,6 +796,7 @@ function createEnv(opts) {
           getBlob: () => ({
             getDataAsString: () => file ? file.content : '',
           }),
+          setContent: (content) => { if (file) file.content = content; },
           makeCopy(name) {
             if (!ss) throw new Error('makeCopy needs a spreadsheet');
             const copyId = id + '-copy' + (++env.copyCounter);

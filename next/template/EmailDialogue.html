@@ -53,6 +53,81 @@ Create starter template file</button></div></div>
 </div>
 <div class="btns"><button class="ghost" onclick="load()">Load template</button></div>
 
+
+<div class="btns" style="justify-content:flex-start">
+<button class="ghost" onclick="toggleBuilder()">
+New / create template (layout grid)</button></div>
+<div id="builder" style="display:none">
+<p><span class="step">Layout.</span> Choose the sections first,
+then the editor fields follow your choices. The template is
+saved as "&lt;Title&gt; - &lt;Brand&gt;.html" in Drive
+MS-CRM Email Templates / brand folder, and linked to the
+title selected above for that brand.</p>
+<div class="row">
+<div><label>Brand colour (dividers + button)</label>
+<input type="color" id="brandColor" value="#4a5568"></div>
+<div><label>Footer background colour</label>
+<input type="color" id="footerColor" value="#f3f0ea"></div>
+</div>
+<label><input type="checkbox" id="dividers" checked
+ style="width:auto"> Brand-colour lines between sections</label>
+<p><b>Section 1</b></p>
+<label><input type="checkbox" id="heroEnabled" checked
+ style="width:auto"> Hero banner image</label>
+<input id="heroImage" placeholder="Hero image URL (blank = placeholder)">
+<label><input type="checkbox" id="titleEnabled" checked
+ style="width:auto"> Custom title text below the hero</label>
+<input id="titleText" placeholder="Title text">
+<p><b>Section 2</b> <span class="hint">(two halves: text keeps
+a margin, image is full-bleed)</span></p>
+<div class="row">
+<div><label>Left half</label><select id="s2lt">
+<option value="text">Text</option>
+<option value="image">Image</option></select>
+<textarea id="s2lc" rows="3" placeholder="Text, or image URL"></textarea></div>
+<div><label>Right half</label><select id="s2rt">
+<option value="image">Image</option>
+<option value="text">Text</option></select>
+<textarea id="s2rc" rows="3" placeholder="Image URL, or text"></textarea></div>
+</div>
+<p><b>Section 3</b> <span class="hint">(same as Section 2)</span></p>
+<div class="row">
+<div><label>Left half</label><select id="s3lt">
+<option value="image">Image</option>
+<option value="text">Text</option></select>
+<textarea id="s3lc" rows="3" placeholder="Image URL, or text"></textarea></div>
+<div><label>Right half</label><select id="s3rt">
+<option value="text">Text</option>
+<option value="image">Image</option></select>
+<textarea id="s3rc" rows="3" placeholder="Text, or image URL"></textarea></div>
+</div>
+<p><b>Section 4</b></p>
+<label><input type="checkbox" id="ctaEnabled" checked
+ style="width:auto"> Full-width centre call-to-action button</label>
+<div class="row">
+<div><label>Button text</label>
+<input id="ctaText" value="Book a call"></div>
+<div><label>Button link</label>
+<input id="ctaLink" placeholder="[BOOKING_LINK]"></div>
+</div>
+<p><b>Section 5 — footer signature</b></p>
+<label>Footer type</label>
+<select id="footerType">
+<option value="text">Text signature</option>
+<option value="image">Signature image (full width)</option>
+</select>
+<input id="footerImage" placeholder="Footer signature image URL">
+<textarea id="footerText" rows="3"
+ placeholder="[SENDER_NAME]&#10;[COMPANY_NAME]&#10;[SENDER_PHONE]"></textarea>
+<div class="btns">
+<button class="primary" onclick="createFromLayout()">
+Create template from this layout</button></div>
+</div>
+<div id="imagesWrap" style="display:none">
+<label>Images currently in this template
+<span class="hint">(remove any you no longer want)</span></label>
+<div id="images"></div></div>
+
 <div id="editor" style="display:none">
 <p><span class="step">2.</span> Read it, change it, add to it</p>
 <div id="meta"></div>
@@ -115,7 +190,7 @@ function load(){
    document.getElementById('meta').innerHTML+=
     ' &nbsp; <a href="'+d.templateLink+'" target="_blank">'+
     'Open template file in Drive</a>';}
-  preview();
+  preview();loadImages();
  }).withFailureHandler(fail)
   .apiPrepareEmail(val('brand'),val('key'),lead());
 }
@@ -179,4 +254,59 @@ google.script.run.withSuccessHandler(function(st){
 }).withFailureHandler(function(e){
  fillSelect('key',['Introduction'],'Introduction');fail(e);
 }).apiEmailDialogueState();
+
+function toggleBuilder(){
+ var b=document.getElementById('builder');
+ b.style.display=b.style.display==='none'?'block':'none';}
+function half(t,c){return {type:val(t),content:val(c)};}
+function createFromLayout(){
+ var layout={
+  brandColor:val('brandColor'),footerColor:val('footerColor'),
+  dividers:document.getElementById('dividers').checked,
+  heroEnabled:document.getElementById('heroEnabled').checked,
+  heroImage:val('heroImage'),
+  titleEnabled:document.getElementById('titleEnabled').checked,
+  titleText:val('titleText'),
+  section2:{left:half('s2lt','s2lc'),right:half('s2rt','s2rc')},
+  section3:{left:half('s3lt','s3lc'),right:half('s3rt','s3rc')},
+  ctaEnabled:document.getElementById('ctaEnabled').checked,
+  ctaText:val('ctaText'),ctaLink:val('ctaLink'),
+  footerType:val('footerType'),footerImage:val('footerImage'),
+  footerText:val('footerText')};
+ document.getElementById('msg').textContent=
+  'Creating template from layout…';
+ google.script.run.withSuccessHandler(function(r){
+  document.getElementById('msg').textContent=
+   'Template created: '+val('key')+' - '+val('brand')+
+   ' in Drive '+r.folder+'. Editor reloaded below.';
+  document.getElementById('builder').style.display='none';
+  load();
+ }).withFailureHandler(fail)
+  .apiCreateTemplateFromLayout(val('brand'),val('key'),layout);}
+function loadImages(){
+ google.script.run.withSuccessHandler(function(imgs){
+  var wrap=document.getElementById('imagesWrap');
+  var box=document.getElementById('images');
+  if(!imgs.length){wrap.style.display='none';return;}
+  wrap.style.display='block';box.innerHTML='';
+  imgs.forEach(function(src){
+   var row=document.createElement('div');
+   row.style.cssText='display:flex;gap:10px;align-items:center;'+
+    'margin:6px 0';
+   var img=document.createElement('img');img.src=src;
+   img.style.cssText='width:90px;height:auto;border:1px solid #ddd';
+   var label=document.createElement('span');
+   label.textContent=src;label.style.cssText=
+    'flex:1;font-size:12px;word-break:break-all';
+   var btn=document.createElement('button');
+   btn.className='ghost';btn.textContent='Remove';
+   btn.onclick=function(){
+    google.script.run.withSuccessHandler(function(){
+     loadImages();load();
+    }).withFailureHandler(fail)
+     .apiRemoveTemplateImage(val('brand'),val('key'),src);};
+   row.appendChild(img);row.appendChild(label);
+   row.appendChild(btn);box.appendChild(row);});
+ }).withFailureHandler(fail)
+  .apiTemplateImages(val('brand'),val('key'));}
 </script></body></html>

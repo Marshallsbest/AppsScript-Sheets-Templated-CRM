@@ -55,7 +55,17 @@ page per brand in the settings list.
   it immediately, a missing template file prompts creating the
   starter file, an image address can be added per send, and
   selecting Info to be sent on the dashboard toasts the menu
-  path to the editor.
+  path to the editor. New/create template opens a section
+  layout grid first (Luke, Dec 23): Section 1 hero banner
+  and/or title text checkboxes; Sections 2-3 two halves each
+  (text constrained margin, image full-bleed); Section 4
+  optional centre CTA button; Section 5 footer signature
+  image/text toggle on a selectable footer background colour;
+  brand colour for divider lines between sections. Creating
+  saves "<Title> - <Brand>.html" in Drive MS-CRM Email
+  Templates/<Brand>/ and links it to that title for that
+  brand. The editor lists images currently in the template
+  with Remove buttons.
 - Saving a call outcome writes one surgical row to the master
   CRM sheet (matched by Customer Number + Brand), stamps notes
   and Last Contacted, and books the follow-up at the next free

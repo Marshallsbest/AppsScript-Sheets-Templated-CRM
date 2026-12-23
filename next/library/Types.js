@@ -384,12 +384,45 @@
  * @property {string} customerNumber loaded lead, or empty
  */
 /**
+ * One half of a two-half layout section.
+ * @typedef {Object} TemplateHalf
+ * @property {string} type 'text' or 'image'
+ * @property {string} content text, or image URL
+ */
+/**
+ * A two-half layout section (Sections 2 and 3).
+ * @typedef {Object} TemplateSection
+ * @property {TemplateHalf} left left half
+ * @property {TemplateHalf} right right half
+ */
+/**
+ * Section layout grid choices for building a template
+ * (Luke, Dec 23).
+ * @typedef {Object} TemplateLayout
+ * @property {boolean} [heroEnabled] Section 1 hero banner on
+ * @property {string} [heroImage] hero banner image URL
+ * @property {boolean} [titleEnabled] Section 1 title text on
+ * @property {string} [titleText] custom title below the hero
+ * @property {TemplateSection} [section2] first two-half row
+ * @property {TemplateSection} [section3] second two-half row
+ * @property {boolean} [ctaEnabled] Section 4 CTA button on
+ * @property {string} [ctaText] CTA button text
+ * @property {string} [ctaLink] CTA button link
+ * @property {string} [footerType] 'image' or 'text' toggle
+ * @property {string} [footerImage] footer signature image URL
+ * @property {string} [footerText] footer signature text
+ * @property {string} [footerColor] footer background colour
+ * @property {string} [brandColor] brand colour for dividers/CTA
+ * @property {boolean} [dividers] brand-colour lines between sections
+ */
+/**
  * Result of createEmailTemplateFiles.
  * @typedef {Object} TemplateFilesResult
  * @property {boolean} ok always true
  * @property {number} created files created this run
  * @property {number} existing rows already linked, left alone
  * @property {string} folder Drive folder name holding them
+ * @property {string} [link] created template file URL
  */
 /**
  * Result of takeTickedLeads (already-ticked sweep on open).
