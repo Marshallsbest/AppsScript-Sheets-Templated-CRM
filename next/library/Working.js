@@ -1377,7 +1377,8 @@ function templateRowFor(spreadsheetId, brand, key) {
     if (_key_(rows[i][0]) === _key_(brand) &&
         _key_(rows[i][1]) === _key_(key)) {
       return { brand: _norm_(rows[i][0]), key: _norm_(rows[i][1]),
-               link: _norm_(rows[i][2]), subject: _norm_(rows[i][3]) };
+               link: _norm_(rows[i][2]), subject: _norm_(rows[i][3]),
+               row: i + 2 };
     }
   }
   return null;
@@ -1516,23 +1517,17 @@ function _closeOpenEmailTags_(headerHtml) {
   return out;
 }
 /**
- * @function prepareEmail
- * @description Prepares a per-brand template email for a lead: subject from Template Links (or the default), body from the linked Drive template file when set, otherwise the built-in fallback, placeholders filled from the lead and Settings, sender chosen by the lead brand alias.
- * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
+ * @function _placeholderValues_
+ * @description Placeholder values for one lead + brand, from the lead record and Settings — the single source prepareEmail fills from and saveTemplateEdits reverse-substitutes back to tokens.
+ * @param {string} spreadsheetId  ID of the spreadsheet
  * @param {string} brand  brand name (follows the lead)
- * @param {string} key  template key
  * @param {LeadRecord} lead  lead record keyed by CRM field
- * @param {EmailOptions} [opts]  dialogue edits for this send only: { editedText, addedText, subject } — editedText replaces the template body text (below the header), addedText is inserted after the header image/intro header, subject overrides the template subject. The stored template is never changed.
- * @returns {PreparedEmail} { to, from, subject, htmlBody, textBody, editableText, brand, key }
+ * @param {Object.<string, string>} settings  Settings key/value map
+ * @returns {PlaceholderValues} placeholder name to value
  */
-function prepareEmail(spreadsheetId, brand, key, lead, opts) {
-  opts = opts || {};
+function _placeholderValues_(spreadsheetId, brand, lead, settings) {
   lead = lead || {};
-  var settings = getSettings(spreadsheetId);
-  var row = templateRowFor(spreadsheetId, brand, key) ||
-    { subject: subjectForKey(brand, key), link: '' };
-  /** @type {PlaceholderValues} */
-  var values = {
+  return {
     BRAND: brand || '',
     FIRST_NAME: /** @type {string} */ (lead['First Name']) ||
       _norm_(lead['Customer Name'] || lead['Contact Name'])
@@ -1549,6 +1544,70 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
     COMPANY_ADDRESS: settings['USER_COMPANY_ADDRESS'] || '',
     COMPANY_PHONE: settings['USER_COMP_PHONE'] || ''
   };
+}
+/**
+ * @function _reversePlaceholders_
+ * @description Turns known filled values in edited text back into [PLACEHOLDER] tokens before saving to a template, longest value first so a short name cannot clobber a longer one; blank and single-character values are skipped. Values the user retyped differently stay literal.
+ * @param {string} text  edited plain text (placeholders filled)
+ * @param {PlaceholderValues} values  placeholder name to filled value
+ * @returns {string} text with tokens restored
+ */
+function _reversePlaceholders_(text, values) {
+  var out = String(text || '');
+  Object.keys(values || {})
+    .filter(function (k) { return _norm_(values[k]).length > 1; })
+    .sort(function (a, b) {
+      return values[b].length - values[a].length;
+    })
+    .forEach(function (k) {
+      out = out.split(values[k]).join('[' + k + ']');
+    });
+  return out;
+}
+/**
+ * @function _stripFooterTail_
+ * @description Removes a trailing footer block from edited template text when it matches the current footer text exactly (whitespace-normalised), so saving a template that references the designed footer by marker does not bake a second copy of the footer into the body.
+ * @param {string} text  edited plain text
+ * @param {string} footerText  current footer as plain text
+ * @returns {{text: string, stripped: boolean}} text and whether the tail matched
+ */
+function _stripFooterTail_(text, footerText) {
+  /** @param {string} s @returns {string} */
+  var norm = function (s) {
+    return String(s || '').replace(/\s+/g, ' ').trim();
+  };
+  var body = norm(text), tail = norm(footerText);
+  if (!tail || body.length <= tail.length ||
+      body.slice(body.length - tail.length) !== tail) {
+    return { text: String(text || ''), stripped: false };
+  }
+  // Cut by lines from the end until the normalised remainder
+  // matches, so original line breaks elsewhere survive.
+  var lines = String(text || '').split('\n');
+  while (lines.length &&
+      norm(lines.join('\n')).length > body.length - tail.length) {
+    lines.pop();
+  }
+  return { text: lines.join('\n').trim(), stripped: true };
+}
+/**
+ * @function prepareEmail
+ * @description Prepares a per-brand template email for a lead: subject from Template Links (or the default), body from the linked Drive template file when set, otherwise the built-in fallback, placeholders filled from the lead and Settings, sender chosen by the lead brand alias.
+ * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
+ * @param {string} brand  brand name (follows the lead)
+ * @param {string} key  template key
+ * @param {LeadRecord} lead  lead record keyed by CRM field
+ * @param {EmailOptions} [opts]  dialogue edits for this send only: { editedText, addedText, subject } — editedText replaces the template body text (below the header), addedText is inserted after the header image/intro header, subject overrides the template subject. The stored template is never changed.
+ * @returns {PreparedEmail} { to, from, subject, htmlBody, textBody, editableText, brand, key }
+ */
+function prepareEmail(spreadsheetId, brand, key, lead, opts) {
+  opts = opts || {};
+  lead = lead || {};
+  var settings = getSettings(spreadsheetId);
+  var row = templateRowFor(spreadsheetId, brand, key) ||
+    { subject: subjectForKey(brand, key), link: '' };
+  var values = _placeholderValues_(spreadsheetId, brand, lead,
+    settings);
   var body = '';
   if (row.link) {
     var fileId = (row.link.match(/\/file\/d\/([-\w]+)/) || [])[1] ||
@@ -1631,6 +1690,115 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
       _key_(brand).replace(/[^A-Z0-9]+/g, '_')],
     templateLink: _norm_(row.link)
   };
+}
+/**
+ * @function saveTemplateEdits
+ * @description Saves dialogue edits into the saved template itself (Luke, Dec 24 — Save and Send are separate: Send uses temporary changes once, Save writes them into the template, nothing sends). The edited subject goes to the Template Links row and the edited email text replaces the template body below the header in its Drive file: the header portion is preserved verbatim, a designed-footer marker is kept as a marker (the footer tail is stripped from the text, never baked in), and known filled values are reverse-substituted back to [PLACEHOLDER] tokens. Conservative by design: refuses when no template file is linked or the text is blank, writes nothing when nothing changed, and reports how many body images the rebuilt body drops (the same rebuild the preview shows). Added text after the header is send-only and never reaches this function.
+ * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
+ * @param {string} brand  brand name (follows the lead)
+ * @param {string} key  template key
+ * @param {string} subject  edited subject line (placeholders filled)
+ * @param {string} editedText  edited email text below the header
+ * @param {LeadRecord} lead  lead record the values were filled from
+ * @returns {SaveTemplateResult} { ok, brand, key, subject, imagesDropped, footerMarkerKept, unchanged, message }
+ */
+function saveTemplateEdits(spreadsheetId, brand, key, subject,
+    editedText, lead) {
+  /** @type {SaveTemplateResult} */
+  var base = { ok: false, brand: brand, key: key, subject: '',
+               imagesDropped: 0, footerMarkerKept: false,
+               unchanged: false, message: '' };
+  var row = templateRowFor(spreadsheetId, brand, key);
+  var file = _templateFile_(spreadsheetId, brand, key);
+  if (!row || !file) {
+    base.message = 'No template file is linked for ' + brand +
+      ' — ' + key + ' yet. Create the starter template file ' +
+      'first, then Save writes into it.';
+    return base;
+  }
+  if (!_norm_(editedText)) {
+    base.message = 'The email text is blank — nothing saved, ' +
+      'the template is unchanged.';
+    return base;
+  }
+  var current = prepareEmail(spreadsheetId, brand, key, lead || {});
+  if (_norm_(editedText) === _norm_(current.editableText) &&
+      (!_norm_(subject) ||
+       _norm_(subject) === _norm_(current.subject))) {
+    base.ok = true;
+    base.unchanged = true;
+    base.subject = row.subject;
+    base.message = 'No changes to save — the template already ' +
+      'says exactly this.';
+    return base;
+  }
+  var settings = getSettings(spreadsheetId);
+  var values = _placeholderValues_(spreadsheetId, brand,
+    lead || {}, settings);
+  var raw = file.getBlob().getDataAsString();
+  var at = _emailInsertPoint_(raw);
+  var headerHtml = raw.slice(0, at);
+  var bodyRaw = raw.slice(at);
+  var markerMatch = bodyRaw.match(/<!--MSCRM_FOOTER:[^>]+-->/);
+  var marker = markerMatch ? markerMatch[0] : '';
+  var text = String(editedText);
+  if (marker) {
+    // Footer text exactly as prepareEmail rendered it into the
+    // editable text: saved footer file, else the default footer.
+    var fkey = _key_(brand).replace(/[^A-Z0-9]+/g, '_');
+    var footerHtml = '';
+    var flink = settings['FOOTER_' + fkey] || '';
+    var fid = (flink.match(/\/file\/d\/([-\w]+)/) || [])[1] ||
+      (flink.split('/').pop() || '');
+    if (fid) {
+      try {
+        footerHtml = DriveApp.getFileById(fid).getBlob()
+          .getDataAsString();
+      } catch (e) { footerHtml = ''; }
+    }
+    if (!footerHtml) {
+      footerHtml = buildFooterHtml({
+        name: settings['USER_FULLNAME'] || '',
+        company: settings['USER_COMPANY'] || '',
+        phone: settings['USER_MOBILE'] || '',
+        email: settings['USER_EMAIL'] || '',
+        website: settings['USER_WEBSITE'] || '',
+        layout: 'text', brandLine: true,
+      });
+    }
+    text = _stripFooterTail_(text,
+      _htmlToText_(_fillPlaceholders_(footerHtml, values))).text;
+  }
+  var savedSubject = _norm_(subject)
+    ? _reversePlaceholders_(_norm_(subject), values)
+    : row.subject;
+  var savedText = _reversePlaceholders_(text, values);
+  var imagesDropped =
+    (bodyRaw.match(/<img\b/gi) || []).length;
+  var newHtml = headerHtml +
+    _wrapInsertedText_(savedText, headerHtml) +
+    (marker ? marker + '\n' : '') +
+    _closeOpenEmailTags_(headerHtml);
+  file.setContent(newHtml);
+  if (savedSubject !== row.subject && row.row) {
+    var sh = _sheet_(_ss_(spreadsheetId), SETTINGS_SHEET);
+    if (sh) sh.getRange(row.row, 26).setValue(savedSubject);
+  }
+  base.ok = true;
+  base.subject = savedSubject;
+  base.imagesDropped = imagesDropped;
+  base.footerMarkerKept = !!marker;
+  base.message = 'Saved into the ' + brand + ' — ' + key +
+    ' template. Nothing was sent.' +
+    (imagesDropped
+      ? ' The rebuilt body dropped ' + imagesDropped +
+        ' image(s) below the header, as the preview showed.'
+      : '') +
+    (marker
+      ? ' The designed-footer marker was kept, so footer ' +
+        'changes still reach this template.'
+      : '');
+  return base;
 }
 /**
  * @function getEmailDialogueState

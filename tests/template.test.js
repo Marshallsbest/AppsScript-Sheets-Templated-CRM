@@ -1,5 +1,5 @@
 'use strict';
-/** Bound template scripts (Menu 75 + Sidebar 1 + WebApp 1 functions)
+/** Bound template scripts (Menu 76 + Sidebar 1 + WebApp 1 functions)
  * against a recording MSCRM stub and mocked Ui/HtmlService.
  * What this cannot cover off-sheet: real trigger firing, simple-
  * trigger auth limits, HTML dialogue rendering/client JS, and the
@@ -702,6 +702,11 @@ test('apiAuthorize authorizes and installs setup + edit triggers', () => {
    ['bound1', 'Brand 1', 'Pricing', { Email: 'a@example.com' }, undefined]],
   ['apiSendEmail', ['Brand 1', 'Pricing', {}, 'tok'],
    'sendEmail', ['bound1', 'Brand 1', 'Pricing', {}, 'tok', undefined]],
+  ['apiSaveTemplateEdits',
+   ['Brand 1', 'Pricing', 'Subject', 'Words', { Email: 'a@example.com' }],
+   'saveTemplateEdits',
+   ['bound1', 'Brand 1', 'Pricing', 'Subject', 'Words',
+    { Email: 'a@example.com' }]],
   ['apiListAliases', [], 'listAliases', []],
   ['apiCompile', [], 'compileLeads', ['bound1']],
   ['apiHeaderMappingState', [], 'getHeaderMappingState', ['bound1']],
@@ -1086,6 +1091,47 @@ test('MapHeadersDialogue reads the library tabs/tab shape', () => {
       dir + ' no stale sheet save key');
     assert.ok(html.includes('loadTimer'),
       dir + ' shows elapsed seconds while loading');
+  }
+});
+
+test('EmailDialogue: one template, one preview, Save separate from Send', () => {
+  // Luke, Dec 24: the dialogue stacked the loaded template, a
+  // create-new builder with its own mini-previews, and a full
+  // preview — current-vs-new confusion. Now: Template in use
+  // banner, Change template dropdown, grid organizer as its own
+  // view, separate Save to template / Send buttons, one preview.
+  // Also guards the draft.hasFooter undefined-variable bug.
+  for (const dir of ['next/template', 'next/feeder-brand-1']) {
+    const html = fs.readFileSync(
+      path.join(ROOT, dir, 'EmailDialogue.html'), 'utf8');
+    assert.equal((html.match(/id="preview"/g) || []).length, 1,
+      dir + ' exactly one preview pane');
+    assert.ok(html.includes('Template in use:'),
+      dir + ' banner names the template in use');
+    assert.ok(html.includes('Change template'),
+      dir + ' change-template dropdown labelled');
+    assert.ok(html.includes('Create new template → layout grid'),
+      dir + ' grid is its own view');
+    assert.ok(html.includes('← Back to send'),
+      dir + ' grid returns to send');
+    assert.ok(html.includes('id="sendView"') &&
+      html.includes('id="gridView"'),
+      dir + ' send and grid views never stack');
+    assert.ok(html.includes('Save to template') &&
+      html.includes('apiSaveTemplateEdits'),
+      dir + ' Save is its own button and call');
+    assert.ok(html.includes('Unsaved changes'),
+      dir + ' unsaved-changes indicator');
+    assert.ok(!html.includes('colourPreview') &&
+      !html.includes('brandColorPreview') &&
+      !html.includes('footerColorPreview'),
+      dir + ' no mini colour/footer previews');
+    assert.ok(!html.includes('Full preview'),
+      dir + ' preview is just Preview');
+    assert.ok(html.includes('d.hasFooter===false'),
+      dir + ' footer check reads the loaded draft');
+    assert.ok(!html.includes('draft.hasFooter'),
+      dir + ' no undefined draft reference');
   }
 });
 

@@ -519,6 +519,7 @@
  * @property {string} key template key, e.g. Introduction
  * @property {string} link Drive link to the template file, or ''
  * @property {string} subject subject line (placeholders unfilled)
+ * @property {number} [row] Settings row number (1-based), when read from the sheet
  */
 /**
  * Placeholder values for template filling, by placeholder name
@@ -573,6 +574,20 @@
  * @property {string} [subject] subject sent
  * @property {boolean} [duplicate] blocked as a duplicate send
  * @property {string} [message] why it did not send
+ */
+/**
+ * Result of saveTemplateEdits: the dialogue edits written into
+ * the saved template (subject to Template Links, body text to
+ * the Drive file), or why nothing was written. Nothing sends.
+ * @typedef {Object} SaveTemplateResult
+ * @property {boolean} ok saved (or already identical)
+ * @property {string} brand brand the template belongs to
+ * @property {string} key template key
+ * @property {string} subject saved subject (placeholders unfilled)
+ * @property {number} imagesDropped body images the rebuilt body dropped
+ * @property {boolean} footerMarkerKept designed-footer marker preserved
+ * @property {boolean} unchanged true when nothing differed, nothing written
+ * @property {string} message plain-words outcome for the dialogue
  */
 
 /* ---- Action Dashboard form ---- */

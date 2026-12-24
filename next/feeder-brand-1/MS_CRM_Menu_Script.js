@@ -1040,6 +1040,20 @@ function apiSendEmail(brand, key, lead, token, opts) {
   return MSCRM.sendEmail(_ssId_(), brand, key, lead, token, opts);
 }
 /**
+ * @function apiSaveTemplateEdits
+ * @description Dialogue pass-through: save edited subject + email text into the saved brand template itself (separate from Send, which uses temporary changes once; nothing sends).
+ * @param {string} brand  brand name
+ * @param {string} key  template key
+ * @param {string} subject  edited subject line
+ * @param {string} editedText  edited email text below the header
+ * @param {LeadRecord} lead  lead record the values were filled from
+ * @returns {SaveTemplateResult} library saveTemplateEdits result
+ */
+function apiSaveTemplateEdits(brand, key, subject, editedText, lead) {
+  return MSCRM.saveTemplateEdits(_ssId_(), brand, key, subject,
+    editedText, lead);
+}
+/**
  * @function apiEmailDialogueState
  * @description Dialogue pass-through: email editor opening state (brands, template keys, loaded lead, dashboard-selected template, template file links).
  * @returns {EmailDialogueState} library getEmailDialogueState result

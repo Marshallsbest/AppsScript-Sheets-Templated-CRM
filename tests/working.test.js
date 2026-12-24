@@ -1,5 +1,5 @@
 'use strict';
-/** Working.js — one or more tests per function (53 functions). */
+/** Working.js — one or more tests per function (57 functions). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createEnv, loadLibrary, plain } = require('./helpers/harness');
@@ -1204,4 +1204,121 @@ test('added text inserts below title header; footer fallback preview', () => {
   assert.equal(draft.hasFooter, false);
   assert.match(draft.htmlBody, /Owner One/);
   assert.match(draft.htmlBody, /Company One/);
+});
+
+test('_placeholderValues_ fills from lead and settings', () => {
+  const { lib } = workingSetup(null, ['Brand 1']);
+  lib.setSetting('work1', 'USER_FULLNAME', 'Owner One');
+  lib.setSetting('work1', 'USER_MOBILE', '555-0199');
+  const values = plain(lib._placeholderValues_('work1', 'Brand 1',
+    { 'Customer Name': 'Ada Lovelace', 'Company Name': 'Salon A' },
+    lib.getSettings('work1')));
+  assert.equal(values.BRAND, 'Brand 1');
+  assert.equal(values.FIRST_NAME, 'Ada');
+  assert.equal(values.SALON_NAME, 'Salon A');
+  assert.equal(values.SENDER_NAME, 'Owner One');
+  assert.equal(values.SENDER_PHONE, '555-0199');
+  assert.equal(values.SENDER_EMAIL, 'owner@example.com');
+});
+
+test('_reversePlaceholders_ restores tokens longest value first', () => {
+  const { lib } = setup();
+  const out = lib._reversePlaceholders_(
+    'Hi Ada at Salon A, from Owner One (Owner). Call 5.',
+    { FIRST_NAME: 'Ada', SALON_NAME: 'Salon A',
+      SENDER_NAME: 'Owner One', COMPANY_NAME: 'Owner',
+      SENDER_PHONE: '5', TAGLINE: '' });
+  assert.equal(out,
+    'Hi [FIRST_NAME] at [SALON_NAME], from [SENDER_NAME] ' +
+    '([COMPANY_NAME]). Call 5.',
+    'longer value wins; blank/single-char values skipped');
+});
+
+test('_stripFooterTail_ cuts only an exact footer tail', () => {
+  const { lib } = setup();
+  const cut = plain(lib._stripFooterTail_(
+    'Body words here.\n\nOwner One\nCompany One',
+    'Owner One Company One'));
+  assert.equal(cut.stripped, true);
+  assert.equal(cut.text, 'Body words here.');
+  const kept = plain(lib._stripFooterTail_(
+    'Body words here.\n\nSomeone Else', 'Owner One Company One'));
+  assert.equal(kept.stripped, false);
+  assert.match(kept.text, /Someone Else/);
+});
+
+test('saveTemplateEdits writes subject + body into the template', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  lib.setSetting('work1', 'USER_FULLNAME', 'Owner One');
+  lib.setSetting('work1', 'USER_COMPANY', 'Company One');
+  lib.setSetting('work1', 'USER_MOBILE', '555-0199');
+  lib.setSetting('work1', 'USER_EMAIL', 'owner@example.com');
+  const fileId = 'savetemplatefileid123456789';
+  env.addDriveFile(fileId,
+    '<html><body><table>' +
+    '<tr><td><img src="hero.jpg"></td></tr>' +
+    '<tr><td><h1>Introduction</h1></td></tr>' +
+    '<tr><td><p>Old words for [SALON_NAME].</p>' +
+    '<img src="body.jpg"></td></tr>' +
+    '<!--MSCRM_FOOTER:Brand 1-->' +
+    '</table></body></html>');
+  const settings = env.sheet('work1', 'Settings');
+  const grid = env.grid('work1', 'Settings');
+  const rowIdx = grid.findIndex((r) =>
+    r[22] === 'Brand 1' && r[23] === 'Introduction') + 1;
+  settings.getRange(rowIdx, 25)
+    .setValue('https://drive.google.com/file/d/' + fileId + '/view');
+  const lead = { 'Customer Name': 'Ada Lovelace',
+    'Company Name': 'Salon A', Email: 'ada@example.com' };
+  const loaded = plain(lib.prepareEmail(
+    'work1', 'Brand 1', 'Introduction', lead));
+  assert.match(loaded.editableText, /Old words for Salon A/);
+  assert.match(loaded.editableText, /Owner One/,
+    'default footer rendered into editable text');
+  const res = plain(lib.saveTemplateEdits('work1', 'Brand 1',
+    'Introduction', 'New subject for Salon A',
+    'New words for Salon A, from Owner One.\n\n' +
+    loaded.editableText.split('\n\n').slice(-1)[0],
+    lead));
+  assert.equal(res.ok, true, res.message);
+  assert.equal(res.subject, 'New subject for [SALON_NAME]');
+  assert.equal(res.imagesDropped, 1, 'body image reported');
+  assert.equal(res.footerMarkerKept, true);
+  const saved = env.driveFiles.get(fileId).content;
+  assert.match(saved, /hero\.jpg/, 'header preserved verbatim');
+  assert.match(saved, /New words for \[SALON_NAME\], from \[SENDER_NAME\]\./);
+  assert.ok(!saved.includes('Old words'));
+  assert.ok(!saved.includes('body.jpg'));
+  assert.ok(saved.includes('<!--MSCRM_FOOTER:Brand 1-->'),
+    'footer marker kept, not baked in');
+  assert.equal((saved.match(/Owner One/g) || []).length, 0,
+    'footer tail stripped, sender tokenised');
+  assert.equal(env.grid('work1', 'Settings')[rowIdx - 1][25],
+    'New subject for [SALON_NAME]', 'subject row updated');
+  // Reloading shows the saved wording, filled for the lead.
+  const again = plain(lib.prepareEmail(
+    'work1', 'Brand 1', 'Introduction', lead));
+  assert.match(again.editableText, /New words for Salon A/);
+  assert.equal(again.subject, 'New subject for Salon A');
+  // Saving the identical text writes nothing.
+  const noop = plain(lib.saveTemplateEdits('work1', 'Brand 1',
+    'Introduction', again.subject, again.editableText, lead));
+  assert.equal(noop.ok, true);
+  assert.equal(noop.unchanged, true);
+  assert.equal(env.driveFiles.get(fileId).content, saved);
+});
+
+test('saveTemplateEdits refuses blank text and unlinked templates', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  const lead = { 'Company Name': 'Salon A',
+    Email: 'ada@example.com' };
+  const blank = plain(lib.saveTemplateEdits('work1', 'Brand 1',
+    'Introduction', 'Subject', '   ', lead));
+  assert.equal(blank.ok, false);
+  assert.match(blank.message, /blank/);
+  const unlinked = plain(lib.saveTemplateEdits('work1', 'Brand 9',
+    'Introduction', 'Subject', 'Some words.', lead));
+  assert.equal(unlinked.ok, false);
+  assert.match(unlinked.message, /No template file is linked/);
+  assert.equal(env.sentMail.length, 0, 'saving never sends');
 });
