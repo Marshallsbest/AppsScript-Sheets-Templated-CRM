@@ -167,7 +167,8 @@ every sheet:
   create a new feeder or connect an existing one), CRM Menu →
   Your details… and Show Getting Started page; once a feeder exists the full
   sorted menu (operational top-level — Open calling sidebar,
-  Send a brand email…, Your details…,
+  Send email…, the Build or edit email templates submenu
+  (Templates… / Footer… / Call to actions… designers), Your details…,
   Show Getting Started page; manual/maintenance under
   CRM Menu → Maintenance — Add a feeder spreadsheet…,
   Disconnect a feeder spreadsheet… (pick a connected feeder,
@@ -259,18 +260,31 @@ name (the editor rejects it) — hence the `_Script` suffixes.
   picks the alias by the lead's Brand and falls back to the
   account address. Duplicate sends are blocked by a send
   token.
-- **Email dialogue** (working spreadsheet: CRM Menu →
-  Send a brand email…):
-  load a template and it shows the subject and the email's
-  text below the header, readable and editable for this send
-  only; an "Add text after the header" field inserts a
-  personal note under the main header image / intro header
-  (at the template's `<!-- MS-CRM:INSERT -->` marker when
-  present, else after the header-image row, else after the
-  first heading); a full-page preview renders the complete
-  email exactly as it will send, updating as you edit, before
-  Send commits. The stored template is never changed by
-  dialogue edits.
+- **Send email** (working spreadsheet: CRM Menu → Send
+  email…; designing and sending are separate workflows, Luke
+  Dec 24): the pre-designed template loads with a Template in
+  use banner (brand follows the lead) and one preview;
+  everything is adjustable on the fly for this send — template
+  (dropdown fed by saved titles for the brand, expandable),
+  subject, your message under the header, email text, call to
+  action (dropdown fed by the brand's saved call to actions,
+  plus None), extra image — and the footer is already
+  attached. Adjustments are temporary and never saved; there
+  is no Save button and no layout grid while sending.
+- **Build or edit email templates** submenu — the designers:
+  *Templates…* creates a template from the section layout
+  grid (its title joins the Send email dropdown for the
+  brand) or edits a saved template's subject, wording and
+  images (raw text, placeholders unfilled; Save writes into
+  the Drive template file, header and designed-footer marker
+  preserved); *Footer…* designs the per-brand footer
+  templates reference by marker; *Call to actions…* is the
+  expandable per-brand library of named buttons (title,
+  button text, link — `[BOOKING_LINK]`, website, any URL —
+  colour) stored in the Settings Call to Actions table
+  (AK:AO), seeded with a default "Book a call" per brand.
+  A chosen call to action renders above the footer with link
+  placeholders resolved at send.
 
 ## Copy workflow (Template CRM)
 

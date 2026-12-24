@@ -55,4 +55,10 @@ declare const MSCRM: {
   disconnectAllFeeders: typeof disconnectAllFeeders;
   clearPersonalSettings: typeof clearPersonalSettings;
   saveYourDetails: typeof saveYourDetails;
+  listCallToActions: typeof listCallToActions;
+  saveCallToAction: typeof saveCallToAction;
+  deleteCallToAction: typeof deleteCallToAction;
+  getCallToActionState: typeof getCallToActionState;
+  getTemplateForEdit: typeof getTemplateForEdit;
+  templateTitlesFor: typeof templateTitlesFor;
 };

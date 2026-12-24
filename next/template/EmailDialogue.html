@@ -15,171 +15,83 @@ button:disabled{opacity:.45;cursor:default}
 #msg{margin-top:12px;font-size:13px;white-space:pre-wrap}
 #meta{margin-top:14px;font-size:13px;display:none}
 #which{background:#f3f0ea;border:1.5px solid #ddd6ca;border-radius:10px;padding:12px 14px;margin:0 0 14px}
-#dirty{color:#9a5b00;font-weight:600;font-size:13px;margin-top:10px;display:none}
 #previewWrap{margin-top:18px}
 #preview{border:1.5px solid #ddd6ca;border-radius:10px;padding:18px;background:#fff;overflow:auto}
 .step{color:#4a5568;font-weight:700}
 </style></head><body>
-<h2>Send a brand email</h2>
+<h2>Send email</h2>
 <div id="which"><b>Template in use:</b> <span id="whichName">loading…</span><br>
-<span class="hint">The brand follows the lead, and the template and
-sending address follow the brand. One template is on screen at a
-time, with one preview below.</span></div>
+<span class="hint">The brand follows the lead, and the template,
+call to actions and sending address follow the brand. The footer
+is already attached. Adjust anything below for this send — your
+changes are temporary and never saved back to the template.
+Building or major editing lives in CRM Menu → Build or edit
+email templates.</span></div>
+<div class="ex"><b>Example:</b> pick the <b>Introduction</b>
+template, add “Great speaking with you this morning” in your
+message, choose the <b>Book a call</b> call to action, check the
+preview, and Send.</div>
 
-<div id="sendView">
 <p><span class="step">1.</span> Choose the lead and template
-<span class="hint">(the editor loads itself — change the template
-and it appears below)</span></p>
+<span class="hint">(it loads itself — change the template and
+it appears below)</span></p>
 <div class="row">
 <div><label>Brand <span class="hint">(follows the lead)</span></label>
 <select id="brand"></select></div>
-<div><label>Change template</label><select id="key"></select></div>
+<div><label>Template</label><select id="key"></select></div>
 </div>
 <div id="noTemplate" class="ex" style="display:none">
-<b>No template file yet for this brand and category.</b>
-Create the starter template file (standard structure, lorem
-ipsum, placeholder brand image) in Drive, then edit its
-wording and images there — or add an image below for this
-send. The editor still works with the built-in wording
-meanwhile.
-<div class="btns" style="justify-content:flex-start">
-<button class="primary" onclick="createTemplate()">
-Create starter template file</button></div></div>
+<b>No template file yet for this brand and title.</b>
+The built-in wording below still sends. To build the real
+template, use CRM Menu → Build or edit email templates →
+Templates… — creating it there puts its title in this
+dropdown.</div>
 <div class="row">
 <div><label>Lead email</label><input id="email" placeholder="name@salon.example"></div>
 <div><label>Salon / company name</label><input id="company"></div>
 </div>
-<div class="btns" style="justify-content:space-between">
-<button class="ghost" onclick="showGrid()">
-Create new template → layout grid</button>
-<button class="ghost" onclick="load()">Reload template</button></div>
 
 <div id="editor" style="display:none">
-<p style="margin-top:16px"><span class="step">2.</span> Read it,
-change it, add to it</p>
+<p style="margin-top:16px"><span class="step">2.</span> Adjust
+it for this send</p>
 <div id="meta"></div>
-<label>Subject <span class="hint">(edit for this send, or Save it
-into the template)</span></label>
+<label>Subject <span class="hint">(adjust for this send if you like)</span></label>
 <input id="subject">
-<label>Add an image <span class="hint">(optional — paste an
-image address; it appears under the header in this send.
-For a permanent template image, edit the template file in
-Drive)</span></label>
-<input id="imageUrl" placeholder="https://example.com/image.jpg">
-<div class="btns" style="justify-content:flex-start;margin-top:8px">
-<button class="ghost" onclick="togglePicker()">
-Pick an image from my Drive</button></div>
-<label>Add text after the header
-<span class="hint">(optional, this send only — never saved;
-placed under the main header image / intro header, above
-the template wording)</span></label>
+<label>Your message
+<span class="hint">(optional — placed under the header, above
+the template wording; this send only)</span></label>
 <textarea id="added" rows="3"
  placeholder="e.g. Great speaking with you this morning — as promised, here are the details."></textarea>
 <label>Email text
 <span class="hint">(everything the template says below the
-header — edit freely; blank line starts a new paragraph)</span></label>
+header — adjust freely for this send; blank line starts a
+new paragraph)</span></label>
 <textarea id="edited" rows="12"></textarea>
-<div id="imagesWrap" style="display:none">
-<label>Images in this template
-<span class="hint">(remove any you no longer want)</span></label>
-<div id="images"></div></div>
-<div id="dirty">● Unsaved changes — Send will use them once;
-Save to template keeps them for next time.</div>
-<div class="btns">
-<button class="ghost" id="saveBtn" onclick="saveTemplate()">
-Save to template</button>
-<button class="primary" id="sendBtn" onclick="send()">Send</button>
-</div>
-<p class="hint"><b>Send</b> uses your changes for this email
-only — the saved template is untouched. <b>Save to
-template</b> writes the edited subject and email text into
-the saved template itself and sends nothing. The preview
-below shows exactly what either one does.</p>
-</div>
-</div>
-
-<div id="gridView" style="display:none">
-<p><span class="step">Create new template.</span> Choose the
-sections first, then the editor fields follow your choices.
-The template is saved as "&lt;Title&gt; - &lt;Brand&gt;.html"
-in Drive MS-CRM Email Templates / brand folder, and linked
-to the title selected in Change template for that brand.
-The single preview below follows the grid while you build.</p>
-<div class="row">
-<div><label>Brand colour (dividers + button)</label>
-<input type="color" id="brandColor" value="#4a5568">
-<span class="hint" id="brandColorHex"></span></div>
-<div><label>Footer background colour</label>
-<input type="color" id="footerColor" value="#f3f0ea">
-<span class="hint" id="footerColorHex"></span></div>
-</div>
-<label><input type="checkbox" id="dividers" checked
- style="width:auto"> Brand-colour lines between sections</label>
-<p><b>Section 1</b></p>
-<label><input type="checkbox" id="heroEnabled" checked
- style="width:auto"> Hero banner image</label>
-<input id="heroImage" placeholder="Hero image URL or Google Drive file link (blank = placeholder)">
-<label><input type="checkbox" id="titleEnabled" checked
- style="width:auto"> Custom title text below the hero</label>
-<input id="titleText" placeholder="Title text">
-<p><b>Section 2</b> <span class="hint">(two halves: text keeps
-a margin, image is full-bleed)</span></p>
-<div class="row">
-<div><label>Left half</label><select id="s2lt">
-<option value="text">Text</option>
-<option value="image">Image</option></select>
-<textarea id="s2lc" rows="3" placeholder="Text, or image URL / Drive link"></textarea></div>
-<div><label>Right half</label><select id="s2rt">
-<option value="image">Image</option>
-<option value="text">Text</option></select>
-<textarea id="s2rc" rows="3" placeholder="Image URL / Drive link, or text"></textarea></div>
-</div>
-<p><b>Section 3</b> <span class="hint">(same as Section 2)</span></p>
-<div class="row">
-<div><label>Left half</label><select id="s3lt">
-<option value="image">Image</option>
-<option value="text">Text</option></select>
-<textarea id="s3lc" rows="3" placeholder="Image URL / Drive link, or text"></textarea></div>
-<div><label>Right half</label><select id="s3rt">
-<option value="text">Text</option>
-<option value="image">Image</option></select>
-<textarea id="s3rc" rows="3" placeholder="Text, or image URL / Drive link"></textarea></div>
-</div>
-<p><b>Section 4</b></p>
-<label><input type="checkbox" id="ctaEnabled" checked
- style="width:auto"> Full-width centre call-to-action button</label>
-<div class="row">
-<div><label>Button text</label>
-<input id="ctaText" value="Book a call"></div>
-<div><label>Button link</label>
-<input id="ctaLink" placeholder="[BOOKING_LINK]"></div>
-</div>
-<p><b>Section 5 — footer signature</b></p>
-<label>Footer type</label>
-<select id="footerType">
-<option value="designed">Use my designed footer</option>
-<option value="text">Text signature</option>
-<option value="image">Signature image (full width)</option>
-</select>
-<input id="footerImage" placeholder="Footer signature image URL or Google Drive file link (embedded inline on send)">
-<textarea id="footerText" rows="3"
- placeholder="[SENDER_NAME]&#10;[COMPANY_NAME]&#10;[SENDER_PHONE]"></textarea>
-<div class="btns" style="justify-content:flex-start">
+<label>Call to action
+<span class="hint">(a saved button for this brand, above the
+footer — or None. Create more in CRM Menu → Build or edit
+email templates → Call to actions…)</span></label>
+<select id="cta"></select>
+<label>Add an image <span class="hint">(optional — paste an
+image address or pick from Drive; it appears under the
+header in this send only)</span></label>
+<input id="imageUrl" placeholder="https://example.com/image.jpg">
+<div class="btns" style="justify-content:flex-start;margin-top:8px">
 <button class="ghost" onclick="togglePicker()">
 Pick an image from my Drive</button></div>
-<div class="btns">
-<button class="ghost" onclick="showSend()">← Back to send</button>
-<button class="primary" onclick="createFromLayout()">
-Create template from this layout</button></div>
-</div>
-
 <div id="picker" style="display:none">
-<p class="hint">Click an image and it fills the image field
-you last clicked into (footer signature if none). Drive
+<p class="hint">Click an image to use it in this send. Drive
 images are embedded inline when the email sends, so the
 file needs no public sharing.</p>
 <div id="pickerGrid" style="display:flex;flex-wrap:wrap;gap:10px">
 </div></div>
+<div class="btns">
+<button class="primary" id="sendBtn" onclick="send()">Send</button>
+</div>
+<p class="hint"><b>Send</b> uses your adjustments for this
+email only — the saved template, footer and call to actions
+are untouched.</p>
+</div>
 
 <div id="previewWrap">
 <p><span class="step">3.</span> Preview
@@ -189,8 +101,7 @@ file needs no public sharing.</p>
 <div id="msg"></div>
 <script>
 var loaded=null, sendToken=null, previewTimer=null;
-var view='send', baselineSubject='', baselineText='';
-var saveArmed=false, saveArmTimer=null;
+var state=null;
 function val(id){return document.getElementById(id).value;}
 function esc(s){return String(s||'').replace(/&/g,'&amp;')
  .replace(/</g,'&lt;').replace(/>/g,'&gt;')
@@ -199,35 +110,27 @@ function lead(){return {'Email':val('email'),
  'Company Name':val('company')};}
 function opts(){return {subject:val('subject'),
  addedText:val('added'), editedText:val('edited'),
- imageUrl:val('imageUrl')};}
+ imageUrl:val('imageUrl'), ctaTitle:val('cta')};}
 function fail(e){document.getElementById('msg').textContent=
  (e&&e.message?e.message:JSON.stringify(e));}
 function updateWhich(){
  document.getElementById('whichName').textContent=
   (val('brand')||'—')+' — '+(val('key')||'—');}
-function isDirty(){
- return val('subject')!==baselineSubject ||
-  val('edited')!==baselineText;}
-function updateDirty(){
- document.getElementById('dirty').style.display=
-  isDirty()?'block':'none';
- if(!isDirty())disarmSave();}
-function disarmSave(){
- saveArmed=false;clearTimeout(saveArmTimer);
- var b=document.getElementById('saveBtn');
- if(b)b.textContent='Save to template';}
-function showGrid(){
- view='grid';
- document.getElementById('sendView').style.display='none';
- document.getElementById('gridView').style.display='block';
- document.getElementById('picker').style.display='none';
- colourHex();gridPreview();}
-function showSend(){
- view='send';
- document.getElementById('gridView').style.display='none';
- document.getElementById('sendView').style.display='block';
- document.getElementById('picker').style.display='none';
- preview();}
+function fillSelect(id,vals,selected){
+ var el=document.getElementById(id);el.innerHTML='';
+ vals.forEach(function(v){var o=document.createElement('option');
+  o.value=v;o.textContent=v;el.appendChild(o);});
+ if(selected&&vals.indexOf(selected)>=0)el.value=selected;}
+function fillBrandLists(keepKey){
+ if(!state)return;
+ var brand=val('brand');
+ var titles=(state.templatesByBrand&&
+   state.templatesByBrand[brand])||state.templateKeys||[];
+ fillSelect('key',titles,keepKey||val('key'));
+ var ctas=((state.ctasByBrand&&state.ctasByBrand[brand])||[])
+   .concat(['None']);
+ fillSelect('cta',ctas,ctas[0]);
+}
 function load(){
  updateWhich();
  document.getElementById('msg').textContent='Loading template…';
@@ -243,29 +146,26 @@ function load(){
   document.getElementById('subject').value=d.subject;
   document.getElementById('added').value='';
   document.getElementById('edited').value=d.editableText;
-  baselineSubject=d.subject;baselineText=d.editableText;
-  disarmSave();updateDirty();updateWhich();
+  document.getElementById('imageUrl').value='';
+  updateWhich();
   document.getElementById('sendBtn').disabled=false;
   document.getElementById('msg').textContent='';
   document.getElementById('noTemplate').style.display=
    d.hasTemplate?'none':'block';
-  if(d.hasTemplate&&d.templateLink){
-   document.getElementById('meta').innerHTML+=
-    ' &nbsp; <a href="'+esc(d.templateLink)+'" target="_blank">'+
-    'Open template file in Drive</a>';}
-  preview();loadImages();
+  preview();
   if(d.hasFooter===false){
    document.getElementById('msg').textContent=
     'No designed footer saved for '+val('brand')+
-    ' yet — preview shows a default footer from Your '+
-    'details. Use CRM Menu \u2192 Design my email footer\u2026';}
+    ' yet — the preview shows a default footer from Your '+
+    'details. Design one in CRM Menu → Build or edit email '+
+    'templates → Footer…';}
  }).withFailureHandler(fail)
-  .apiPrepareEmail(val('brand'),val('key'),lead());
+  .apiPrepareEmail(val('brand'),val('key'),lead(),
+   {ctaTitle:val('cta')});
 }
 function preview(){
- if(view!=='send'||!loaded)return;
+ if(!loaded)return;
  google.script.run.withSuccessHandler(function(d){
-  if(view!=='send')return;
   document.getElementById('preview').innerHTML=
    '<b>To:</b> '+esc(d.to)+'<br><b>From:</b> '+esc(d.from)+
    '<br><b>Subject:</b> '+esc(d.subject)+'<hr>'+d.htmlBody;
@@ -273,88 +173,42 @@ function preview(){
   .apiPrepareEmail(val('brand'),val('key'),lead(),opts());
 }
 function queuePreview(){
- if(view!=='send'||!loaded)return;
+ if(!loaded)return;
  clearTimeout(previewTimer);
  previewTimer=setTimeout(preview,800);
 }
 ['subject','added','edited','imageUrl'].forEach(function(id){
  document.getElementById(id)
-  .addEventListener('input',function(){
-   updateDirty();queuePreview();});
+  .addEventListener('input',queuePreview);
 });
-function saveTemplate(){
- if(!loaded)return;
- if(!isDirty()){
-  document.getElementById('msg').textContent=
-   'No changes to save — the template already says exactly this.';
-  return;}
- if(!saveArmed){
-  // Two-tap arm: saving replaces the saved template wording.
-  saveArmed=true;
-  document.getElementById('saveBtn').textContent=
-   'Tap again to save into '+val('brand')+' — '+val('key');
-  document.getElementById('msg').textContent=
-   'Save writes the edited subject and email text into the '+
-   'saved '+val('brand')+' — '+val('key')+' template '+
-   '(layout below the header is rebuilt as the preview '+
-   'shows). Nothing sends. Tap Save again to confirm.';
-  clearTimeout(saveArmTimer);
-  saveArmTimer=setTimeout(disarmSave,6000);
-  return;}
- disarmSave();
- var btn=document.getElementById('saveBtn');
- btn.disabled=true;
- document.getElementById('msg').textContent=
-  'Saving into the template…';
- google.script.run.withSuccessHandler(function(r){
-  btn.disabled=false;
-  document.getElementById('msg').textContent=r.message||'';
-  if(r.ok){
-   baselineSubject=val('subject');
-   baselineText=val('edited');
-   updateDirty();preview();loadImages();}
- }).withFailureHandler(function(e){
-  btn.disabled=false;fail(e);
- }).apiSaveTemplateEdits(val('brand'),val('key'),val('subject'),
-  val('edited'),lead());
-}
+document.getElementById('cta')
+ .addEventListener('change',preview);
 function send(){
  if(!loaded){load();return;}
  document.getElementById('sendBtn').disabled=true;
+ document.getElementById('msg').textContent='Sending…';
  google.script.run.withSuccessHandler(function(r){
   document.getElementById('msg').textContent=r.ok?
-   'Sent to '+r.to+' from '+r.from+' — “'+r.subject+'”'+
-   (isDirty()
-    ? ' Your unsaved changes were used for this email only;'+
-      ' the saved template is unchanged.'
-    : '')
+   '✓ Sent to '+r.to+' from '+r.from+' — “'+r.subject+'”. '+
+   'Your adjustments were used for this email only; the '+
+   'saved template is unchanged.'
    :r.message;
   if(!r.ok)document.getElementById('sendBtn').disabled=false;
  }).withFailureHandler(function(e){
   document.getElementById('sendBtn').disabled=false;fail(e);
  }).apiSendEmail(val('brand'),val('key'),lead(),sendToken,opts());
 }
-function fillSelect(id,vals,selected){
- var el=document.getElementById(id);el.innerHTML='';
- vals.forEach(function(v){var o=document.createElement('option');
-  o.value=v;o.textContent=v;el.appendChild(o);});
- if(selected)el.value=selected;}
-function createTemplate(){
- document.getElementById('msg').textContent=
-  'Creating starter template files…';
- google.script.run.withSuccessHandler(function(r){
-  document.getElementById('msg').textContent=
-   'Created '+r.created+' template file(s) in Drive folder "'+
-   r.folder+'". Reloading the editor…';
-  load();
- }).withFailureHandler(fail).apiCreateTemplateFiles();}
-['brand','key'].forEach(function(id){
- document.getElementById(id).addEventListener('change',load);});
+document.getElementById('brand')
+ .addEventListener('change',function(){
+  fillBrandLists();load();});
+document.getElementById('key')
+ .addEventListener('change',load);
 // Open already loaded: queued lead + dashboard-selected template.
 google.script.run.withSuccessHandler(function(st){
+ state=st;
  fillSelect('brand',st.brands,
   st.lead?st.lead['Brand']:(st.brands[0]||''));
- fillSelect('key',st.templateKeys,st.selectedKey);
+ fillBrandLists(st.selectedKey);
  if(st.lead){
   document.getElementById('email').value=st.lead['Email']||'';
   document.getElementById('company').value=
@@ -364,63 +218,6 @@ google.script.run.withSuccessHandler(function(st){
  fillSelect('key',['Introduction'],'Introduction');fail(e);
 }).apiEmailDialogueState();
 
-function half(t,c){return {type:val(t),content:val(c)};}
-function createFromLayout(){
- var layout={
-  brandColor:val('brandColor'),footerColor:val('footerColor'),
-  dividers:document.getElementById('dividers').checked,
-  heroEnabled:document.getElementById('heroEnabled').checked,
-  heroImage:val('heroImage'),
-  titleEnabled:document.getElementById('titleEnabled').checked,
-  titleText:val('titleText'),
-  section2:{left:half('s2lt','s2lc'),right:half('s2rt','s2rc')},
-  section3:{left:half('s3lt','s3lc'),right:half('s3rt','s3rc')},
-  ctaEnabled:document.getElementById('ctaEnabled').checked,
-  ctaText:val('ctaText'),ctaLink:val('ctaLink'),
-  footerType:val('footerType'),footerImage:val('footerImage'),
-  footerText:val('footerText')};
- document.getElementById('msg').textContent=
-  'Creating template from layout…';
- google.script.run.withSuccessHandler(function(r){
-  document.getElementById('msg').textContent=
-   'Template created: '+val('key')+' - '+val('brand')+
-   ' in Drive '+r.folder+'. Back to send, editor reloaded.';
-  showSend();load();
- }).withFailureHandler(fail)
-  .apiCreateTemplateFromLayout(val('brand'),val('key'),layout);}
-function loadImages(){
- google.script.run.withSuccessHandler(function(imgs){
-  var wrap=document.getElementById('imagesWrap');
-  var box=document.getElementById('images');
-  if(!imgs.length){wrap.style.display='none';return;}
-  wrap.style.display='block';box.innerHTML='';
-  imgs.forEach(function(src){
-   var row=document.createElement('div');
-   row.style.cssText='display:flex;gap:10px;align-items:center;'+
-    'margin:6px 0';
-   var img=document.createElement('img');img.src=src;
-   img.style.cssText='width:90px;height:auto;border:1px solid #ddd';
-   var label=document.createElement('span');
-   label.textContent=src;label.style.cssText=
-    'flex:1;font-size:12px;word-break:break-all';
-   var btn=document.createElement('button');
-   btn.className='ghost';btn.textContent='Remove';
-   btn.onclick=function(){
-    google.script.run.withSuccessHandler(function(){
-     loadImages();load();
-    }).withFailureHandler(fail)
-     .apiRemoveTemplateImage(val('brand'),val('key'),src);};
-   row.appendChild(img);row.appendChild(label);
-   row.appendChild(btn);box.appendChild(row);});
- }).withFailureHandler(fail)
-  .apiTemplateImages(val('brand'),val('key'));}
-
-var lastImageField='footerImage';
-['heroImage','footerImage','s2lc','s2rc','s3lc','s3rc',
- 'imageUrl'].forEach(function(id){
- var el=document.getElementById(id);
- if(el)el.addEventListener('focus',function(){
-  lastImageField=id;});});
 function togglePicker(){
  var p=document.getElementById('picker');
  if(p.style.display!=='none'){p.style.display='none';return;}
@@ -441,103 +238,11 @@ function togglePicker(){
    name.textContent=im.name;
    name.style.cssText='font-size:11px;word-break:break-all';
    cell.appendChild(img);cell.appendChild(name);
-   cell.title='Use in '+lastImageField;
    cell.onclick=function(){
-    document.getElementById(lastImageField).value=im.url;
+    document.getElementById('imageUrl').value=im.url;
     document.getElementById('msg').textContent=
-     im.name+' added. It will embed inline on send.';
-    p.style.display='none';
-    if(view==='grid')gridPreview();else queuePreview();};
+     im.name+' added for this send. It will embed inline.';
+    p.style.display='none';queuePreview();};
    grid.appendChild(cell);});
  }).withFailureHandler(fail).apiListDriveImages();}
-
-function colourHex(){
- document.getElementById('brandColorHex').textContent=
-  'Selected: '+val('brandColor')+
-  ' — divider lines and button, see preview.';
- document.getElementById('footerColorHex').textContent=
-  'Selected: '+val('footerColor')+' — see preview.';}
-function gridHalf(t,c){
- if(val(t)==='image'){
-  return '<td width="50%" style="padding:0;">'+
-   (val(c)
-    ? '<img src="'+esc(val(c))+'" alt="" '+
-      'style="display:block;width:100%;">'
-    : '<div style="background:#eee;padding:36px 0;'+
-      'text-align:center;color:#5f5a52;">Image half</div>')+
-   '</td>';}
- return '<td width="50%" valign="top" style="padding:24px 36px;'+
-  'font-family:Arial,Helvetica,sans-serif;font-size:15px;'+
-  'line-height:1.6;">'+
-  esc(val(c)).replace(/\n/g,'<br>')+'</td>';}
-function gridPreview(){
- if(view!=='grid')return;
- colourHex();
- var brand=esc(val('brandColor'));
- var divider=document.getElementById('dividers').checked
-  ? '<tr><td style="padding:0 36px;"><hr style="border:0;'+
-    'border-top:3px solid '+brand+';margin:0;"></td></tr>'
-  : '';
- var rows='';
- if(document.getElementById('heroEnabled').checked){
-  rows+='<tr><td style="padding:0;">'+
-   (val('heroImage')
-    ? '<img src="'+esc(val('heroImage'))+'" alt="" '+
-      'style="display:block;width:100%;">'
-    : '<div style="background:#eee;padding:48px 0;'+
-      'text-align:center;color:#5f5a52;">Hero banner</div>')+
-   '</td></tr>';}
- if(document.getElementById('titleEnabled').checked){
-  rows+='<tr><td style="padding:24px 36px 0;font-family:Arial,'+
-   'Helvetica,sans-serif;"><h1 style="margin:0;font-size:24px;">'+
-   esc(val('titleText')||val('key'))+'</h1></td></tr>';}
- [['s2lt','s2lc','s2rt','s2rc'],['s3lt','s3lc','s3rt','s3rc']]
-  .forEach(function(s){
-   rows+=divider+'<tr><td style="padding:0;">'+
-    '<table role="presentation" width="100%" cellpadding="0" '+
-    'cellspacing="0" border="0"><tr>'+
-    gridHalf(s[0],s[1])+gridHalf(s[2],s[3])+
-    '</tr></table></td></tr>';});
- if(document.getElementById('ctaEnabled').checked){
-  rows+=divider+'<tr><td align="center" '+
-   'style="padding:24px 36px;"><span style="background-color:'+
-   brand+';color:#ffffff;padding:12px 28px;border-radius:6px;'+
-   'font-family:Arial,Helvetica,sans-serif;font-size:15px;'+
-   'display:inline-block;">'+
-   esc(val('ctaText')||'Book a call')+'</span></td></tr>';}
- rows+=divider;
- if(val('footerType')==='designed'){
-  rows+='<tr><td style="padding:24px 36px;background-color:'+
-   esc(val('footerColor'))+';font-family:Arial,Helvetica,'+
-   'sans-serif;font-size:14px;">Your designed footer for '+
-   esc(val('brand'))+' goes here.</td></tr>';
- }else if(val('footerType')==='image'){
-  rows+='<tr><td style="padding:0;background-color:'+
-   esc(val('footerColor'))+';">'+
-   (val('footerImage')
-    ? '<img src="'+esc(val('footerImage'))+'" alt="" '+
-      'style="display:block;width:100%;">'
-    : '<div style="padding:36px 0;text-align:center;'+
-      'color:#5f5a52;">Footer signature image</div>')+
-   '</td></tr>';
- }else{
-  rows+='<tr><td style="padding:24px 36px;background-color:'+
-   esc(val('footerColor'))+';font-family:Arial,Helvetica,'+
-   'sans-serif;font-size:14px;line-height:1.6;">'+
-   esc(val('footerText')||
-    '[SENDER_NAME]\n[COMPANY_NAME]\n[SENDER_PHONE]')
-    .replace(/\n/g,'<br>')+'</td></tr>';}
- document.getElementById('preview').innerHTML=
-  '<p class="hint">New template layout for '+esc(val('brand'))+
-  ' — '+esc(val('key'))+' (not saved yet)</p>'+
-  '<table role="presentation" width="100%" cellpadding="0" '+
-  'cellspacing="0" border="0" '+
-  'style="background-color:#ffffff;">'+rows+'</table>';}
-['brandColor','footerColor','dividers','heroEnabled','heroImage',
- 'titleEnabled','titleText','s2lt','s2lc','s2rt','s2rc','s3lt',
- 's3lc','s3rt','s3rc','ctaEnabled','ctaText','ctaLink',
- 'footerType','footerImage','footerText'].forEach(function(id){
- var el=document.getElementById(id);
- el.addEventListener('input',gridPreview);
- el.addEventListener('change',gridPreview);});
 </script></body></html>

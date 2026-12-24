@@ -307,7 +307,7 @@ function _syncWelcome_() {
 }
 /**
  * @function buildMenu_
- * @description Builds the staged menu. First run for this person: only setup and the Getting Started page. Working spreadsheet after setup/claim but before any feeder exists: only Add a feeder spreadsheet\u2026 (one dialogue: create new or connect existing), Your details\u2026 and Show Getting Started page — nothing else is usable until a feeder is done. Once a feeder exists (remembered in UserProperties or recorded in Settings AB:AC) the full menu appears, sorted: operational items top-level (Open calling sidebar, Send a brand email\u2026, Your details\u2026, Show Getting Started page), manual/maintenance items under Maintenance (Add a feeder spreadsheet\u2026, Filter brand page\u2026, Create new working spreadsheet\u2026, force functions). Feeder menu likewise: Compile leads top-level, manual items under Maintenance.
+ * @description Builds the staged menu. First run for this person: only setup and the Getting Started page. Working spreadsheet after setup/claim but before any feeder exists: only Add a feeder spreadsheet\u2026 (one dialogue: create new or connect existing), Your details\u2026 and Show Getting Started page — nothing else is usable until a feeder is done. Once a feeder exists (remembered in UserProperties or recorded in Settings AB:AC) the full menu appears, sorted: operational items top-level (Open calling sidebar, Send email\u2026, the Build or edit email templates submenu — Templates\u2026 / Footer\u2026 / Call to actions\u2026 designers, designing kept separate from sending, Luke Dec 24 — Your details\u2026, Show Getting Started page), manual/maintenance items under Maintenance (Add a feeder spreadsheet\u2026, Filter brand page\u2026, Create new working spreadsheet\u2026, force functions). Feeder menu likewise: Compile leads top-level, manual items under Maintenance.
  * @param {SettingsMap} settings  Settings key/value map
  * @returns {string} the menu name used
  */
@@ -337,10 +337,15 @@ function buildMenu_(settings) {
       .addSeparator()
       .addItem('Show Getting Started page', 'openWelcome');
   } else if (role === 'working') {
+    var emailTemplates = ui.createMenu(
+      'Build or edit email templates')
+      .addItem('Templates\u2026', 'menuTemplates')
+      .addItem('Footer\u2026', 'menuDesignFooter')
+      .addItem('Call to actions\u2026', 'menuCallToActions');
     menu.addItem('Open calling sidebar', 'openSidebar')
       .addItem('Log call time', 'menuLogCallTime')
-      .addItem('Send a brand email\u2026', 'openEmailDialogue')
-      .addItem('Design my email footer\u2026', 'menuDesignFooter')
+      .addItem('Send email\u2026', 'openEmailDialogue')
+      .addSubMenu(emailTemplates)
       .addItem('Your details\u2026', 'openYourDetails')
       .addSeparator()
       .addItem('Show Getting Started page', 'openWelcome');
@@ -520,7 +525,7 @@ function onEditInstallable(e) {
         // this template and lead (Luke, Dec 23).
         SpreadsheetApp.getActiveSpreadsheet().toast(
           dashRes.infoSelected + ' selected. Open CRM Menu ' +
-          '\u2192 Send a brand email\u2026 for the email ' +
+          '\u2192 Send email\u2026 for the email ' +
           'editor.', 'MS-CRM', 8);
       }
       return;
@@ -575,11 +580,11 @@ function _dialog_(file, title, width, height, vars) {
 function openSetup() { _dialog_('SetupDialogue', 'Set up MS-CRM', 560, 640); }
 /**
  * @function openEmailDialogue
- * @description Menu opener: send-a-brand-email dialogue (view/edit template text, add text after the header, full preview before sending).
+ * @description Menu opener: Send email dialogue — the pre-designed template loads and everything is adjustable on the fly for this send (template, subject, message, email text, call to action, extra image; footer already attached), one preview, temporary adjustments only, nothing saved. Building/editing templates, footer and call to actions lives in the Build or edit email templates submenu (Luke, Dec 24).
  * @returns {void}
  */
 function openEmailDialogue() {
-  _dialog_('EmailDialogue', 'Send a brand email', 920, 720);
+  _dialog_('EmailDialogue', 'Send email', 920, 720);
 }
 /**
  * @function openAddFeeder
@@ -1041,7 +1046,7 @@ function apiSendEmail(brand, key, lead, token, opts) {
 }
 /**
  * @function apiSaveTemplateEdits
- * @description Dialogue pass-through: save edited subject + email text into the saved brand template itself (separate from Send, which uses temporary changes once; nothing sends).
+ * @description Dialogue pass-through: Templates designer pass-through: save edited subject + email text into the saved brand template itself (designing is separate from sending; Send email adjustments are temporary and never saved).
  * @param {string} brand  brand name
  * @param {string} key  template key
  * @param {string} subject  edited subject line
@@ -1196,15 +1201,72 @@ function menuLogCallTime() {
     '.', 'MS-CRM', 5);
 }
 /**
+ * @function menuTemplates
+ * @description Menu action (Build or edit email templates submenu): opens the Templates designer — create a template from the layout grid (its title joins the Send email dropdown) or edit a saved template's subject, wording and images. Major editing lives here, never while sending (Luke, Dec 24).
+ * @returns {void}
+ */
+function menuTemplates() {
+  _dialog_('TemplateDesigner', 'Build or edit email templates — Templates', 920, 760);
+}
+/**
+ * @function menuCallToActions
+ * @description Menu action (Build or edit email templates submenu): opens the Call to actions designer — the expandable per-brand library of named buttons (booking, website, any link) picked at send time (Luke, Dec 24).
+ * @returns {void}
+ */
+function menuCallToActions() {
+  _dialog_('CtaDesigner', 'Build or edit email templates — Call to actions', 720, 700);
+}
+/**
  * @function menuDesignFooter
- * @description Menu action: opens the footer designer dialogue — design a reusable email footer/signature once per brand, referenced by templates so one change updates them all.
+ * @description Menu action (Build or edit email templates submenu): opens the footer designer dialogue — design a reusable email footer/signature once per brand, referenced by templates so one change updates them all.
  * @returns {void}
  */
 function menuDesignFooter() {
   var html = HtmlService.createTemplateFromFile('FooterDesigner')
     .evaluate().setWidth(720).setHeight(760);
   SpreadsheetApp.getUi().showModalDialog(html,
-    'Design my email footer');
+    'Build or edit email templates — Footer');
+}
+/**
+ * @function apiTemplateForEdit
+ * @description Templates designer pass-through: one saved template's raw subject/text (placeholders unfilled) for editing.
+ * @param {string} brand  brand name
+ * @param {string} key  template title
+ * @returns {TemplateEditState} library getTemplateForEdit result
+ */
+function apiTemplateForEdit(brand, key) {
+  return MSCRM.getTemplateForEdit(_ssId_(), brand, key);
+}
+/**
+ * @function apiCallToActionState
+ * @description Call to actions designer pass-through: brands and the chosen brand's saved call to actions.
+ * @param {string} brand  brand name, blank for first brand
+ * @returns {CallToActionState} library getCallToActionState result
+ */
+function apiCallToActionState(brand) {
+  return MSCRM.getCallToActionState(_ssId_(), brand);
+}
+/**
+ * @function apiSaveCallToAction
+ * @description Call to actions designer pass-through: create or update one named call to action for a brand; its title joins the Send email dropdown.
+ * @param {string} brand  brand name
+ * @param {CallToAction} cta  { title, text, link, color }
+ * @param {string} originalTitle  title being edited, '' for new
+ * @returns {CallToActionResult} library saveCallToAction result
+ */
+function apiSaveCallToAction(brand, cta, originalTitle) {
+  return MSCRM.saveCallToAction(_ssId_(), brand, cta,
+    originalTitle);
+}
+/**
+ * @function apiDeleteCallToAction
+ * @description Call to actions designer pass-through: delete one call to action from a brand's library (dialogue confirms first).
+ * @param {string} brand  brand name
+ * @param {string} title  CTA title to delete
+ * @returns {CallToActionResult} library deleteCallToAction result
+ */
+function apiDeleteCallToAction(brand, title) {
+  return MSCRM.deleteCallToAction(_ssId_(), brand, title);
 }
 /**
  * @function apiFooterDesign

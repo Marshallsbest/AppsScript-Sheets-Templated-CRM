@@ -430,19 +430,44 @@ is not a delete of the system.
 
 ## Email
 
-**Template key / title** — The name of an email's purpose, the same
-across every brand (Introduction, Voicemail Left, Pricing,
-Follow-up 1, …). The owner picks a key; the variant sent is the one
-for the lead's stamped Brand, chosen automatically, never picked by
-hand. Brand-specific product keys are extra keys the owner adds.
-The key names the purpose, not the brand and not the file.
+**Template key / title** — The name of an email's purpose. The
+generic keys (Introduction, Voicemail Left, Pricing, Follow-up 1, …)
+exist for every brand; the owner may also create extra titles for a
+brand in the Templates designer, and a created title joins that
+brand's Send email dropdown — the list is expandable, existing
+titles remain (Luke, Dec 24, 2026). The owner picks a title; the
+variant sent is the one for the lead's stamped Brand, chosen
+automatically, never picked by hand. The title names the purpose,
+not the brand and not the file.
+
+**Send email** — The adjusting-and-sending workflow (CRM Menu →
+Send email…): the pre-designed template loads, everything is
+adjustable on the fly for that send (template, subject, message,
+email text, call to action, extra image), the footer is already
+attached, one preview, and adjustments are temporary — never saved
+back. It is not where templates are built; that is the designers.
+(Luke, Dec 24, 2026.)
+
+**Build or edit email templates** — The menu submenu holding the
+three designers — Templates…, Footer…, Call to actions… — where
+creating and major editing happen, as a separate workflow from
+sending. Saving a template happens only here, never while sending.
+(Luke, Dec 24, 2026.)
+
+**Call to action** — A named, reusable button in a brand's
+expandable library (title, button text, link, colour), created in
+the Call to actions designer and picked at send time; it renders
+above the footer with link placeholders resolved. Links are
+flexible per brand — booking, website, anything — and there is no
+cap on how many a brand may have. "None" at send means no button.
+Not the template's own built-in button, and not the footer.
 
 **Template Links** — The Settings table (Brand | Key | Link |
 Subject) pointing each brand-and-key pair at that brand's template
 file and its subject line. It is the registry of templates, not the
 templates themselves; the template text lives in the linked files,
-and editing an email in the send dialogue never changes the stored
-template.
+and adjusting an email in Send email never changes the stored
+template — only the Templates designer writes to it.
 
 **Placeholder** — A bracketed token in a template (`[BRAND]`,
 `[FIRST_NAME]`, `[BOOKING_LINK]`, …) filled from the lead and

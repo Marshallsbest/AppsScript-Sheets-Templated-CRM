@@ -109,19 +109,33 @@ test('buildMenu_ working menu is slim with Maintenance submenu', () => {
   assert.equal(name, 'CRM Menu');
   const menu = env.menus.find((m) => m.added);
   assert.ok(menu.labels().includes('Open calling sidebar'));
-  assert.ok(menu.labels().some((l) => l.startsWith('Send a brand email')));
+  assert.ok(menu.labels().some((l) => l.startsWith('Send email')));
   assert.ok(menu.labels().includes('Prepare working spreadsheet'));
   assert.ok(menu.labels().includes('Rebuild dashboard form'));
   assert.ok(!menu.labels().includes('Compile leads'),
     'feeder actions stay out of the working menu');
-  const maintenance = menu.items.find((i) => i.type === 'submenu').menu;
+  const maintenance = menu.items.find((i) =>
+    i.type === 'submenu' && i.menu.name === 'Maintenance').menu;
   assert.equal(maintenance.name, 'Maintenance');
+  // Luke, Dec 24: designing is its own submenu, separate from
+  // sending; the old titles are gone.
+  const designers = menu.items.find((i) =>
+    i.type === 'submenu' &&
+    i.menu.name === 'Build or edit email templates').menu;
+  assert.deepEqual(designers.labels(),
+    ['Templates…', 'Footer…', 'Call to actions…']);
+  assert.deepEqual(designers.handlers(),
+    ['menuTemplates', 'menuDesignFooter', 'menuCallToActions']);
+  assert.ok(!menu.labels().some((l) =>
+    l.includes('Send a brand email') ||
+    l.includes('Design my email footer')),
+    'old email titles gone everywhere');
   // Sorted (Luke Dec 22): operational top-level, manual under
   // Maintenance.
   const top = menu.items.filter((i) => i.type === 'item')
     .map((i) => i.label);
   assert.ok(top.includes('Open calling sidebar'));
-  assert.ok(top.some((l) => l.startsWith('Send a brand email')));
+  assert.ok(top.some((l) => l.startsWith('Send email')));
   assert.ok(top.includes('Show Getting Started page'));
   for (const manual of ['Add a feeder spreadsheet', 'Filter brand page',
     'Create new working spreadsheet']) {
@@ -493,7 +507,7 @@ test('_dialog_ opens the HTML file at the requested size', () => {
 // Each dialogue opener: exact file, title and size.
 [
   ['openSetup', 'SetupDialogue', 'Set up MS-CRM', 560, 640],
-  ['openEmailDialogue', 'EmailDialogue', 'Send a brand email', 920, 720],
+  ['openEmailDialogue', 'EmailDialogue', 'Send email', 920, 720],
   ['openAddFeeder', 'CreateSheetDialogue',
    'Add a feeder spreadsheet', 520, 600],
   ['openYourDetails', 'YourDetailsDialogue',
@@ -890,7 +904,8 @@ test('_forgetFeeder_ menuDisconnectFeeder pick, confirm, restage', () => {
   ctx.buildMenu_({ SHEET_ROLE: 'working',
     SETUP_COMPLETE: 'TRUE' });
   const maintenance = env.menus.filter((m) => m.added).pop()
-    .items.find((i) => i.type === 'submenu').menu;
+    .items.find((i) => i.type === 'submenu' &&
+      i.menu.name === 'Maintenance').menu;
   assert.ok(maintenance.labels().some((l) =>
     l.startsWith('Disconnect a feeder spreadsheet')),
     'disconnect under Maintenance');
@@ -1094,45 +1109,108 @@ test('MapHeadersDialogue reads the library tabs/tab shape', () => {
   }
 });
 
-test('EmailDialogue: one template, one preview, Save separate from Send', () => {
-  // Luke, Dec 24: the dialogue stacked the loaded template, a
-  // create-new builder with its own mini-previews, and a full
-  // preview — current-vs-new confusion. Now: Template in use
-  // banner, Change template dropdown, grid organizer as its own
-  // view, separate Save to template / Send buttons, one preview.
-  // Also guards the draft.hasFooter undefined-variable bug.
+test('EmailDialogue: Send email adjusts only, one preview, no Save/grid', () => {
+  // Luke, Dec 24: designing and sending are separate workflows.
+  // Send email loads the pre-designed template, everything is
+  // adjustable on the fly (template, subject, message, email
+  // text, call to action, extra image), footer already attached,
+  // one preview, adjustments temporary — no Save button, no
+  // layout grid, no create-template UI. Also guards the
+  // draft.hasFooter undefined-variable bug.
   for (const dir of ['next/template', 'next/feeder-brand-1']) {
     const html = fs.readFileSync(
       path.join(ROOT, dir, 'EmailDialogue.html'), 'utf8');
     assert.equal((html.match(/id="preview"/g) || []).length, 1,
       dir + ' exactly one preview pane');
+    assert.ok(html.includes('<h2>Send email</h2>'),
+      dir + ' renamed title');
+    assert.ok(!html.includes('Send a brand email'),
+      dir + ' old title gone');
     assert.ok(html.includes('Template in use:'),
       dir + ' banner names the template in use');
-    assert.ok(html.includes('Change template'),
-      dir + ' change-template dropdown labelled');
-    assert.ok(html.includes('Create new template → layout grid'),
-      dir + ' grid is its own view');
-    assert.ok(html.includes('← Back to send'),
-      dir + ' grid returns to send');
-    assert.ok(html.includes('id="sendView"') &&
-      html.includes('id="gridView"'),
-      dir + ' send and grid views never stack');
-    assert.ok(html.includes('Save to template') &&
-      html.includes('apiSaveTemplateEdits'),
-      dir + ' Save is its own button and call');
-    assert.ok(html.includes('Unsaved changes'),
-      dir + ' unsaved-changes indicator');
+    assert.ok(html.includes('id="cta"') &&
+      html.includes('ctaTitle') &&
+      html.includes('templatesByBrand') &&
+      html.includes('ctasByBrand'),
+      dir + ' per-brand template + call-to-action dropdowns');
+    assert.ok(!html.includes('Save to template') &&
+      !html.includes('apiSaveTemplateEdits') &&
+      !html.includes('gridView') &&
+      !html.includes('apiCreateTemplateFromLayout') &&
+      !html.includes('Create new template'),
+      dir + ' no saving or building while sending');
+    assert.ok(html.includes('Build or edit email templates'),
+      dir + ' points at the designers for major editing');
     assert.ok(!html.includes('colourPreview') &&
-      !html.includes('brandColorPreview') &&
-      !html.includes('footerColorPreview'),
-      dir + ' no mini colour/footer previews');
-    assert.ok(!html.includes('Full preview'),
-      dir + ' preview is just Preview');
-    assert.ok(html.includes('d.hasFooter===false'),
+      !html.includes('Full preview'),
+      dir + ' no mini previews, preview is just Preview');
+    assert.ok(html.includes('d.hasFooter===false') &&
+      !html.includes('draft.hasFooter'),
       dir + ' footer check reads the loaded draft');
-    assert.ok(!html.includes('draft.hasFooter'),
-      dir + ' no undefined draft reference');
   }
+});
+
+test('TemplateDesigner/CtaDesigner: designers hold building + saving', () => {
+  for (const dir of ['next/template', 'next/feeder-brand-1']) {
+    const tpl = fs.readFileSync(
+      path.join(ROOT, dir, 'TemplateDesigner.html'), 'utf8');
+    assert.equal((tpl.match(/id="preview"/g) || []).length, 1,
+      dir + ' templates designer one preview');
+    assert.ok(tpl.includes('Build or edit email templates — Templates') &&
+      tpl.includes('id="newTitle"') &&
+      tpl.includes('apiCreateTemplateFromLayout') &&
+      tpl.includes('apiTemplateForEdit') &&
+      tpl.includes('Save to template') &&
+      tpl.includes('apiSaveTemplateEdits'),
+      dir + ' create-from-grid + edit-saved + Save live here');
+    const cta = fs.readFileSync(
+      path.join(ROOT, dir, 'CtaDesigner.html'), 'utf8');
+    assert.equal((cta.match(/id="preview"/g) || []).length, 1,
+      dir + ' CTA designer one preview');
+    assert.ok(cta.includes('Build or edit email templates — Call to actions') &&
+      cta.includes('apiCallToActionState') &&
+      cta.includes('apiSaveCallToAction') &&
+      cta.includes('apiDeleteCallToAction') &&
+      cta.includes('[BOOKING_LINK]'),
+      dir + ' expandable CTA library designer');
+    const footer = fs.readFileSync(
+      path.join(ROOT, dir, 'FooterDesigner.html'), 'utf8');
+    assert.ok(footer.includes(
+      'Build or edit email templates — Footer'),
+      dir + ' footer designer relocated/renamed');
+  }
+});
+
+test('menuTemplates/menuCallToActions/apiTemplateForEdit open designers', () => {
+  const { ctx, env, mscrm } = setup({
+    getTemplateForEdit: { brand: 'Brand 1', key: 'Introduction',
+      subject: 'Hi', editableText: 'Body', hasTemplate: true,
+      templateLink: 'x' },
+    getCallToActionState: { brands: ['Brand 1'],
+      brand: 'Brand 1', ctas: [] },
+    saveCallToAction: { ok: true, message: 'saved', ctas: [] },
+    deleteCallToAction: { ok: true, message: 'deleted',
+      ctas: [] },
+  });
+  ctx.menuTemplates();
+  assert.equal(env.dialogs[env.dialogs.length - 1].html.file,
+    'TemplateDesigner');
+  assert.equal(env.dialogs[env.dialogs.length - 1].title,
+    'Build or edit email templates — Templates');
+  ctx.menuCallToActions();
+  assert.equal(env.dialogs[env.dialogs.length - 1].html.file,
+    'CtaDesigner');
+  assert.equal(env.dialogs[env.dialogs.length - 1].title,
+    'Build or edit email templates — Call to actions');
+  ctx.apiTemplateForEdit('Brand 1', 'Introduction');
+  ctx.apiCallToActionState('Brand 1');
+  ctx.apiSaveCallToAction('Brand 1',
+    { title: 'Book a call', text: 'Book a call',
+      link: '[BOOKING_LINK]', color: '#4a5568' }, '');
+  ctx.apiDeleteCallToAction('Brand 1', 'Book a call');
+  assert.deepEqual(plain(mscrm.calls).map((c) => c.method), [
+    'getTemplateForEdit', 'getCallToActionState',
+    'saveCallToAction', 'deleteCallToAction']);
 });
 
 test('menuPrepareFeeder prepares and explains the tick flow', () => {
@@ -1365,7 +1443,7 @@ test('menuDesignFooter/apiFooterDesign/apiSaveFooterDesign', () => {
   });
   ctx.menuDesignFooter();
   assert.equal(env.dialogs[env.dialogs.length - 1].title,
-    'Design my email footer');
+    'Build or edit email templates — Footer');
   ctx.apiFooterDesign('Brand 1');
   ctx.apiSaveFooterDesign('Brand 1', {});
   assert.deepEqual(plain(mscrm.calls).map((c) => c.method), [

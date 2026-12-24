@@ -489,7 +489,9 @@
  * @property {QueueItem[]} items taken leads awaiting a call
  * @property {string[]} brands brand list from Settings
  * @property {QueueLists} lists dropdown lists
- * @property {string[]} templateKeys generic template keys
+ * @property {string[]} templateKeys template titles across brands
+ * @property {Object.<string, string[]>} templatesByBrand template titles per brand (expandable)
+ * @property {Object.<string, string[]>} ctasByBrand call-to-action titles per brand (expandable)
  */
 /**
  * Save-outcome payload from the calling form: the worked lead
@@ -536,6 +538,7 @@
  * @property {string} [addedText] text inserted after the header
  * @property {string} [subject] subject override
  * @property {string} [imageUrl] image inserted after the header for this send
+ * @property {string} [ctaTitle] saved call to action to render above the footer, 'None' for no button
  */
 /**
  * A prepared per-brand template email, placeholders filled,
@@ -559,7 +562,9 @@
  * which brand/template pairs already have a linked file.
  * @typedef {Object} EmailDialogueState
  * @property {string[]} brands owner brands
- * @property {string[]} templateKeys template categories
+ * @property {string[]} templateKeys template titles across brands
+ * @property {Object.<string, string[]>} templatesByBrand template titles per brand (expandable)
+ * @property {Object.<string, string[]>} ctasByBrand call-to-action titles per brand (expandable)
  * @property {LeadRecord|null} lead first queued lead, or null
  * @property {string} selectedKey dashboard Info to be sent value
  * @property {Object.<string, string>} templateLinks brand|key to Drive link
@@ -588,6 +593,45 @@
  * @property {boolean} footerMarkerKept designed-footer marker preserved
  * @property {boolean} unchanged true when nothing differed, nothing written
  * @property {string} message plain-words outcome for the dialogue
+ */
+
+
+/**
+ * One saved call to action in a brand's expandable library
+ * (Settings AK:AO; Luke, Dec 24). The title feeds the Send
+ * email dropdown; link may be [BOOKING_LINK], a website or
+ * affiliate URL, or any URL.
+ * @typedef {Object} CallToAction
+ * @property {string} title dropdown title, e.g. Book a call
+ * @property {string} text words on the button
+ * @property {string} link button link, placeholders allowed
+ * @property {string} color button background hex colour
+ */
+/**
+ * Result of saving/deleting a call to action, with the brand's
+ * list after the change so the designer refreshes in place.
+ * @typedef {Object} CallToActionResult
+ * @property {boolean} ok saved/deleted
+ * @property {string} message plain-words outcome for the dialogue
+ * @property {CallToAction[]} ctas brand's call to actions after
+ */
+/**
+ * Call to actions designer opening state.
+ * @typedef {Object} CallToActionState
+ * @property {string[]} brands owner brands
+ * @property {string} brand chosen brand
+ * @property {CallToAction[]} ctas saved call to actions
+ */
+/**
+ * One saved template opened in the Templates designer: raw
+ * subject/text with placeholders unfilled.
+ * @typedef {Object} TemplateEditState
+ * @property {string} brand brand the template belongs to
+ * @property {string} key template title
+ * @property {string} subject raw subject line
+ * @property {string} editableText raw body text below the header
+ * @property {boolean} hasTemplate a Drive file is linked
+ * @property {string} templateLink Drive link, '' when none
  */
 
 /* ---- Action Dashboard form ---- */

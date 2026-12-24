@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html><head><base target="_top"><style>
+body{font-family:'Segoe UI',system-ui,-apple-system,Arial,sans-serif;color:#1c1b1f;margin:0;padding:22px;font-size:14px;line-height:1.55}
+h2{margin:0 0 8px;font-size:17px}p{margin:0 0 12px}
+.ex{background:#f3f0ea;border-radius:9px;padding:10px 13px;font-size:13px;margin:0 0 14px}
+.ex b{color:#4a5568}label{display:block;font-weight:600;margin:12px 0 5px}
+.hint{font-weight:400;color:#5f5a52;font-size:12.5px}
+input,select{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid #c9c4bb;border-radius:8px;font-size:14px;font-family:inherit}
+input[type=color]{height:44px;padding:4px}
+.row{display:flex;gap:12px}.row>div{flex:1}
+.btns{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+button{border:0;border-radius:8px;padding:10px 20px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
+.primary{background:#4a5568;color:#fff}.ghost{background:#fff;border:1.5px solid #c9c4bb}
+button:disabled{opacity:.45;cursor:default}
+#msg{margin-top:12px;font-size:13px;white-space:pre-wrap}
+#previewWrap{margin-top:18px}
+#preview{border:1.5px solid #ddd6ca;border-radius:10px;padding:18px;background:#fff;text-align:center}
+.step{color:#4a5568;font-weight:700}
+</style></head><body>
+<h2>Build or edit email templates — Call to actions</h2>
+<p>Your expandable library of named buttons, per brand. Every
+title you save here appears in the call-to-action dropdown in
+Send email for that brand, rendered above the footer. Create
+as many as you need — booking, website, pricing, samples.</p>
+<div class="ex"><b>Example:</b> title <b>See the range</b>,
+button text <b>See the range</b>, link your website product
+page. Or title <b>Book a call</b> with link
+<b>[BOOKING_LINK]</b> to use your booking page.</div>
+
+<label>Brand</label><select id="brand"></select>
+<label>Saved call to actions
+<span class="hint">(pick one to edit it)</span></label>
+<select id="existing"></select>
+<div class="btns" style="justify-content:flex-start">
+<button class="ghost" onclick="newCta()">New call to action</button>
+</div>
+
+<label>Title <span class="hint">(shows in the Send email
+dropdown)</span></label>
+<input id="title" placeholder="e.g. See the range">
+<label>Button text <span class="hint">(words on the button)</span></label>
+<input id="text" placeholder="e.g. See the range">
+<label>Link <span class="hint">([BOOKING_LINK] for your
+booking page, or paste a website / affiliate address)</span></label>
+<input id="link" placeholder="[BOOKING_LINK] or https://…">
+<div class="row">
+<div><label>Button colour</label>
+<input type="color" id="color" value="#4a5568"></div>
+<div><label>&nbsp;</label><p class="hint" id="colorHex"></p></div>
+</div>
+
+<div id="previewWrap">
+<p><span class="step">Preview</span>
+<span class="hint">— the only one, as it will appear above
+the footer</span></p>
+<div id="preview"></div>
+</div>
+
+<div class="btns">
+<button class="ghost" id="deleteBtn" onclick="deleteCta()">
+Delete</button>
+<button class="primary" id="saveBtn" onclick="saveCta()">
+Save call to action</button>
+</div>
+<div id="msg"></div>
+<script>
+var ctas=[], originalTitle='';
+var deleteArmed=false, deleteTimer=null;
+function val(id){return document.getElementById(id).value;}
+function esc(s){return String(s||'').replace(/&/g,'&amp;')
+ .replace(/</g,'&lt;').replace(/>/g,'&gt;')
+ .replace(/"/g,'&quot;');}
+function fail(e){document.getElementById('msg').textContent=
+ (e&&e.message?e.message:JSON.stringify(e));}
+function preview(){
+ document.getElementById('colorHex').textContent=
+  'Selected: '+val('color');
+ document.getElementById('preview').innerHTML=
+  '<span style="background-color:'+esc(val('color'))+
+  ';color:#ffffff;padding:12px 28px;border-radius:6px;'+
+  'font-family:Arial,Helvetica,sans-serif;font-size:15px;'+
+  'display:inline-block;">'+
+  esc(val('text')||val('title')||'Button text')+'</span>'+
+  '<p class="hint" style="margin-top:10px">Links to: '+
+  esc(val('link')||'—')+'</p>';}
+['title','text','link','color'].forEach(function(id){
+ document.getElementById(id)
+  .addEventListener('input',preview);});
+function disarmDelete(){
+ deleteArmed=false;clearTimeout(deleteTimer);
+ var b=document.getElementById('deleteBtn');
+ if(b)b.textContent='Delete';}
+function fillExisting(selected){
+ var el=document.getElementById('existing');
+ el.innerHTML='';
+ ctas.forEach(function(c){
+  var o=document.createElement('option');
+  o.value=c.title;o.textContent=c.title;el.appendChild(o);});
+ if(selected)el.value=selected;
+ document.getElementById('deleteBtn').disabled=!ctas.length;}
+function pick(title){
+ var c=ctas.filter(function(x){return x.title===title;})[0];
+ if(!c)return;
+ originalTitle=c.title;
+ document.getElementById('title').value=c.title;
+ document.getElementById('text').value=c.text;
+ document.getElementById('link').value=c.link;
+ document.getElementById('color').value=
+  /^#[0-9a-fA-F]{6}$/.test(c.color)?c.color:'#4a5568';
+ disarmDelete();preview();}
+function newCta(){
+ originalTitle='';
+ document.getElementById('title').value='';
+ document.getElementById('text').value='';
+ document.getElementById('link').value='';
+ document.getElementById('color').value='#4a5568';
+ disarmDelete();preview();
+ document.getElementById('msg').textContent=
+  'New call to action for '+val('brand')+
+  ' — fill it in and Save. Its title joins the Send email '+
+  'dropdown.';}
+function load(brand){
+ document.getElementById('msg').textContent='Loading…';
+ google.script.run.withSuccessHandler(function(st){
+  var sel=document.getElementById('brand');
+  sel.innerHTML='';
+  st.brands.forEach(function(b){
+   var o=document.createElement('option');
+   o.value=b;o.textContent=b;sel.appendChild(o);});
+  sel.value=st.brand;
+  ctas=st.ctas||[];
+  fillExisting(ctas.length?ctas[0].title:'');
+  if(ctas.length)pick(ctas[0].title);else newCta();
+  document.getElementById('msg').textContent=
+   ctas.length+' call to action(s) saved for '+st.brand+'.';
+ }).withFailureHandler(fail).apiCallToActionState(brand||'');}
+document.getElementById('brand')
+ .addEventListener('change',function(){load(val('brand'));});
+document.getElementById('existing')
+ .addEventListener('change',function(){
+  pick(val('existing'));});
+function saveCta(){
+ var btn=document.getElementById('saveBtn');
+ btn.disabled=true;
+ document.getElementById('msg').textContent='Saving…';
+ google.script.run.withSuccessHandler(function(r){
+  btn.disabled=false;
+  document.getElementById('msg').textContent=
+   (r.ok?'✓ ':'')+(r.message||'');
+  if(r.ok){
+   ctas=r.ctas||[];
+   fillExisting(val('title').trim());
+   pick(val('title').trim());}
+ }).withFailureHandler(function(e){
+  btn.disabled=false;fail(e);
+ }).apiSaveCallToAction(val('brand'),
+  {title:val('title'),text:val('text'),link:val('link'),
+   color:val('color')}, originalTitle);}
+function deleteCta(){
+ if(!originalTitle){
+  document.getElementById('msg').textContent=
+   'Pick a saved call to action first — this one is new and '+
+   'not saved yet.';
+  return;}
+ if(!deleteArmed){
+  deleteArmed=true;
+  document.getElementById('deleteBtn').textContent=
+   'Tap again to delete “'+originalTitle+'”';
+  clearTimeout(deleteTimer);
+  deleteTimer=setTimeout(disarmDelete,6000);
+  return;}
+ disarmDelete();
+ var btn=document.getElementById('deleteBtn');
+ btn.disabled=true;
+ google.script.run.withSuccessHandler(function(r){
+  btn.disabled=false;
+  document.getElementById('msg').textContent=
+   (r.ok?'✓ ':'')+(r.message||'');
+  if(r.ok){
+   ctas=r.ctas||[];
+   fillExisting(ctas.length?ctas[0].title:'');
+   if(ctas.length)pick(ctas[0].title);else newCta();}
+ }).withFailureHandler(function(e){
+  btn.disabled=false;fail(e);
+ }).apiDeleteCallToAction(val('brand'),originalTitle);}
+load('');
+preview();
+</script></body></html>

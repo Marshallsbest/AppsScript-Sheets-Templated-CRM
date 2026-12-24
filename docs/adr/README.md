@@ -36,3 +36,5 @@ Brand 2, … — never real brand or company names).
 - [0003 — Brand-agnostic: brands come from Settings](0003-brand-agnostic-brands-from-settings.md)
 - [0004 — Live IMPORTRANGE brand pages](0004-live-importrange-brand-pages.md)
 - [0005 — Taken leads move to Already Added](0005-taken-leads-already-added.md)
+- [0006 — Per-person first-run welcome](0006-per-person-first-run-welcome.md)
+- [0007 — Designing email templates is separate from sending](0007-designing-separate-from-sending.md)

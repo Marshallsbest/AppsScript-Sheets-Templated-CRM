@@ -747,7 +747,7 @@ function filterBrandPage(spreadsheetId, brand, field, value) {
 /* -------- Calling queue + save -------- */
 /**
  * @function getQueue
- * @description Returns the calling queue for the sidebar/web app: full queued lead records from hidden Queue Data (each with its A:G summary dashboardRow), brand list, dropdown lists, and template keys. Ensures/migrates the queue shape first.
+ * @description Returns the calling queue for the sidebar/web app: full queued lead records from hidden Queue Data (each with its A:G summary dashboardRow), brand list, dropdown lists, template titles and call-to-action titles per brand (expandable lists fed by the designers, Luke Dec 24). Ensures/migrates the queue shape first.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @returns {QueueResult} { items, brands, lists, templateKeys }
  */
@@ -768,9 +768,25 @@ function getQueue(spreadsheetId) {
       items.push(rec);
     });
   }
+  var brands = getBrands(spreadsheetId);
+  /** @type {Object.<string, string[]>} */
+  var templatesByBrand = {};
+  /** @type {Object.<string, string[]>} */
+  var ctasByBrand = {};
+  /** @type {string[]} */
+  var allTitles = [];
+  brands.forEach(function (brand) {
+    templatesByBrand[brand] =
+      templateTitlesFor(spreadsheetId, brand);
+    templatesByBrand[brand].forEach(function (t) {
+      if (allTitles.indexOf(t) < 0) allTitles.push(t);
+    });
+    ctasByBrand[brand] = listCallToActions(spreadsheetId, brand)
+      .map(function (c) { return c.title; });
+  });
   return {
     items: items,
-    brands: getBrands(spreadsheetId),
+    brands: brands,
     lists: {
       status: getList(spreadsheetId, 'Status options'),
       followUp: getList(spreadsheetId, 'Follow-up options'),
@@ -778,7 +794,10 @@ function getQueue(spreadsheetId) {
       info: getList(spreadsheetId, 'Info to be sent'),
       industries: getList(spreadsheetId, 'Industries')
     },
-    templateKeys: TEMPLATE_KEYS
+    templateKeys: allTitles.length ? allTitles
+      : TEMPLATE_KEYS.slice(),
+    templatesByBrand: templatesByBrand,
+    ctasByBrand: ctasByBrand
   };
 }
 
@@ -1358,6 +1377,249 @@ function getFooterDesign(spreadsheetId, brand) {
            hasFooter: !!getSetting(spreadsheetId, 'FOOTER_' + key) };
 }
 
+
+/* -------- Call to actions library (Luke, Dec 24) -------- */
+/**
+ * @function _ctaRows_
+ * @description Reads the Settings Call to Actions table (AK:AO) as row objects with their sheet row numbers, skipping blank rows.
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} sh  Settings sheet
+ * @returns {Array<{brand: string, title: string, text: string, link: string, color: string, row: number}>} CTA rows in sheet order
+ */
+function _ctaRows_(sh) {
+  var last = Math.max(sh.getLastRow(), 2);
+  var rows = sh.getRange(2, 37, last - 1, 5).getValues();
+  /** @type {Array<{brand: string, title: string, text: string, link: string, color: string, row: number}>} */
+  var out = [];
+  rows.forEach(function (r, i) {
+    if (!_norm_(r[0]) && !_norm_(r[1])) return;
+    out.push({ brand: _norm_(r[0]), title: _norm_(r[1]),
+               text: _norm_(r[2]), link: _norm_(r[3]),
+               color: _norm_(r[4]), row: i + 2 });
+  });
+  return out;
+}
+
+/**
+ * @function listCallToActions
+ * @description Lists a brand's saved call to actions from the Settings Call to Actions table (AK:AO) — an expandable per-brand library of named buttons (Luke, Dec 24: booking, website, anything; create as many as needed). When a brand has none, a default "Book a call" pointing at [BOOKING_LINK] is seeded so Send email works out of the box.
+ * @param {string} spreadsheetId  ID of the working spreadsheet (from the bound wrapper)
+ * @param {string} brand  brand name
+ * @returns {CallToAction[]} { title, text, link, color } in saved order
+ */
+function listCallToActions(spreadsheetId, brand) {
+  var ss = _ss_(spreadsheetId);
+  var sh = ensureSettings(ss);
+  var mine = _ctaRows_(sh).filter(function (r) {
+    return _key_(r.brand) === _key_(brand) && r.title;
+  });
+  if (!mine.length && _norm_(brand)) {
+    saveCallToAction(spreadsheetId, brand, {
+      title: 'Book a call', text: 'Book a call',
+      link: '[BOOKING_LINK]', color: '#4a5568' }, '');
+    mine = _ctaRows_(sh).filter(function (r) {
+      return _key_(r.brand) === _key_(brand) && r.title;
+    });
+  }
+  return mine.map(function (r) {
+    return { title: r.title, text: r.text, link: r.link,
+             color: r.color };
+  });
+}
+
+/**
+ * @function saveCallToAction
+ * @description Creates or updates one call to action in the Settings Call to Actions table (AK:AO) for a brand (Luke, Dec 24). The title is what appears in the Send email dropdown; button text, link ([BOOKING_LINK], a website/affiliate URL, any URL) and colour are the owner's. Renaming via originalTitle updates the same row; a title another CTA of the brand already uses is refused, never silently overwritten.
+ * @param {string} spreadsheetId  ID of the working spreadsheet (from the bound wrapper)
+ * @param {string} brand  brand name
+ * @param {CallToAction} cta  { title, text, link, color }
+ * @param {string} [originalTitle]  title being edited, ''/omitted for a new CTA
+ * @returns {CallToActionResult} { ok, message, ctas } with the brand's list after the save
+ */
+function saveCallToAction(spreadsheetId, brand, cta, originalTitle) {
+  cta = cta || { title: '', text: '', link: '', color: '' };
+  var title = _norm_(cta.title), text = _norm_(cta.text);
+  var link = _norm_(cta.link);
+  var color = /^#[0-9a-fA-F]{6}$/.test(_norm_(cta.color))
+    ? _norm_(cta.color) : '#4a5568';
+  /** @param {string} message @returns {CallToActionResult} */
+  var refuse = function (message) {
+    return { ok: false, message: message,
+             ctas: listCallToActions(spreadsheetId, brand) };
+  };
+  if (!_norm_(brand)) return refuse('Pick a brand first.');
+  if (!title) return refuse('Give the call to action a title — ' +
+    'that title is what shows in the Send email dropdown.');
+  if (!text) return refuse('Button text is blank — that is ' +
+    'the words on the button itself.');
+  if (!link) return refuse('Link is blank — use [BOOKING_LINK] ' +
+    'for your booking page, or paste the website address.');
+  var ss = _ss_(spreadsheetId);
+  var sh = ensureSettings(ss);
+  var rows = _ctaRows_(sh);
+  // First CTA saved for a brand still seeds the default
+  // "Book a call" ahead of it, so the library is never without
+  // the booking button unless the owner deletes it later.
+  if (!rows.some(function (r) {
+        return _key_(r.brand) === _key_(brand) && r.title;
+      }) && _key_(title) !== 'book a call') {
+    saveCallToAction(spreadsheetId, brand, {
+      title: 'Book a call', text: 'Book a call',
+      link: '[BOOKING_LINK]', color: '#4a5568' }, '');
+    rows = _ctaRows_(sh);
+  }
+  var clash = rows.some(function (r) {
+    return _key_(r.brand) === _key_(brand) &&
+      _key_(r.title) === _key_(title) &&
+      _key_(r.title) !== _key_(originalTitle);
+  });
+  if (clash) return refuse('"' + title + '" already exists for ' +
+    brand + '. Pick that one to edit it, or choose another title.');
+  var target = null;
+  rows.forEach(function (r) {
+    if (_key_(r.brand) === _key_(brand) &&
+        _key_(r.title) === _key_(originalTitle)) target = r;
+  });
+  var rowNum;
+  if (target) {
+    rowNum = /** @type {{row: number}} */ (target).row;
+  } else {
+    // First effectively empty row in the table columns.
+    var last = Math.max(sh.getLastRow(), 2);
+    var vals = sh.getRange(2, 37, last - 1, 5).getValues();
+    rowNum = last + 1;
+    for (var i = 0; i < vals.length; i++) {
+      if (!_norm_(vals[i][0]) && !_norm_(vals[i][1])) {
+        rowNum = i + 2;
+        break;
+      }
+    }
+  }
+  sh.getRange(rowNum, 37, 1, 5)
+    .setValues([[brand, title, text, link, color]]);
+  return { ok: true,
+           message: 'Saved "' + title + '" for ' + brand +
+             '. It now appears in the Send email ' +
+             'call-to-action dropdown.',
+           ctas: listCallToActions(spreadsheetId, brand) };
+}
+
+/**
+ * @function deleteCallToAction
+ * @description Deletes one call to action from a brand's library (Settings AK:AO) by clearing its row; the title leaves the Send email dropdown. Other brands' CTAs are untouched.
+ * @param {string} spreadsheetId  ID of the working spreadsheet (from the bound wrapper)
+ * @param {string} brand  brand name
+ * @param {string} title  CTA title to delete
+ * @returns {CallToActionResult} { ok, message, ctas } with the brand's list after the delete
+ */
+function deleteCallToAction(spreadsheetId, brand, title) {
+  var ss = _ss_(spreadsheetId);
+  var sh = ensureSettings(ss);
+  var found = null;
+  _ctaRows_(sh).forEach(function (r) {
+    if (_key_(r.brand) === _key_(brand) &&
+        _key_(r.title) === _key_(title)) found = r;
+  });
+  if (!found) {
+    return { ok: false,
+             message: 'No call to action called "' + title +
+               '" for ' + brand + ' — nothing deleted.',
+             ctas: listCallToActions(spreadsheetId, brand) };
+  }
+  sh.getRange(/** @type {{row: number}} */ (found).row, 37, 1, 5)
+    .clearContent();
+  return { ok: true,
+           message: 'Deleted "' + title + '" for ' + brand + '.',
+           ctas: listCallToActions(spreadsheetId, brand) };
+}
+
+/**
+ * @function getCallToActionState
+ * @description Opening state for the Call to actions designer: brands, the chosen brand, and its saved call to actions (default seeded when none).
+ * @param {string} spreadsheetId  ID of the working spreadsheet (from the bound wrapper)
+ * @param {string} brand  brand name, blank for first brand
+ * @returns {CallToActionState} { brands, brand, ctas }
+ */
+function getCallToActionState(spreadsheetId, brand) {
+  var brands = getBrands(spreadsheetId);
+  var chosen = _norm_(brand) || brands[0] || '';
+  return { brands: brands, brand: chosen,
+           ctas: chosen
+             ? listCallToActions(spreadsheetId, chosen) : [] };
+}
+
+/**
+ * @function _ctaHtml_
+ * @description Renders one call to action as a centred button table row for the email body, placeholders in the link filled from the lead/Settings values (so [BOOKING_LINK] resolves at send), colour validated as a hex value.
+ * @param {CallToAction} cta  { title, text, link, color }
+ * @param {PlaceholderValues} values  placeholder name to replacement value
+ * @returns {string} button row HTML
+ */
+function _ctaHtml_(cta, values) {
+  var color = /^#[0-9a-fA-F]{6}$/.test(_norm_(cta.color))
+    ? _norm_(cta.color) : '#4a5568';
+  var link = _fillPlaceholders_(_norm_(cta.link), values);
+  return '<tr><td align="center" style="padding:24px 36px;">' +
+    '<a href="' + _escapeHtml_(link) +
+    '" style="background-color:' + color +
+    ';color:#ffffff;padding:12px 28px;text-decoration:none;' +
+    'border-radius:6px;font-family:Arial,Helvetica,sans-serif;' +
+    'font-size:15px;display:inline-block;">' +
+    _escapeHtml_(_norm_(cta.text) || _norm_(cta.title)) +
+    '</a></td></tr>';
+}
+
+/**
+ * @function _insertCtaHtml_
+ * @description Inserts the chosen call-to-action button into a prepared email above the footer: at the MSCRM_CTA_HERE marker prepareEmail leaves before a designed footer, otherwise before the closing table/body tags so it lands at the end of the body.
+ * @param {string} html  prepared email HTML
+ * @param {string} ctaHtml  button row HTML from _ctaHtml_
+ * @returns {string} HTML with the button inserted
+ */
+function _insertCtaHtml_(html, ctaHtml) {
+  var marker = '<!--MSCRM_CTA_HERE-->';
+  if (html.indexOf(marker) >= 0) {
+    return html.replace(marker, ctaHtml);
+  }
+  var lower = html.toLowerCase();
+  var tableEnd = lower.lastIndexOf('</table>');
+  if (tableEnd >= 0) {
+    return html.slice(0, tableEnd) + ctaHtml +
+      html.slice(tableEnd);
+  }
+  return html + '<table role="presentation" width="100%" ' +
+    'cellpadding="0" cellspacing="0" border="0">' + ctaHtml +
+    '</table>';
+}
+
+/**
+ * @function templateTitlesFor
+ * @description Template titles available for a brand in the Send email dropdown: the generic template keys plus any extra titles registered for that brand in Settings Template Links (Luke, Dec 24 — creating a titled template in the designer puts its title in this list; the list is expandable and existing titles remain).
+ * @param {string} spreadsheetId  ID of the working spreadsheet
+ * @param {string} brand  brand name
+ * @returns {string[]} template titles, generic keys first
+ */
+function templateTitlesFor(spreadsheetId, brand) {
+  var titles = TEMPLATE_KEYS.slice();
+  /** @type {Object.<string, boolean>} */
+  var seen = {};
+  titles.forEach(function (t) { seen[_key_(t)] = true; });
+  var ss = _ss_(spreadsheetId);
+  var sh = _sheet_(ss, SETTINGS_SHEET);
+  if (sh) {
+    var last = Math.max(sh.getLastRow(), 2);
+    sh.getRange(2, 23, last - 1, 4).getValues()
+      .forEach(function (r) {
+        var title = _norm_(r[1]);
+        if (_key_(r[0]) === _key_(brand) && title &&
+            !seen[_key_(title)]) {
+          seen[_key_(title)] = true;
+          titles.push(title);
+        }
+      });
+  }
+  return titles;
+}
+
 /* -------- Email: per-brand template + alias -------- */
 /**
  * @function templateRowFor
@@ -1597,7 +1859,7 @@ function _stripFooterTail_(text, footerText) {
  * @param {string} brand  brand name (follows the lead)
  * @param {string} key  template key
  * @param {LeadRecord} lead  lead record keyed by CRM field
- * @param {EmailOptions} [opts]  dialogue edits for this send only: { editedText, addedText, subject } — editedText replaces the template body text (below the header), addedText is inserted after the header image/intro header, subject overrides the template subject. The stored template is never changed.
+ * @param {EmailOptions} [opts]  dialogue adjustments for this send only: { editedText, addedText, subject, imageUrl, ctaTitle } — editedText replaces the template body text (below the header), addedText is inserted after the header image/intro header, subject overrides the template subject, ctaTitle picks a saved call to action for the brand ('None' for no button). The stored template is never changed; designing/saving lives in the Build or edit email templates designers (Luke, Dec 24).
  * @returns {PreparedEmail} { to, from, subject, htmlBody, textBody, editableText, brand, key }
  */
 function prepareEmail(spreadsheetId, brand, key, lead, opts) {
@@ -1635,6 +1897,9 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
   // for this brand, so footer edits reach every template.
   body = body.replace(/<!--MSCRM_FOOTER:([^>]+)-->/g,
     function (m, footerBrand) {
+      // Leave a marker so the chosen call to action lands
+      // above the footer (Luke, Dec 24).
+      var ctaMarker = '<!--MSCRM_CTA_HERE-->';
       var fkey = _key_(footerBrand).replace(/[^A-Z0-9]+/g, '_');
       var link = settings['FOOTER_' + fkey] || '';
       var fid = (link.match(/\/file\/d\/([-\w]+)/) || [])[1] ||
@@ -1643,7 +1908,7 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
         // No designed footer saved yet: show a default footer
         // from Your details so the preview/send still carries
         // one (Luke, Dec 23).
-        return buildFooterHtml({
+        return ctaMarker + buildFooterHtml({
           name: settings['USER_FULLNAME'] || '',
           company: settings['USER_COMPANY'] || '',
           phone: settings['USER_MOBILE'] || '',
@@ -1653,9 +1918,9 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
         });
       }
       try {
-        return DriveApp.getFileById(fid).getBlob()
+        return ctaMarker + DriveApp.getFileById(fid).getBlob()
           .getDataAsString();
-      } catch (e) { return ''; }
+      } catch (e) { return ctaMarker; }
     });
   var html = _fillPlaceholders_(body, values);
   var at = _emailInsertPoint_(html);
@@ -1676,6 +1941,21 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
     : '';
   var finalHtml = headerHtml + imageHtml +
     _wrapInsertedText_(opts.addedText, headerHtml) + bodyHtml;
+  // Chosen call to action (Luke, Dec 24): a saved button from
+  // the brand's library, rendered above the footer with its
+  // link placeholders resolved. 'None'/blank adds nothing;
+  // an unknown title adds nothing rather than guessing.
+  if (_norm_(opts.ctaTitle) && _key_(opts.ctaTitle) !== 'none') {
+    var chosen = listCallToActions(spreadsheetId, brand)
+      .filter(function (c) {
+        return _key_(c.title) === _key_(opts.ctaTitle);
+      })[0];
+    if (chosen) {
+      finalHtml = _insertCtaHtml_(finalHtml,
+        _ctaHtml_(chosen, values));
+    }
+  }
+  finalHtml = finalHtml.replace('<!--MSCRM_CTA_HERE-->', '');
   return {
     to: /** @type {string} */ (lead['Email'] || ''),
     from: values.SENDER_EMAIL,
@@ -1693,7 +1973,7 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
 }
 /**
  * @function saveTemplateEdits
- * @description Saves dialogue edits into the saved template itself (Luke, Dec 24 — Save and Send are separate: Send uses temporary changes once, Save writes them into the template, nothing sends). The edited subject goes to the Template Links row and the edited email text replaces the template body below the header in its Drive file: the header portion is preserved verbatim, a designed-footer marker is kept as a marker (the footer tail is stripped from the text, never baked in), and known filled values are reverse-substituted back to [PLACEHOLDER] tokens. Conservative by design: refuses when no template file is linked or the text is blank, writes nothing when nothing changed, and reports how many body images the rebuilt body drops (the same rebuild the preview shows). Added text after the header is send-only and never reaches this function.
+ * @description Saves designer edits into the saved template itself (Luke, Dec 24 — designing and sending are separate workflows: this runs from the Templates designer under Build or edit email templates, never while sending; Send email adjustments are temporary and never saved). The edited subject goes to the Template Links row and the edited email text replaces the template body below the header in its Drive file: the header portion is preserved verbatim, a designed-footer marker is kept as a marker (the footer tail is stripped from the text, never baked in), and known filled values are reverse-substituted back to [PLACEHOLDER] tokens. Conservative by design: refuses when no template file is linked or the text is blank, writes nothing when nothing changed, and reports how many body images the rebuilt body drops (the same rebuild the preview shows). Added text after the header is send-only and never reaches this function.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @param {string} brand  brand name (follows the lead)
  * @param {string} key  template key
@@ -1722,9 +2002,17 @@ function saveTemplateEdits(spreadsheetId, brand, key, subject,
     return base;
   }
   var current = prepareEmail(spreadsheetId, brand, key, lead || {});
-  if (_norm_(editedText) === _norm_(current.editableText) &&
-      (!_norm_(subject) ||
-       _norm_(subject) === _norm_(current.subject))) {
+  var rawFile = file.getBlob().getDataAsString();
+  if ((_norm_(editedText) === _norm_(current.editableText) &&
+       (!_norm_(subject) ||
+        _norm_(subject) === _norm_(current.subject))) ||
+      // Template designer edits raw text (placeholders unfilled):
+      // identical raw text + subject is also unchanged, so
+      // opening the designer and saving untouched never rebuilds
+      // (and drops images from) the template.
+      (_norm_(editedText) === _norm_(_rawEditableText_(rawFile)) &&
+       (!_norm_(subject) ||
+        _norm_(subject) === _norm_(row.subject)))) {
     base.ok = true;
     base.unchanged = true;
     base.subject = row.subject;
@@ -1735,7 +2023,7 @@ function saveTemplateEdits(spreadsheetId, brand, key, subject,
   var settings = getSettings(spreadsheetId);
   var values = _placeholderValues_(spreadsheetId, brand,
     lead || {}, settings);
-  var raw = file.getBlob().getDataAsString();
+  var raw = rawFile;
   var at = _emailInsertPoint_(raw);
   var headerHtml = raw.slice(0, at);
   var bodyRaw = raw.slice(at);
@@ -1801,8 +2089,42 @@ function saveTemplateEdits(spreadsheetId, brand, key, subject,
   return base;
 }
 /**
+ * @function _rawEditableText_
+ * @description Editable body text of a template file exactly as saved — placeholders unfilled, designed-footer marker removed (the footer is designed separately and referenced, never edited as body text) — for the Templates designer.
+ * @param {string} rawHtml  template file HTML as saved
+ * @returns {string} raw editable text below the header
+ */
+function _rawEditableText_(rawHtml) {
+  var at = _emailInsertPoint_(rawHtml);
+  var body = rawHtml.slice(at)
+    .replace(/<!--MSCRM_FOOTER:[^>]+-->/g, '');
+  return _htmlToText_(body);
+}
+
+/**
+ * @function getTemplateForEdit
+ * @description Opens one saved template in the Templates designer: raw subject and raw editable text (placeholders unfilled, so [SALON_NAME] stays a placeholder), whether a file is linked, and its Drive link. Designing is a separate workflow from sending (Luke, Dec 24).
+ * @param {string} spreadsheetId  ID of the working spreadsheet (from the bound wrapper)
+ * @param {string} brand  brand name
+ * @param {string} key  template title
+ * @returns {TemplateEditState} { brand, key, subject, editableText, hasTemplate, templateLink }
+ */
+function getTemplateForEdit(spreadsheetId, brand, key) {
+  var row = templateRowFor(spreadsheetId, brand, key);
+  var file = _templateFile_(spreadsheetId, brand, key);
+  return {
+    brand: brand, key: key,
+    subject: row ? row.subject : subjectForKey(brand, key),
+    editableText: file
+      ? _rawEditableText_(file.getBlob().getDataAsString()) : '',
+    hasTemplate: !!file,
+    templateLink: row ? _norm_(row.link) : ''
+  };
+}
+
+/**
  * @function getEmailDialogueState
- * @description Opening state for the email editor dialogue (Luke, Dec 23: selecting a template must bring up the editor): brands, template keys, the first queued lead, the template chosen in the dashboard Info to be sent field, and which brand/template pairs have a linked template file — so the dialogue opens already loaded, and a missing template prompts creating the starter file instead of doing nothing.
+ * @description Opening state for the email editor dialogue (Luke, Dec 23: selecting a template must bring up the editor): brands, template titles and call-to-action titles per brand (expandable, fed by the designers), the first queued lead, the template chosen in the dashboard Info to be sent field, and which brand/template pairs have a linked template file — so the dialogue opens already loaded, and a missing template prompts creating the starter file instead of doing nothing.
  * @param {string} spreadsheetId  ID of the working spreadsheet (from the bound wrapper)
  * @returns {EmailDialogueState} dialogue opening state
  */
@@ -1819,17 +2141,31 @@ function getEmailDialogueState(spreadsheetId) {
   }
   /** @type {Object.<string, string>} */
   var links = {};
+  /** @type {Object.<string, string[]>} */
+  var templatesByBrand = {};
+  /** @type {Object.<string, string[]>} */
+  var ctasByBrand = {};
+  /** @type {string[]} */
+  var allTitles = [];
   q.brands.forEach(function (brand) {
-    TEMPLATE_KEYS.forEach(function (key) {
+    templatesByBrand[brand] =
+      templateTitlesFor(spreadsheetId, brand);
+    templatesByBrand[brand].forEach(function (key) {
+      if (allTitles.indexOf(key) < 0) allTitles.push(key);
       var row = templateRowFor(spreadsheetId, brand, key);
       links[brand + '|' + key] = row ? _norm_(row.link) : '';
     });
+    ctasByBrand[brand] = listCallToActions(spreadsheetId, brand)
+      .map(function (c) { return c.title; });
   });
   return {
     brands: q.brands,
-    templateKeys: TEMPLATE_KEYS.slice(),
+    templateKeys: allTitles.length ? allTitles
+      : TEMPLATE_KEYS.slice(),
+    templatesByBrand: templatesByBrand,
+    ctasByBrand: ctasByBrand,
     lead: q.items.length ? q.items[0] : null,
-    selectedKey: TEMPLATE_KEYS.indexOf(selectedKey) >= 0
+    selectedKey: allTitles.indexOf(selectedKey) >= 0
       ? selectedKey : 'Introduction',
     templateLinks: links
   };

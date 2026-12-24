@@ -146,7 +146,7 @@ var LIST_START_COL = 5; // E
 
 /**
  * @function ensureSettings
- * @description Creates/repairs the Settings sheet: Setting/Value/Copy? table seeded from SETTINGS_SEED, dropdown lists from column E (Brands column mirrored from USER_BRANDS), working-hours table (N:R), call-length table (T:U), Template Links headers (W:Z), Feeder URL table (AB:AC), Brand Industry Exclusions headers (AH:AI), and — on a working spreadsheet only — the Dashboard Header Location table (AD:AF). Existing values are never overwritten; missing pieces only are seeded.
+ * @description Creates/repairs the Settings sheet: Setting/Value/Copy? table seeded from SETTINGS_SEED, dropdown lists from column E (Brands column mirrored from USER_BRANDS), working-hours table (N:R), call-length table (T:U), Template Links headers (W:Z), Feeder URL table (AB:AC), Brand Industry Exclusions headers (AH:AI), Call to Actions table (AK:AO), and — on a working spreadsheet only — the Dashboard Header Location table (AD:AF). Existing values are never overwritten; missing pieces only are seeded.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
  * @returns {GoogleAppsScript.Spreadsheet.Sheet} the Settings sheet
  */
@@ -234,6 +234,20 @@ function ensureSettings(ss) {
     sh.getRange(1, 34, 1, 2)
       .setValues([['Excluded Brand', 'Excluded Industry']])
       .setFontWeight('bold');
+  }
+  // Call to Actions AK:AO (cols 37-41): expandable per-brand
+  // library of named buttons (Luke, Dec 24) — CTA Brand |
+  // CTA Title | Button Text | Link | Colour. Titles feed the
+  // Send email call-to-action dropdown; rows are added in the
+  // Call to actions designer, never in code.
+  if (sh.getMaxColumns() < 41) {
+    sh.insertColumnsAfter(sh.getMaxColumns(),
+      41 - sh.getMaxColumns());
+  }
+  if (_norm_(sh.getRange(1, 37).getValue()) !== 'CTA Brand') {
+    sh.getRange(1, 37, 1, 5)
+      .setValues([['CTA Brand', 'CTA Title', 'Button Text',
+        'Link', 'Colour']]).setFontWeight('bold');
   }
   _syncBrandListColumn_(sh);
   sh.setFrozenRows(1);
@@ -834,7 +848,7 @@ function _welcomeIntroRows_() {
     ['                                          v'],
     ['[Master CRM] <--save outcome-- [Call] <-- ' +
      '[Action Dashboard queue]'],
-    ['[Action Dashboard] --Send a brand email--> ' +
+    ['[Action Dashboard] --Send email--> ' +
      '[Lead\u2019s inbox]'],
     ['']
   ];
@@ -984,7 +998,7 @@ function _welcomeOverviewRows_() {
     ['                                          v'],
     ['[Master CRM] <--save outcome-- [Call] <-- ' +
      '[Action Dashboard queue]'],
-    ['[Action Dashboard] --Send a brand email--> ' +
+    ['[Action Dashboard] --Send email--> ' +
      '[Lead\u2019s inbox]'],
     [''],
     ['New here? CRM Menu \u2192 Show Getting Started page ' +
@@ -1291,10 +1305,16 @@ function ensureWelcomeSheet(spreadsheetId, visible, activate) {
        'the feeder Already Added record. CRM Menu \u2192 Open ' +
        'calling sidebar, call, save the outcome — follow-ups book ' +
        'themselves into Calendar and Tasks.'],
-      ['How do emails work? CRM Menu \u2192 Send a brand ' +
-       'email\u2026 shows the exact template with a live ' +
-       'preview. Subject and message are editable for that ' +
-       'send; untouched sends the template exactly.'],
+      ['How do emails work? CRM Menu \u2192 Send email\u2026 ' +
+       'loads the pre-designed template with one live preview: ' +
+       'pick the template, adjust the subject, message and ' +
+       'wording for that send, pick a call to action, and the ' +
+       'footer is already attached. Adjustments are temporary ' +
+       'and never saved. Building or major editing lives in ' +
+       'CRM Menu \u2192 Build or edit email templates ' +
+       '(Templates\u2026, Footer\u2026, Call to actions\u2026) ' +
+       '\u2014 titles you create there join the Send email ' +
+       'dropdowns.'],
       ['Where are my settings? The Settings sheet: brands, ' +
        'working hours, call length, dropdown lists, template ' +
        'links and exclusions — checkboxes and dropdowns, ' +
@@ -1641,7 +1661,7 @@ function runSetup(spreadsheetId, role, opts) {
 
 /**
  * @function wipeForTransfer
- * @description Clears a sheet copy for transfer to another salesperson: Settings values cleared except SHEET_ROLE and rows whose Copy? box is ticked, brand-bearing Settings tables (Template Links, Feeder URLs, Brand Industry Exclusions, Brands list) cleared, every other sheet cleared to headers except the Field Map (standardized data, carries over intact), SETUP_COMPLETE reset so first-open setup runs again.
+ * @description Clears a sheet copy for transfer to another salesperson: Settings values cleared except SHEET_ROLE and rows whose Copy? box is ticked, brand-bearing Settings tables (Template Links, Feeder URLs, Brand Industry Exclusions, Call to Actions, Brands list) cleared, every other sheet cleared to headers except the Field Map (standardized data, carries over intact), SETUP_COMPLETE reset so first-open setup runs again.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
  * @returns {void}
  */
@@ -1666,10 +1686,10 @@ function wipeForTransfer(ss) {
     // Brand-bearing Settings tables clear too: the new owner
     // enters their own brands at setup. Template Links (W:Z),
     // Feeder URLs (AB:AC), Brand Industry Exclusions (AH:AI),
-    // and the mirrored Brands list column.
+    // Call to Actions (AK:AO), and the mirrored Brands list.
     var wipeRows = settings.getLastRow() - 1;
-    [23, 28, 34].forEach(function (col) {
-      var width = col === 23 ? 4 : 2;
+    [23, 28, 34, 37].forEach(function (col) {
+      var width = col === 23 ? 4 : col === 37 ? 5 : 2;
       if ((/** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (settings)).getMaxColumns() >= col + width - 1) {
         (/** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (settings)).getRange(2, col, wipeRows, width).clearContent();
       }

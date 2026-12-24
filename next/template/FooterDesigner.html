@@ -20,11 +20,13 @@ font-size:14px;cursor:pointer}
 #previewWrap{margin-top:14px;border:1px solid #ccc;border-radius:8px;
 overflow:hidden;background:#fff}
 </style></head><body>
-<h2>Design my email footer</h2>
+<h2>Build or edit email templates — Footer</h2>
 <p>Design your footer/signature once per brand. Templates set to
 <b>Use my designed footer</b> reference this design, so changing it
-here updates every template that uses it. Drive images embed inline
-when the email sends.</p>
+here updates every template that uses it, and Send email attaches
+it automatically. Drive images embed inline when the email sends.</p>
+<p><b>Example:</b> your name, company and phone under a brand-colour
+line — saved once, on every email for that brand.</p>
 <label>Brand</label><select id="brand" onchange="load()"></select>
 <div class="row">
 <div><label>Name</label><input id="name" oninput="preview()"></div>
@@ -136,7 +138,7 @@ function save(){
  document.getElementById('msg').textContent='Saving footer…';
  google.script.run.withSuccessHandler(function(r){
   document.getElementById('msg').textContent=
-   'Footer saved in Drive '+r.folder+
+   '✓ Footer saved in Drive '+r.folder+
    '. Templates set to "Use my designed footer" now use it.';
  }).withFailureHandler(fail)
   .apiSaveFooterDesign(val('brand'),design());}

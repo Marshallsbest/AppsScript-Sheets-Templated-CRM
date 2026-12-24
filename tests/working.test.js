@@ -1,5 +1,5 @@
 'use strict';
-/** Working.js — one or more tests per function (57 functions). */
+/** Working.js — one or more tests per function (67 functions). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createEnv, loadLibrary, plain } = require('./helpers/harness');
@@ -1321,4 +1321,194 @@ test('saveTemplateEdits refuses blank text and unlinked templates', () => {
   assert.equal(unlinked.ok, false);
   assert.match(unlinked.message, /No template file is linked/);
   assert.equal(env.sentMail.length, 0, 'saving never sends');
+});
+
+test('listCallToActions seeds default; saveCallToAction expands per brand', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1', 'Brand 2']);
+  // Default seeded so Send email works out of the box.
+  assert.deepEqual(plain(lib.listCallToActions('work1', 'Brand 1')),
+    [{ title: 'Book a call', text: 'Book a call',
+       link: '[BOOKING_LINK]', color: '#4a5568' }]);
+  // Expandable: website CTA alongside booking, per brand.
+  const added = plain(lib.saveCallToAction('work1', 'Brand 1',
+    { title: 'See the range', text: 'See the range',
+      link: 'https://example.com/range', color: '#123456' }, ''));
+  assert.equal(added.ok, true, added.message);
+  assert.deepEqual(added.ctas.map((c) => c.title),
+    ['Book a call', 'See the range']);
+  assert.deepEqual(
+    plain(lib.listCallToActions('work1', 'Brand 2'))
+      .map((c) => c.title),
+    ['Book a call'], 'other brand has only its own default');
+  // Settings table AK:AO holds the rows.
+  const grid = env.grid('work1', 'Settings');
+  assert.deepEqual(grid[0].slice(36, 41),
+    ['CTA Brand', 'CTA Title', 'Button Text', 'Link', 'Colour']);
+  assert.ok(grid.some((r) => r[36] === 'Brand 1' &&
+    r[37] === 'See the range' &&
+    r[39] === 'https://example.com/range'));
+  // Duplicate title refused, never silently overwritten.
+  const clash = plain(lib.saveCallToAction('work1', 'Brand 1',
+    { title: 'see the range', text: 'Other',
+      link: 'https://example.com/x', color: '#000000' }, ''));
+  assert.equal(clash.ok, false);
+  assert.match(clash.message, /already exists/);
+  // Blank fields refused with plain reasons.
+  assert.match(plain(lib.saveCallToAction('work1', 'Brand 1',
+    { title: '', text: 'x', link: 'y', color: '' }, '')).message,
+    /title/);
+  assert.match(plain(lib.saveCallToAction('work1', 'Brand 1',
+    { title: 'T', text: '', link: 'y', color: '' }, '')).message,
+    /Button text/);
+  assert.match(plain(lib.saveCallToAction('work1', 'Brand 1',
+    { title: 'T', text: 'x', link: '', color: '' }, '')).message,
+    /Link is blank/);
+  // Rename edits the same row; bad colour falls back.
+  const renamed = plain(lib.saveCallToAction('work1', 'Brand 1',
+    { title: 'Shop the range', text: 'Shop now',
+      link: 'https://example.com/shop', color: 'red' },
+    'See the range'));
+  assert.equal(renamed.ok, true, renamed.message);
+  assert.deepEqual(renamed.ctas.map((c) => c.title),
+    ['Book a call', 'Shop the range']);
+  assert.equal(renamed.ctas[1].color, '#4a5568');
+  // _ctaRows_ reads the table back with row numbers.
+  const rows = plain(lib._ctaRows_(env.sheet('work1', 'Settings')));
+  assert.ok(rows.some((r) => r.title === 'Shop the range' &&
+    r.row >= 2));
+});
+
+test('deleteCallToAction/getCallToActionState remove and report', () => {
+  const { lib } = workingSetup(null, ['Brand 1']);
+  lib.saveCallToAction('work1', 'Brand 1',
+    { title: 'Pricing', text: 'See pricing',
+      link: 'https://example.com/pricing', color: '#123456' }, '');
+  const state = plain(lib.getCallToActionState('work1', 'Brand 1'));
+  assert.deepEqual(state.brands, ['Brand 1']);
+  assert.equal(state.brand, 'Brand 1');
+  assert.deepEqual(state.ctas.map((c) => c.title),
+    ['Book a call', 'Pricing']);
+  const gone = plain(lib.deleteCallToAction(
+    'work1', 'Brand 1', 'Pricing'));
+  assert.equal(gone.ok, true, gone.message);
+  assert.deepEqual(gone.ctas.map((c) => c.title), ['Book a call']);
+  const missing = plain(lib.deleteCallToAction(
+    'work1', 'Brand 1', 'Pricing'));
+  assert.equal(missing.ok, false);
+  assert.match(missing.message, /nothing deleted/);
+  // Deleting the last one re-seeds the default on next list, so
+  // Send email always has a call to action to offer.
+  lib.deleteCallToAction('work1', 'Brand 1', 'Book a call');
+  assert.deepEqual(
+    plain(lib.listCallToActions('work1', 'Brand 1'))
+      .map((c) => c.title),
+    ['Book a call']);
+});
+
+test('_ctaHtml_/_insertCtaHtml_ render button above footer', () => {
+  const { lib } = setup();
+  const html = lib._ctaHtml_(
+    { title: 'Book a call', text: 'Book <now>',
+      link: '[BOOKING_LINK]', color: '#123456' },
+    { BOOKING_LINK: 'https://example.com/book?a=1&b=2' });
+  assert.match(html, /background-color:#123456/);
+  assert.match(html, /Book &lt;now&gt;/, 'button text escaped');
+  assert.match(html, /href="https:\/\/example\.com\/book\?a=1&amp;b=2"/,
+    'booking placeholder resolved');
+  const withMarker = lib._insertCtaHtml_(
+    '<table><tr><td>Body</td></tr><!--MSCRM_CTA_HERE-->' +
+    '<tr><td>Footer</td></tr></table>', html);
+  assert.ok(withMarker.indexOf('Book') <
+    withMarker.indexOf('Footer'), 'button above footer');
+  assert.ok(!withMarker.includes('MSCRM_CTA_HERE'));
+  const noMarker = lib._insertCtaHtml_(
+    '<table><tr><td>Body</td></tr></table>', html);
+  assert.ok(noMarker.indexOf('Book') >
+    noMarker.indexOf('Body'), 'appended at body end');
+  const bare = lib._insertCtaHtml_('<p>Body</p>', html);
+  assert.match(bare, /<table/, 'bare body wrapped in a table');
+});
+
+test('prepareEmail ctaTitle renders chosen CTA; None/unknown add none', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  lib.setSetting('work1', 'BOOKING_LINK',
+    'https://example.com/book');
+  lib.saveCallToAction('work1', 'Brand 1',
+    { title: 'See the range', text: 'See the range',
+      link: 'https://example.com/range', color: '#123456' }, '');
+  const lead = { 'Company Name': 'Salon A',
+    Email: 'ada@example.com' };
+  const booked = plain(lib.prepareEmail('work1', 'Brand 1',
+    'Introduction', lead, { ctaTitle: 'Book a call' }));
+  assert.match(booked.htmlBody,
+    /href="https:\/\/example\.com\/book"/);
+  assert.ok(!booked.htmlBody.includes('MSCRM_CTA_HERE'),
+    'marker never leaks into the email');
+  const ranged = plain(lib.prepareEmail('work1', 'Brand 1',
+    'Introduction', lead, { ctaTitle: 'See the range' }));
+  assert.match(ranged.htmlBody,
+    /href="https:\/\/example\.com\/range"/);
+  assert.match(ranged.htmlBody, /background-color:#123456/);
+  const none = plain(lib.prepareEmail('work1', 'Brand 1',
+    'Introduction', lead, { ctaTitle: 'None' }));
+  assert.ok(!none.htmlBody.includes('example.com/range'));
+  assert.ok(!none.htmlBody.includes('MSCRM_CTA_HERE'));
+  const unknown = plain(lib.prepareEmail('work1', 'Brand 1',
+    'Introduction', lead, { ctaTitle: 'No such CTA' }));
+  assert.ok(!unknown.htmlBody.includes('example.com/range'),
+    'unknown title guesses nothing');
+  // Send path carries the chosen CTA and stays duplicate-guarded.
+  const sent = plain(lib.sendEmail('work1', 'Brand 1',
+    'Introduction', lead, 'tok-cta-1',
+    { ctaTitle: 'See the range' }));
+  assert.equal(sent.ok, true);
+  assert.match(env.sentMail[0].options.htmlBody,
+    /example\.com\/range/);
+});
+
+test('templateTitlesFor/getTemplateForEdit/_rawEditableText_ expandable titles', () => {
+  const { lib } = workingSetup(null, ['Brand 1', 'Brand 2']);
+  assert.equal(lib.templateTitlesFor('work1', 'Brand 1').length,
+    15, 'generic keys to start');
+  // Creating a titled template registers it for that brand only.
+  lib.createTemplateFromLayout('work1', 'Brand 1', 'Spring Promo',
+    { heroEnabled: true, titleEnabled: true,
+      titleText: 'Spring', footerType: 'designed',
+      section2: { left: { type: 'text',
+        content: 'Spring words for [SALON_NAME].' },
+        right: { type: 'text', content: 'More spring.' } } });
+  const titles = plain(lib.templateTitlesFor('work1', 'Brand 1'));
+  assert.equal(titles.length, 16);
+  assert.equal(titles[15], 'Spring Promo',
+    'created title joins the dropdown list');
+  assert.equal(lib.templateTitlesFor('work1', 'Brand 2').length,
+    15, 'other brand unchanged');
+  // Dialogue state feeds per-brand template + CTA dropdowns.
+  const st = plain(lib.getEmailDialogueState('work1'));
+  assert.ok(st.templatesByBrand['Brand 1']
+    .includes('Spring Promo'));
+  assert.deepEqual(st.ctasByBrand['Brand 1'], ['Book a call']);
+  assert.ok(st.templateKeys.includes('Spring Promo'));
+  // Designer opens raw text: placeholders unfilled, footer
+  // marker removed, subject as saved.
+  const edit = plain(lib.getTemplateForEdit(
+    'work1', 'Brand 1', 'Spring Promo'));
+  assert.equal(edit.hasTemplate, true);
+  assert.ok(edit.templateLink);
+  assert.ok(!edit.editableText.includes('MSCRM_FOOTER'));
+  const raw = lib._rawEditableText_(
+    '<table><tr><td><img src="h.jpg"></td></tr>' +
+    '<tr><td><p>Hi [SALON_NAME]</p></td></tr>' +
+    '<!--MSCRM_FOOTER:Brand 1--></table>');
+  assert.match(raw, /Hi \[SALON_NAME\]/);
+  // Saving untouched raw text is a no-op (never rebuilds).
+  const noop = plain(lib.saveTemplateEdits('work1', 'Brand 1',
+    'Spring Promo', edit.subject, edit.editableText, {}));
+  assert.equal(noop.ok, true, noop.message);
+  assert.equal(noop.unchanged, true);
+  // Unlinked title reports itself plainly.
+  const bare = plain(lib.getTemplateForEdit(
+    'work1', 'Brand 9', 'Nope'));
+  assert.equal(bare.hasTemplate, false);
+  assert.equal(bare.editableText, '');
 });

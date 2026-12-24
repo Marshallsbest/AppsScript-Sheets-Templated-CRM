@@ -24,6 +24,8 @@ button.ghost{background:#fff;border:1.5px solid #c9c4bb;color:#1c1b1f}
 <button onclick="save()">Save outcome</button>
 <label>Email template (brand follows the lead)</label>
 <select id="templateKey"></select>
+<label>Call to action</label>
+<select id="ctaTitle"></select>
 <button class="ghost" onclick="prepare()">Preview email</button>
 <button class="ghost" onclick="send()">Send email</button>
 <div id="preview"></div>
@@ -37,6 +39,7 @@ google.script.run.withSuccessHandler(function(q){
  Q=q; fill('status',q.lists.status); fill('newStatus',q.lists.newStatus);
  fill('followUp',q.lists.followUp); fill('info',[''].concat(q.lists.info));
  fill('templateKey',q.templateKeys);
+ fill('ctaTitle',['None']);
  var box=document.getElementById('queue');
  if(!q.items.length){box.textContent='Queue is empty. Tick a lead on a brand page and it lands here.';return;}
  box.innerHTML='';
@@ -78,7 +81,8 @@ function prepare(){
  }).withFailureHandler(function(e){
   document.getElementById('msg').textContent=(e&&e.message?e.message:JSON.stringify(e));
  }).apiPrepareEmail(current['Brand'],
-   document.getElementById('templateKey').value,current);
+   document.getElementById('templateKey').value,current,
+   {ctaTitle:document.getElementById('ctaTitle').value});
 }
 function send(){
  var token=current['Customer Number']+'|'+
@@ -89,6 +93,7 @@ function send(){
  }).withFailureHandler(function(e){
   document.getElementById('msg').textContent=(e&&e.message?e.message:JSON.stringify(e));
  }).apiSendEmail(current['Brand'],
-   document.getElementById('templateKey').value,current,token);
+   document.getElementById('templateKey').value,current,token,
+   {ctaTitle:document.getElementById('ctaTitle').value});
 }
 </script></body></html>
