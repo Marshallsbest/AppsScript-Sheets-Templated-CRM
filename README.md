@@ -58,7 +58,9 @@ page per brand in the settings list.
   path to the editor. New/create template opens a section
   layout grid first (Luke, Dec 23): Section 1 hero banner
   and/or title text checkboxes; Sections 2-3 two halves each
-  (text constrained margin, image full-bleed); Section 4
+  (image fills one half, text the other, both inset by the
+  standard 36px edge margin, text bound to its half —
+  Luke, Dec 24); Section 4
   optional centre CTA button; Section 5 footer signature
   image/text toggle on a selectable footer background colour;
   brand colour for divider lines between sections. Creating
@@ -168,7 +170,7 @@ every sheet:
   Your details… and Show Getting Started page; once a feeder exists the full
   sorted menu (operational top-level — Open calling sidebar,
   Send email…, the Build or edit email templates submenu
-  (Templates… / Footer… / Call to actions… designers), Your details…,
+  (Templates… / Footers… / Call to actions… designers), Your details…,
   Show Getting Started page; manual/maintenance under
   CRM Menu → Maintenance — Add a feeder spreadsheet…,
   Disconnect a feeder spreadsheet… (pick a connected feeder,
@@ -277,7 +279,7 @@ name (the editor rejects it) — hence the `_Script` suffixes.
   brand) or edits a saved template's subject, wording and
   images (raw text, placeholders unfilled; Save writes into
   the Drive template file, header and designed-footer marker
-  preserved); *Footer…* designs the per-brand footer
+  preserved); *Footers…* designs the separate footer for each brand
   templates reference by marker; *Call to actions…* is the
   expandable per-brand library of named buttons (title,
   button text, link — `[BOOKING_LINK]`, website, any URL —

@@ -1312,7 +1312,7 @@ function ensureWelcomeSheet(spreadsheetId, visible, activate) {
        'footer is already attached. Adjustments are temporary ' +
        'and never saved. Building or major editing lives in ' +
        'CRM Menu \u2192 Build or edit email templates ' +
-       '(Templates\u2026, Footer\u2026, Call to actions\u2026) ' +
+       '(Templates\u2026, Footers\u2026, Call to actions\u2026) ' +
        '\u2014 titles you create there join the Send email ' +
        'dropdowns.'],
       ['Where are my settings? The Settings sheet: brands, ' +

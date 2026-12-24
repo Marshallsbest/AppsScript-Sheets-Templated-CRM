@@ -12,12 +12,15 @@ input[type=color]{height:44px;padding:4px}
 button{border:0;border-radius:8px;padding:10px 20px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
 .primary{background:#4a5568;color:#fff}.ghost{background:#fff;border:1.5px solid #c9c4bb}
 button:disabled{opacity:.45;cursor:default}
+#loadMsg{display:none;background:#fff3d6;border:1.5px solid #d9a400;border-radius:10px;padding:12px 14px;margin:0 0 14px;font-weight:600}
+#loadMsg.error{background:#fde8e8;border-color:#c0392b;color:#7b1d12}
 #msg{margin-top:12px;font-size:13px;white-space:pre-wrap}
 #previewWrap{margin-top:18px}
 #preview{border:1.5px solid #ddd6ca;border-radius:10px;padding:18px;background:#fff;text-align:center}
 .step{color:#4a5568;font-weight:700}
 </style></head><body>
 <h2>Build or edit email templates — Call to actions</h2>
+<div id="loadMsg">Loading…</div>
 <p>Your expandable library of named buttons, per brand. Every
 title you save here appears in the call-to-action dropdown in
 Send email for that brand, rendered above the footer. Create
@@ -70,6 +73,22 @@ function val(id){return document.getElementById(id).value;}
 function esc(s){return String(s||'').replace(/&/g,'&amp;')
  .replace(/</g,'&lt;').replace(/>/g,'&gt;')
  .replace(/"/g,'&quot;');}
+function setLoading(on,text){
+ var box=document.getElementById('loadMsg');
+ box.style.display=on?'block':'none';
+ box.className='';
+ if(on)box.textContent=text||'Loading…';
+ document.querySelectorAll('input,select,textarea,button')
+  .forEach(function(el){el.disabled=!!on;});}
+function failTop(e){
+ var box=document.getElementById('loadMsg');
+ box.style.display='block';box.className='error';
+ box.textContent='Something went wrong loading this dialogue: '+
+  (e&&e.message?e.message:JSON.stringify(e))+
+  ' — close it and try again; if it keeps happening, tell '+
+  'Alfred exactly this message.';
+ document.querySelectorAll('input,select,textarea,button')
+  .forEach(function(el){el.disabled=false;});}
 function fail(e){document.getElementById('msg').textContent=
  (e&&e.message?e.message:JSON.stringify(e));}
 function preview(){
@@ -120,8 +139,9 @@ function newCta(){
   ' — fill it in and Save. Its title joins the Send email '+
   'dropdown.';}
 function load(brand){
- document.getElementById('msg').textContent='Loading…';
+ setLoading(true,'Loading your brands and call to actions…');
  google.script.run.withSuccessHandler(function(st){
+  setLoading(false);
   var sel=document.getElementById('brand');
   sel.innerHTML='';
   st.brands.forEach(function(b){
@@ -133,7 +153,7 @@ function load(brand){
   if(ctas.length)pick(ctas[0].title);else newCta();
   document.getElementById('msg').textContent=
    ctas.length+' call to action(s) saved for '+st.brand+'.';
- }).withFailureHandler(fail).apiCallToActionState(brand||'');}
+ }).withFailureHandler(failTop).apiCallToActionState(brand||'');}
 document.getElementById('brand')
  .addEventListener('change',function(){load(val('brand'));});
 document.getElementById('existing')

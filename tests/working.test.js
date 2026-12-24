@@ -1,5 +1,5 @@
 'use strict';
-/** Working.js — one or more tests per function (67 functions). */
+/** Working.js — one or more tests per function (73 functions). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createEnv, loadLibrary, plain } = require('./helpers/harness');
@@ -1029,11 +1029,14 @@ test('handleDashboardFormEdit follow-up pick generates date/time', () => {
 
 test('_layoutHalf_/buildTemplateHtml section grid, colours, footer toggle', () => {
   const { lib } = setup();
+  // Luke, Dec 24: halves inset, image fills its half, text
+  // bound to its half, gutter on the inner edge.
   assert.match(lib._layoutHalf_({ type: 'image',
-    content: 'https://x.example/a.jpg' }),
-    /padding:0.*width:100%/);
-  assert.match(lib._layoutHalf_({ type: 'text', content: 'Hi' }),
-    /padding:24px 36px/);
+    content: 'https://x.example/a.jpg' }, 'right'),
+    /width="50%".*padding:24px 0 24px 12px.*max-width:50%.*width:100%;max-width:100%;height:auto/);
+  assert.match(lib._layoutHalf_({ type: 'text', content: 'Hi' },
+    'left'),
+    /width="50%".*padding:24px 12px 24px 0.*max-width:50%.*overflow-wrap:break-word/);
   const html = lib.buildTemplateHtml('Brand 1', 'Introduction', {
     brandColor: '#112233', footerColor: '#445566', dividers: true,
     heroEnabled: true, heroImage: 'https://x.example/hero.jpg',
@@ -1049,6 +1052,25 @@ test('_layoutHalf_/buildTemplateHtml section grid, colours, footer toggle', () =
   assert.match(html, /hero\.jpg/);
   assert.match(html, /Welcome in/);
   assert.match(html, /Left words/);
+  assert.match(html, /padding:0 36px;">.*Left words/s,
+    'section inset by standard 36px edge margin');
+  assert.ok(!html.includes('image full-bleed'));
+  // Each half stays selectable text-or-image (Luke, Dec 24):
+  // section2 text|image and section3 image|text both render
+  // inset halves; nothing hard-codes which side is which.
+  assert.match(html, /Left words[\s\S]*r\.jpg/);
+  assert.match(html, /l\.jpg[\s\S]*Right words/);
+  const flipped = lib.buildTemplateHtml('Brand 1', 'X', {
+    section2: { left: { type: 'image',
+        content: 'https://x.example/a.jpg' },
+      right: { type: 'image',
+        content: 'https://x.example/b.jpg' } },
+    section3: { left: { type: 'text', content: 'Words A' },
+      right: { type: 'text', content: 'Words B' } },
+    footerType: 'text', footerText: 'F',
+  });
+  assert.match(flipped, /a\.jpg[\s\S]*b\.jpg/);
+  assert.match(flipped, /Words A[\s\S]*Words B/);
   assert.match(html, /border-top:3px solid #112233/);
   assert.match(html, /Book now/);
   assert.match(html, /\[BOOKING_LINK\]/);
@@ -1511,4 +1533,48 @@ test('templateTitlesFor/getTemplateForEdit/_rawEditableText_ expandable titles',
     'work1', 'Brand 9', 'Nope'));
   assert.equal(bare.hasTemplate, false);
   assert.equal(bare.editableText, '');
+});
+
+test('getTemplateDesignerState light: one Settings read, no seeding', () => {
+  const { env, lib, ss } = workingSetup(null,
+    ['Brand 1', 'Brand 2']);
+  // A registered extra title for Brand 1 only.
+  env.write('work1', 'Settings', 60, 23,
+    [['Brand 1', 'Spring Promo', 'https://example.com/t', 'Hi']]);
+  // Count Settings range reads: the designer state must be a
+  // single read, with no queue/ensure/seeding side effects.
+  const settings = env.sheet('work1', 'Settings');
+  const origGetRange = settings.getRange.bind(settings);
+  let reads = 0;
+  settings.getRange = (...args) => { reads++; return origGetRange(...args); };
+  const st = plain(lib.getTemplateDesignerState('work1'));
+  settings.getRange = origGetRange;
+  assert.equal(reads, 1, 'single Settings read');
+  assert.deepEqual(st.brands, ['Brand 1', 'Brand 2']);
+  assert.equal(st.brand, 'Brand 1', 'first brand selected on open');
+  assert.equal(st.selectedKey, 'Introduction');
+  assert.ok(st.templatesByBrand['Brand 1'].includes('Spring Promo'));
+  assert.ok(!st.templatesByBrand['Brand 2'].includes('Spring Promo'));
+  // No CTA default seeded by the designer read path.
+  const grid = env.grid('work1', 'Settings');
+  assert.ok(!grid.some((r) => r[37] === 'Book a call'),
+    'designer state seeds nothing');
+  // Helpers derive everything from the one grid.
+  const g = lib._settingsGrid_(ss);
+  const lists = plain(lib._emailListsFromGrid_(g));
+  assert.deepEqual(lists.brands, ['Brand 1', 'Brand 2']);
+  assert.equal(lists.templateLinks['Brand 1|Spring Promo'],
+    'https://example.com/t');
+  const dropdowns = plain(lib._listsFromGrid_(g));
+  assert.ok(dropdowns.status.length > 0);
+  assert.ok(dropdowns.info.includes('Introduction'));
+  // Seeding happens only where Send/queue need a default, once.
+  const seeded = plain(lib._seedMissingDefaultCtas_(ss, lists));
+  assert.deepEqual(seeded['Brand 1'], ['Book a call']);
+  assert.deepEqual(seeded['Brand 2'], ['Book a call']);
+  const again = plain(lib._emailListsFromGrid_(
+    lib._settingsGrid_(ss)));
+  assert.deepEqual(again.ctasByBrand['Brand 1'], ['Book a call']);
+  // Queue items split out for the Send dialogue lead.
+  assert.deepEqual(plain(lib._queueItems_(ss)), []);
 });

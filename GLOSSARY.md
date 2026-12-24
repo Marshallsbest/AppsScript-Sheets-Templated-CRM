@@ -449,7 +449,7 @@ back. It is not where templates are built; that is the designers.
 (Luke, Dec 24, 2026.)
 
 **Build or edit email templates** — The menu submenu holding the
-three designers — Templates…, Footer…, Call to actions… — where
+three designers — Templates…, Footers…, Call to actions… — where
 creating and major editing happen, as a separate workflow from
 sending. Saving a template happens only here, never while sending.
 (Luke, Dec 24, 2026.)

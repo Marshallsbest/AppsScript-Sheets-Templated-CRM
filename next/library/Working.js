@@ -746,19 +746,159 @@ function filterBrandPage(spreadsheetId, brand, field, value) {
 
 /* -------- Calling queue + save -------- */
 /**
- * @function getQueue
- * @description Returns the calling queue for the sidebar/web app: full queued lead records from hidden Queue Data (each with its A:G summary dashboardRow), brand list, dropdown lists, template titles and call-to-action titles per brand (expandable lists fed by the designers, Luke Dec 24). Ensures/migrates the queue shape first.
- * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
- * @returns {QueueResult} { items, brands, lists, templateKeys }
+ * @function _settingsGrid_
+ * @description Reads the whole Settings sheet in ONE range read (key/value table, dropdown lists, Template Links W:Z and Call to Actions AK:AO all live there), so dialogue opening states derive brands, template titles/links and call-to-action titles from a single read instead of per-brand lookups. Read-only: never creates or repairs Settings.
+ * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the working spreadsheet
+ * @returns {SheetRow[]} Settings grid including the header row, empty when no Settings sheet
  */
-function getQueue(spreadsheetId) {
-  var ss = _ss_(spreadsheetId);
+function _settingsGrid_(ss) {
+  var sh = _sheet_(ss, SETTINGS_SHEET);
+  if (!sh) return [];
+  var rows = Math.max(sh.getLastRow(), 1);
+  var cols = Math.max(sh.getMaxColumns(), 1);
+  return sh.getRange(1, 1, rows, cols).getValues();
+}
+
+/**
+ * @function _emailListsFromGrid_
+ * @description Derives brands (USER_BRANDS), per-brand template titles (generic keys plus registered titles from Template Links W:Z), template file links and per-brand call-to-action titles (AK:AO) from one Settings grid read. Pure derivation: no sheet access, no seeding, no repair — the light opening path for the designers (Luke, Dec 24: the Templates designer must populate its Brand dropdown immediately).
+ * @param {SheetRow[]} grid  Settings grid from _settingsGrid_
+ * @returns {EmailLists} { brands, templatesByBrand, templateKeys, templateLinks, ctasByBrand }
+ */
+function _emailListsFromGrid_(grid) {
+  /** @type {SettingsMap} */
+  var settings = {};
+  grid.slice(1).forEach(function (r) {
+    if (_norm_(r[0])) settings[_norm_(r[0])] = _norm_(r[1]);
+  });
+  var brands = _parseBrands_(settings['USER_BRANDS'] || '');
+  /** @type {Object.<string, string[]>} */
+  var templatesByBrand = {};
+  /** @type {Object.<string, string[]>} */
+  var ctasByBrand = {};
+  /** @type {Object.<string, string>} */
+  var links = {};
+  /** @type {string[]} */
+  var allTitles = [];
+  brands.forEach(function (brand) {
+    templatesByBrand[brand] = TEMPLATE_KEYS.slice();
+    ctasByBrand[brand] = [];
+    templatesByBrand[brand].forEach(function (t) {
+      if (allTitles.indexOf(t) < 0) allTitles.push(t);
+      links[brand + '|' + t] = '';
+    });
+  });
+  /** @type {Object.<string, string>} */
+  var brandByKey = {};
+  brands.forEach(function (b) { brandByKey[_key_(b)] = b; });
+  grid.slice(1).forEach(function (r) {
+    var brand = brandByKey[_key_(r[22])];
+    var title = _norm_(r[23]);
+    if (brand && title) {
+      var titles = templatesByBrand[brand];
+      if (!titles.some(function (t) {
+            return _key_(t) === _key_(title);
+          })) titles.push(title);
+      if (allTitles.indexOf(title) < 0) allTitles.push(title);
+      links[brand + '|' + title] = _norm_(r[24]);
+    }
+    var ctaBrand = brandByKey[_key_(r[36])];
+    var ctaTitle = _norm_(r[37]);
+    if (ctaBrand && ctaTitle &&
+        ctasByBrand[ctaBrand].indexOf(ctaTitle) < 0) {
+      ctasByBrand[ctaBrand].push(ctaTitle);
+    }
+  });
+  return {
+    brands: brands,
+    templatesByBrand: templatesByBrand,
+    templateKeys: allTitles.length ? allTitles
+      : TEMPLATE_KEYS.slice(),
+    templateLinks: links,
+    ctasByBrand: ctasByBrand
+  };
+}
+
+/**
+ * @function _listsFromGrid_
+ * @description Derives the named dropdown lists (Status/Follow-up/New Status/Info to be sent/Industries) from one Settings grid read, falling back to the seed list when a column or its values are missing — the getList behaviour without a sheet read per list.
+ * @param {SheetRow[]} grid  Settings grid from _settingsGrid_
+ * @returns {QueueLists} dropdown lists for the calling form
+ */
+function _listsFromGrid_(grid) {
+  var headers = (grid[0] || []).map(function (h) {
+    return _norm_(h);
+  });
+  /**
+   * @param {string} name  list name in Settings row 1
+   * @returns {Array<string|number>} list values or seed fallback
+   */
+  function list(name) {
+    var col = headers.indexOf(name);
+    if (col < 0) return (SEED_LISTS[name] || []).slice();
+    var vals = grid.slice(1).map(function (r) {
+      return _norm_(r[col]);
+    }).filter(Boolean);
+    return vals.length ? vals : (SEED_LISTS[name] || []).slice();
+  }
+  return {
+    status: list('Status options'),
+    followUp: list('Follow-up options'),
+    newStatus: list('New Status options'),
+    info: list('Info to be sent'),
+    industries: list('Industries')
+  };
+}
+
+/**
+ * @function _seedMissingDefaultCtas_
+ * @description Seeds the default "Book a call" call to action only for brands that have none, in one batched write at the first empty Call to Actions rows — so Send email always offers a booking button without running the full Settings repair on every dialogue open. Repairs Settings first only when the Call to Actions table itself is missing. Updates and returns the lists' ctasByBrand.
+ * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the working spreadsheet
+ * @param {EmailLists} lists  lists derived from the Settings grid
+ * @returns {Object.<string, string[]>} call-to-action titles per brand, defaults seeded
+ */
+function _seedMissingDefaultCtas_(ss, lists) {
+  var missing = lists.brands.filter(function (brand) {
+    return !(lists.ctasByBrand[brand] || []).length;
+  });
+  if (!missing.length) return lists.ctasByBrand;
+  var sh = _sheet_(ss, SETTINGS_SHEET);
+  if (!sh || _norm_(sh.getRange(1, 37).getValue()) !== 'CTA Brand') {
+    sh = ensureSettings(ss);
+  }
+  var last = Math.max(sh.getLastRow(), 2);
+  var vals = sh.getRange(2, 37, last - 1, 5).getValues();
+  var rowNum = last + 1;
+  for (var i = 0; i < vals.length; i++) {
+    if (!_norm_(vals[i][0]) && !_norm_(vals[i][1])) {
+      rowNum = i + 2;
+      break;
+    }
+  }
+  sh.getRange(rowNum, 37, missing.length, 5).setValues(
+    missing.map(function (brand) {
+      return [brand, 'Book a call', 'Book a call',
+        '[BOOKING_LINK]', '#4a5568'];
+    }));
+  missing.forEach(function (brand) {
+    lists.ctasByBrand[brand] = ['Book a call'];
+  });
+  return lists.ctasByBrand;
+}
+
+/**
+ * @function _queueItems_
+ * @description Reads the queued lead records from hidden Queue Data (each with its A:G summary dashboardRow), ensuring/migrating the queue shape first. Split from getQueue so the Send email dialogue can take the first queued lead without rebuilding every dropdown list.
+ * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the working spreadsheet
+ * @returns {QueueItem[]} queued lead records in queue order
+ */
+function _queueItems_(ss) {
   /** @type {QueueItem[]} */
   var items = [];
   if (_sheet_(ss, 'Action Dashboard')) {
     var q = _ensureQueue_(ss);
     var map = _headerMap_(q.dataHeaders);
-    _rows_(q.data).forEach(function (r, i) {
+    _rows_(q.data).forEach(function (r) {
       if (!_norm_(r[map['Customer Number']])) return;
       var rec = /** @type {QueueItem} */ ({
         dashboardRow: q.qRow + 1 + items.length });
@@ -768,36 +908,27 @@ function getQueue(spreadsheetId) {
       items.push(rec);
     });
   }
-  var brands = getBrands(spreadsheetId);
-  /** @type {Object.<string, string[]>} */
-  var templatesByBrand = {};
-  /** @type {Object.<string, string[]>} */
-  var ctasByBrand = {};
-  /** @type {string[]} */
-  var allTitles = [];
-  brands.forEach(function (brand) {
-    templatesByBrand[brand] =
-      templateTitlesFor(spreadsheetId, brand);
-    templatesByBrand[brand].forEach(function (t) {
-      if (allTitles.indexOf(t) < 0) allTitles.push(t);
-    });
-    ctasByBrand[brand] = listCallToActions(spreadsheetId, brand)
-      .map(function (c) { return c.title; });
-  });
+  return items;
+}
+
+/**
+ * @function getQueue
+ * @description Returns the calling queue for the sidebar/web app: full queued lead records from hidden Queue Data (each with its A:G summary dashboardRow), brand list, dropdown lists, template titles and call-to-action titles per brand (expandable lists fed by the designers, Luke Dec 24) — brands, titles, links, call to actions and dropdown lists all derived from ONE Settings read.
+ * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
+ * @returns {QueueResult} { items, brands, lists, templateKeys }
+ */
+function getQueue(spreadsheetId) {
+  var ss = _ss_(spreadsheetId);
+  var grid = _settingsGrid_(ss);
+  var lists = _emailListsFromGrid_(grid);
+  _seedMissingDefaultCtas_(ss, lists);
   return {
-    items: items,
-    brands: brands,
-    lists: {
-      status: getList(spreadsheetId, 'Status options'),
-      followUp: getList(spreadsheetId, 'Follow-up options'),
-      newStatus: getList(spreadsheetId, 'New Status options'),
-      info: getList(spreadsheetId, 'Info to be sent'),
-      industries: getList(spreadsheetId, 'Industries')
-    },
-    templateKeys: allTitles.length ? allTitles
-      : TEMPLATE_KEYS.slice(),
-    templatesByBrand: templatesByBrand,
-    ctasByBrand: ctasByBrand
+    items: _queueItems_(ss),
+    brands: lists.brands,
+    lists: _listsFromGrid_(grid),
+    templateKeys: lists.templateKeys,
+    templatesByBrand: lists.templatesByBrand,
+    ctasByBrand: lists.ctasByBrand
   };
 }
 
@@ -1037,21 +1168,29 @@ function createEmailTemplateFiles(spreadsheetId) {
 /* -------- Template layout builder (Luke, Dec 23) -------- */
 /**
  * @function _layoutHalf_
- * @description One half of a two-half section: an image half is full-bleed with no margins, a text half keeps the consistent constrained margin from the email edge.
+ * @description One half of a two-half section (Luke, Dec 24): the image fills its half and the text fills the other, both bound to that half — text never wider than the image half — inside the section's standard 36px edge margin (the same inset the title, call to action and footer use, so it reads as standard formatting on any device), with a 24px gutter between the halves. Table-cell layout only, email-client safe.
  * @param {TemplateHalf} half  { type: 'text'|'image', content }
+ * @param {string} [side]  'left' or 'right' — gutter goes on the inner edge
  * @returns {string} table cell HTML
  */
-function _layoutHalf_(half) {
+function _layoutHalf_(half, side) {
   half = half || { type: 'text', content: '' };
+  var gutter = side === 'right'
+    ? 'padding:24px 0 24px 12px;'
+    : 'padding:24px 12px 24px 0;';
   if (half.type === 'image') {
-    return '<td width="50%" style="padding:0;">' +
+    return '<td width="50%" valign="top" style="' + gutter +
+      'max-width:50%;">' +
       '<img src="' + _escapeHtml_(_norm_(half.content)) +
-      '" alt="" width="320" style="display:block;width:100%;">' +
+      '" alt="" width="284" style="display:block;width:100%;' +
+      'max-width:100%;height:auto;">' +
       '</td>';
   }
   return '<td width="50%" valign="top" ' +
-    'style="padding:24px 36px;font-family:Arial,Helvetica,' +
-    'sans-serif;color:#1c1b1f;font-size:15px;line-height:1.6;">' +
+    'style="' + gutter + 'max-width:50%;font-family:Arial,' +
+    'Helvetica,sans-serif;color:#1c1b1f;font-size:15px;' +
+    'line-height:1.6;overflow-wrap:break-word;' +
+    'word-wrap:break-word;">' +
     _textToHtml_(_norm_(half.content)) + '</td>';
 }
 
@@ -1091,10 +1230,13 @@ function buildTemplateHtml(brand, title, layout) {
   [layout.section2, layout.section3].forEach(function (sec) {
     if (!sec) return;
     rows.push(divider);
-    rows.push('<tr><td style="padding:0;">' +
+    // Standard 36px edge margin around the two halves, matching
+    // title/CTA/footer inset; halves share the inset width.
+    rows.push('<tr><td style="padding:0 36px;">' +
       '<table role="presentation" width="100%" cellpadding="0" ' +
       'cellspacing="0" border="0"><tr>' +
-      _layoutHalf_(sec.left) + _layoutHalf_(sec.right) +
+      _layoutHalf_(sec.left, 'left') +
+      _layoutHalf_(sec.right, 'right') +
       '</tr></table></td></tr>');
   });
   if (layout.ctaEnabled) {
@@ -1354,27 +1496,30 @@ function saveFooterDesign(spreadsheetId, brand, design) {
  * @returns {FooterDesignState} { brands, brand, design, hasFooter }
  */
 function getFooterDesign(spreadsheetId, brand) {
-  var brands = getBrands(spreadsheetId);
+  // One Settings read for brands, saved design and prefill
+  // details alike — the designer opens immediately.
+  var settings = getSettings(spreadsheetId);
+  var brands = _parseBrands_(settings['USER_BRANDS'] || '');
   var chosen = _norm_(brand) || brands[0] || '';
   var key = _key_(chosen).replace(/[^A-Z0-9]+/g, '_');
-  var saved = getSetting(spreadsheetId, 'FOOTER_DESIGN_' + key);
+  var saved = settings['FOOTER_DESIGN_' + key] || '';
   /** @type {FooterDesign} */
   var design;
   if (saved) {
     try { design = JSON.parse(saved); } catch (e) { design = {}; }
   } else {
     design = {
-      name: getSetting(spreadsheetId, 'USER_FULLNAME'),
-      title: '', company: getSetting(spreadsheetId, 'USER_COMPANY'),
-      phone: getSetting(spreadsheetId, 'USER_MOBILE'),
-      email: getSetting(spreadsheetId, 'USER_EMAIL'),
+      name: settings['USER_FULLNAME'] || '',
+      title: '', company: settings['USER_COMPANY'] || '',
+      phone: settings['USER_MOBILE'] || '',
+      email: settings['USER_EMAIL'] || '',
       website: '', image: '', layout: 'image-left',
       backgroundColor: '#f3f0ea', textColor: '#1c1b1f',
       brandColor: '#4a5568', brandLine: true,
     };
   }
   return { brands: brands, brand: chosen, design: design,
-           hasFooter: !!getSetting(spreadsheetId, 'FOOTER_' + key) };
+           hasFooter: !!settings['FOOTER_' + key] };
 }
 
 
@@ -1408,17 +1553,35 @@ function _ctaRows_(sh) {
  */
 function listCallToActions(spreadsheetId, brand) {
   var ss = _ss_(spreadsheetId);
-  var sh = ensureSettings(ss);
+  var sh = _sheet_(ss, SETTINGS_SHEET);
+  // Light read path: only the Call to Actions columns, and the
+  // full Settings repair only when the table itself is missing
+  // — never on every dialogue open (Luke, Dec 24).
+  if (!sh || _norm_(sh.getRange(1, 37).getValue()) !== 'CTA Brand') {
+    sh = ensureSettings(ss);
+  }
   var mine = _ctaRows_(sh).filter(function (r) {
     return _key_(r.brand) === _key_(brand) && r.title;
   });
   if (!mine.length && _norm_(brand)) {
-    saveCallToAction(spreadsheetId, brand, {
-      title: 'Book a call', text: 'Book a call',
-      link: '[BOOKING_LINK]', color: '#4a5568' }, '');
-    mine = _ctaRows_(sh).filter(function (r) {
-      return _key_(r.brand) === _key_(brand) && r.title;
-    });
+    // Seed the default directly in one write at the first empty
+    // table row, instead of recursing through saveCallToAction
+    // (which re-ran the Settings repair and re-listed).
+    var last = Math.max(sh.getLastRow(), 2);
+    var vals = sh.getRange(2, 37, last - 1, 5).getValues();
+    var rowNum = last + 1;
+    for (var i = 0; i < vals.length; i++) {
+      if (!_norm_(vals[i][0]) && !_norm_(vals[i][1])) {
+        rowNum = i + 2;
+        break;
+      }
+    }
+    sh.getRange(rowNum, 37, 1, 5).setValues(
+      [[brand, 'Book a call', 'Book a call',
+        '[BOOKING_LINK]', '#4a5568']]);
+    mine = [{ brand: brand, title: 'Book a call',
+              text: 'Book a call', link: '[BOOKING_LINK]',
+              color: '#4a5568', row: rowNum }];
   }
   return mine.map(function (r) {
     return { title: r.title, text: r.text, link: r.link,
@@ -2123,14 +2286,35 @@ function getTemplateForEdit(spreadsheetId, brand, key) {
 }
 
 /**
- * @function getEmailDialogueState
- * @description Opening state for the email editor dialogue (Luke, Dec 23: selecting a template must bring up the editor): brands, template titles and call-to-action titles per brand (expandable, fed by the designers), the first queued lead, the template chosen in the dashboard Info to be sent field, and which brand/template pairs have a linked template file — so the dialogue opens already loaded, and a missing template prompts creating the starter file instead of doing nothing.
+ * @function getTemplateDesignerState
+ * @description Lightweight opening state for the Templates designer: brands and per-brand template titles from ONE Settings read — no queue read, no call-to-action seeding, no Settings repair, no per-brand lookups — so the Brand dropdown populates immediately and Luke can select a brand and test the builder (Dec 24: reusing the full Send email state left the designer blank).
  * @param {string} spreadsheetId  ID of the working spreadsheet (from the bound wrapper)
+ * @returns {TemplateDesignerState} { brands, brand, templatesByBrand, templateKeys, selectedKey }
+ */
+function getTemplateDesignerState(spreadsheetId) {
+  var lists = _emailListsFromGrid_(
+    _settingsGrid_(_ss_(spreadsheetId)));
+  return {
+    brands: lists.brands,
+    brand: lists.brands[0] || '',
+    templatesByBrand: lists.templatesByBrand,
+    templateKeys: lists.templateKeys,
+    selectedKey: lists.templateKeys.indexOf('Introduction') >= 0
+      ? 'Introduction' : (lists.templateKeys[0] || '')
+  };
+}
+
+/**
+ * @function getEmailDialogueState
+ * @description Opening state for the Send email dialogue (Luke, Dec 23: selecting a template must bring up the editor): brands, template titles and call-to-action titles per brand (expandable, fed by the designers), the first queued lead, the template chosen in the dashboard Info to be sent field, and which brand/template pairs have a linked template file — brands/titles/links/call to actions derived from ONE Settings read (default call to action seeded only for a brand that has none), so the dialogue opens already loaded without per-brand lookups.
+ * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @returns {EmailDialogueState} dialogue opening state
  */
 function getEmailDialogueState(spreadsheetId) {
   var ss = _ss_(spreadsheetId);
-  var q = getQueue(spreadsheetId);
+  var lists = _emailListsFromGrid_(_settingsGrid_(ss));
+  _seedMissingDefaultCtas_(ss, lists);
+  var items = _queueItems_(ss);
   var cells = _formValueCells_(ss);
   var selectedKey = '';
   if (cells['Info to be sent']) {
@@ -2139,35 +2323,15 @@ function getEmailDialogueState(spreadsheetId) {
       cells['Info to be sent'].row,
       cells['Info to be sent'].col).getValue());
   }
-  /** @type {Object.<string, string>} */
-  var links = {};
-  /** @type {Object.<string, string[]>} */
-  var templatesByBrand = {};
-  /** @type {Object.<string, string[]>} */
-  var ctasByBrand = {};
-  /** @type {string[]} */
-  var allTitles = [];
-  q.brands.forEach(function (brand) {
-    templatesByBrand[brand] =
-      templateTitlesFor(spreadsheetId, brand);
-    templatesByBrand[brand].forEach(function (key) {
-      if (allTitles.indexOf(key) < 0) allTitles.push(key);
-      var row = templateRowFor(spreadsheetId, brand, key);
-      links[brand + '|' + key] = row ? _norm_(row.link) : '';
-    });
-    ctasByBrand[brand] = listCallToActions(spreadsheetId, brand)
-      .map(function (c) { return c.title; });
-  });
   return {
-    brands: q.brands,
-    templateKeys: allTitles.length ? allTitles
-      : TEMPLATE_KEYS.slice(),
-    templatesByBrand: templatesByBrand,
-    ctasByBrand: ctasByBrand,
-    lead: q.items.length ? q.items[0] : null,
-    selectedKey: allTitles.indexOf(selectedKey) >= 0
+    brands: lists.brands,
+    templateKeys: lists.templateKeys,
+    templatesByBrand: lists.templatesByBrand,
+    ctasByBrand: lists.ctasByBrand,
+    lead: items.length ? items[0] : null,
+    selectedKey: lists.templateKeys.indexOf(selectedKey) >= 0
       ? selectedKey : 'Introduction',
-    templateLinks: links
+    templateLinks: lists.templateLinks
   };
 }
 /**

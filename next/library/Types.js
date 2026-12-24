@@ -440,7 +440,7 @@
  * @property {boolean} [brandLine] brand-colour top line on
  */
 /**
- * Footer designer opening state.
+ * Footers designer opening state (one footer per brand).
  * @typedef {Object} FooterDesignState
  * @property {string[]} brands user brands
  * @property {string} brand chosen brand
@@ -568,6 +568,25 @@
  * @property {LeadRecord|null} lead first queued lead, or null
  * @property {string} selectedKey dashboard Info to be sent value
  * @property {Object.<string, string>} templateLinks brand|key to Drive link
+ */
+/**
+ * Brands, template titles/links and call-to-action titles derived
+ * from one Settings grid read (dialogue opening states).
+ * @typedef {Object} EmailLists
+ * @property {string[]} brands owner brands from USER_BRANDS
+ * @property {Object.<string, string[]>} templatesByBrand template titles per brand (expandable)
+ * @property {string[]} templateKeys template titles across brands
+ * @property {Object.<string, string>} templateLinks brand|key to Drive link
+ * @property {Object.<string, string[]>} ctasByBrand call-to-action titles per brand (expandable)
+ */
+/**
+ * Lightweight Templates designer opening state (one Settings read).
+ * @typedef {Object} TemplateDesignerState
+ * @property {string[]} brands owner brands
+ * @property {string} brand first brand, selected on open
+ * @property {Object.<string, string[]>} templatesByBrand template titles per brand (expandable)
+ * @property {string[]} templateKeys template titles across brands
+ * @property {string} selectedKey template selected on open
  */
 /**
  * Result of sendEmail; duplicate marks a send blocked by the

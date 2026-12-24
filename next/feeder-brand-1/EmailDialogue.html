@@ -12,6 +12,8 @@ textarea{line-height:1.55;resize:vertical}
 button{border:0;border-radius:8px;padding:10px 20px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
 .primary{background:#4a5568;color:#fff}.ghost{background:#fff;border:1.5px solid #c9c4bb}
 button:disabled{opacity:.45;cursor:default}
+#loadMsg{display:none;background:#fff3d6;border:1.5px solid #d9a400;border-radius:10px;padding:12px 14px;margin:0 0 14px;font-weight:600}
+#loadMsg.error{background:#fde8e8;border-color:#c0392b;color:#7b1d12}
 #msg{margin-top:12px;font-size:13px;white-space:pre-wrap}
 #meta{margin-top:14px;font-size:13px;display:none}
 #which{background:#f3f0ea;border:1.5px solid #ddd6ca;border-radius:10px;padding:12px 14px;margin:0 0 14px}
@@ -20,6 +22,7 @@ button:disabled{opacity:.45;cursor:default}
 .step{color:#4a5568;font-weight:700}
 </style></head><body>
 <h2>Send email</h2>
+<div id="loadMsg">Loading…</div>
 <div id="which"><b>Template in use:</b> <span id="whichName">loading…</span><br>
 <span class="hint">The brand follows the lead, and the template,
 call to actions and sending address follow the brand. The footer
@@ -111,6 +114,22 @@ function lead(){return {'Email':val('email'),
 function opts(){return {subject:val('subject'),
  addedText:val('added'), editedText:val('edited'),
  imageUrl:val('imageUrl'), ctaTitle:val('cta')};}
+function setLoading(on,text){
+ var box=document.getElementById('loadMsg');
+ box.style.display=on?'block':'none';
+ box.className='';
+ if(on)box.textContent=text||'Loading…';
+ document.querySelectorAll('input,select,textarea,button')
+  .forEach(function(el){el.disabled=!!on;});}
+function failTop(e){
+ var box=document.getElementById('loadMsg');
+ box.style.display='block';box.className='error';
+ box.textContent='Something went wrong loading this dialogue: '+
+  (e&&e.message?e.message:JSON.stringify(e))+
+  ' — close it and try again; if it keeps happening, tell '+
+  'Alfred exactly this message.';
+ document.querySelectorAll('input,select,textarea,button')
+  .forEach(function(el){el.disabled=false;});}
 function fail(e){document.getElementById('msg').textContent=
  (e&&e.message?e.message:JSON.stringify(e));}
 function updateWhich(){
@@ -158,7 +177,7 @@ function load(){
     'No designed footer saved for '+val('brand')+
     ' yet — the preview shows a default footer from Your '+
     'details. Design one in CRM Menu → Build or edit email '+
-    'templates → Footer…';}
+    'templates → Footers…';}
  }).withFailureHandler(fail)
   .apiPrepareEmail(val('brand'),val('key'),lead(),
    {ctaTitle:val('cta')});
@@ -204,8 +223,10 @@ document.getElementById('brand')
 document.getElementById('key')
  .addEventListener('change',load);
 // Open already loaded: queued lead + dashboard-selected template.
+setLoading(true,'Loading your brands, templates and lead…');
 google.script.run.withSuccessHandler(function(st){
  state=st;
+ setLoading(false);
  fillSelect('brand',st.brands,
   st.lead?st.lead['Brand']:(st.brands[0]||''));
  fillBrandLists(st.selectedKey);
@@ -214,9 +235,7 @@ google.script.run.withSuccessHandler(function(st){
   document.getElementById('company').value=
    st.lead['Company Name']||st.lead['Customer Name']||'';}
  load();
-}).withFailureHandler(function(e){
- fillSelect('key',['Introduction'],'Introduction');fail(e);
-}).apiEmailDialogueState();
+}).withFailureHandler(failTop).apiEmailDialogueState();
 
 function togglePicker(){
  var p=document.getElementById('picker');

@@ -27,6 +27,7 @@ declare const MSCRM: {
   logCallTime: typeof logCallTime;
   createEmailTemplateFiles: typeof createEmailTemplateFiles;
   getEmailDialogueState: typeof getEmailDialogueState;
+  getTemplateDesignerState: typeof getTemplateDesignerState;
   buildTemplateHtml: typeof buildTemplateHtml;
   createTemplateFromLayout: typeof createTemplateFromLayout;
   getTemplateImages: typeof getTemplateImages;

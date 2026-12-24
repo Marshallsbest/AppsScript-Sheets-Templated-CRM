@@ -123,7 +123,7 @@ test('buildMenu_ working menu is slim with Maintenance submenu', () => {
     i.type === 'submenu' &&
     i.menu.name === 'Build or edit email templates').menu;
   assert.deepEqual(designers.labels(),
-    ['Templates…', 'Footer…', 'Call to actions…']);
+    ['Templates…', 'Footers…', 'Call to actions…']);
   assert.deepEqual(designers.handlers(),
     ['menuTemplates', 'menuDesignFooter', 'menuCallToActions']);
   assert.ok(!menu.labels().some((l) =>
@@ -1176,8 +1176,26 @@ test('TemplateDesigner/CtaDesigner: designers hold building + saving', () => {
     const footer = fs.readFileSync(
       path.join(ROOT, dir, 'FooterDesigner.html'), 'utf8');
     assert.ok(footer.includes(
-      'Build or edit email templates — Footer'),
-      dir + ' footer designer relocated/renamed');
+      'Build or edit email templates — Footers') &&
+      footer.includes('separate footer/signature for each brand'),
+      dir + ' Footers designer, separate footer per brand');
+    // Loading UX (Luke, Dec 24): every designer/send dialogue
+    // shows Loading with fields disabled, failures at the top —
+    // never a silent blank. Templates designer opens on the
+    // lightweight state, not the full Send email state.
+    for (const file of ['TemplateDesigner.html',
+        'FooterDesigner.html', 'CtaDesigner.html',
+        'EmailDialogue.html']) {
+      const html = fs.readFileSync(
+        path.join(ROOT, dir, file), 'utf8');
+      assert.ok(html.includes('id="loadMsg"') &&
+        html.includes('setLoading(true') &&
+        html.includes('failTop'),
+        dir + ' ' + file + ' loading + top failure guards');
+    }
+    assert.ok(tpl.includes('apiTemplateDesignerState') &&
+      !tpl.includes('apiEmailDialogueState'),
+      dir + ' templates designer uses lightweight state');
   }
 });
 
@@ -1186,6 +1204,9 @@ test('menuTemplates/menuCallToActions/apiTemplateForEdit open designers', () => 
     getTemplateForEdit: { brand: 'Brand 1', key: 'Introduction',
       subject: 'Hi', editableText: 'Body', hasTemplate: true,
       templateLink: 'x' },
+    getTemplateDesignerState: { brands: ['Brand 1'],
+      brand: 'Brand 1', templatesByBrand: {},
+      templateKeys: [], selectedKey: 'Introduction' },
     getCallToActionState: { brands: ['Brand 1'],
       brand: 'Brand 1', ctas: [] },
     saveCallToAction: { ok: true, message: 'saved', ctas: [] },
@@ -1202,6 +1223,7 @@ test('menuTemplates/menuCallToActions/apiTemplateForEdit open designers', () => 
     'CtaDesigner');
   assert.equal(env.dialogs[env.dialogs.length - 1].title,
     'Build or edit email templates — Call to actions');
+  ctx.apiTemplateDesignerState();
   ctx.apiTemplateForEdit('Brand 1', 'Introduction');
   ctx.apiCallToActionState('Brand 1');
   ctx.apiSaveCallToAction('Brand 1',
@@ -1209,7 +1231,8 @@ test('menuTemplates/menuCallToActions/apiTemplateForEdit open designers', () => 
       link: '[BOOKING_LINK]', color: '#4a5568' }, '');
   ctx.apiDeleteCallToAction('Brand 1', 'Book a call');
   assert.deepEqual(plain(mscrm.calls).map((c) => c.method), [
-    'getTemplateForEdit', 'getCallToActionState',
+    'getTemplateDesignerState', 'getTemplateForEdit',
+    'getCallToActionState',
     'saveCallToAction', 'deleteCallToAction']);
 });
 
@@ -1443,7 +1466,7 @@ test('menuDesignFooter/apiFooterDesign/apiSaveFooterDesign', () => {
   });
   ctx.menuDesignFooter();
   assert.equal(env.dialogs[env.dialogs.length - 1].title,
-    'Build or edit email templates — Footer');
+    'Build or edit email templates — Footers');
   ctx.apiFooterDesign('Brand 1');
   ctx.apiSaveFooterDesign('Brand 1', {});
   assert.deepEqual(plain(mscrm.calls).map((c) => c.method), [

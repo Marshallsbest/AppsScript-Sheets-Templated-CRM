@@ -16,17 +16,22 @@ font-size:14px;cursor:pointer}
 .primary{background:#4a5568;color:#fff}
 .ghost{background:#fff;color:#4a5568}
 .hint{font-size:12px;color:#666;font-weight:normal}
+#loadMsg{display:none;background:#fff3d6;border:1.5px solid #d9a400;border-radius:10px;padding:12px 14px;margin:0 0 14px;font-weight:600}
+#loadMsg.error{background:#fde8e8;border-color:#c0392b;color:#7b1d12}
 #msg{font-size:13px;margin-top:10px;white-space:pre-wrap}
 #previewWrap{margin-top:14px;border:1px solid #ccc;border-radius:8px;
 overflow:hidden;background:#fff}
 </style></head><body>
-<h2>Build or edit email templates — Footer</h2>
-<p>Design your footer/signature once per brand. Templates set to
+<h2>Build or edit email templates — Footers</h2>
+<div id="loadMsg">Loading…</div>
+<p>Design a separate footer/signature for each brand — pick
+the brand below and design that brand's footer. Templates set to
 <b>Use my designed footer</b> reference this design, so changing it
 here updates every template that uses it, and Send email attaches
 it automatically. Drive images embed inline when the email sends.</p>
 <p><b>Example:</b> your name, company and phone under a brand-colour
-line — saved once, on every email for that brand.</p>
+line — saved once, on every email for that brand. Each brand has
+its own footer; switching brand loads that brand's design.</p>
 <label>Brand</label><select id="brand" onchange="load()"></select>
 <div class="row">
 <div><label>Name</label><input id="name" oninput="preview()"></div>
@@ -74,7 +79,7 @@ Brand-colour line across the top</label>
 cellpadding="0" cellspacing="0" border="0" id="preview"></table></div>
 <div class="btns">
 <button class="ghost" onclick="google.script.host.close()">Close</button>
-<button class="primary" onclick="save()">Save footer</button>
+<button class="primary" onclick="save()">Save this brand's footer</button>
 </div>
 <div id="msg"></div>
 <script>
@@ -113,8 +118,26 @@ function preview(){
   (d.brandLine?';border-top:4px solid '+d.brandColor:'')+
   ';"><table role="presentation" width="100%" cellpadding="0" '+
   'cellspacing="0" border="0">'+inner+'</table></td></tr>';}
+function setLoading(on,text){
+ var box=document.getElementById('loadMsg');
+ box.style.display=on?'block':'none';
+ box.className='';
+ if(on)box.textContent=text||'Loading…';
+ document.querySelectorAll('input,select,textarea,button')
+  .forEach(function(el){el.disabled=!!on;});}
+function failTop(e){
+ var box=document.getElementById('loadMsg');
+ box.style.display='block';box.className='error';
+ box.textContent='Something went wrong loading this dialogue: '+
+  (e&&e.message?e.message:JSON.stringify(e))+
+  ' — close it and try again; if it keeps happening, tell '+
+  'Alfred exactly this message.';
+ document.querySelectorAll('input,select,textarea,button')
+  .forEach(function(el){el.disabled=false;});}
 function load(){
+ setLoading(true,'Loading your brands and footers…');
  google.script.run.withSuccessHandler(function(state){
+  setLoading(false);
   var sel=document.getElementById('brand');
   sel.innerHTML='';
   state.brands.forEach(function(b){
@@ -131,15 +154,17 @@ function load(){
    ?'Saved footer loaded for '+state.brand+
     '. Edit and save to update every template using it.'
    :'No footer saved for '+state.brand+
-    ' yet — prefilled from Your details.';
+    ' yet — prefilled from Your details. Saving creates '+
+    state.brand+'\'s own footer.';
   preview();
- }).withFailureHandler(fail).apiFooterDesign(val('brand'));}
+ }).withFailureHandler(failTop).apiFooterDesign(val('brand'));}
 function save(){
- document.getElementById('msg').textContent='Saving footer…';
+ document.getElementById('msg').textContent='Saving '+val('brand')+'\'s footer…';
  google.script.run.withSuccessHandler(function(r){
   document.getElementById('msg').textContent=
-   '✓ Footer saved in Drive '+r.folder+
-   '. Templates set to "Use my designed footer" now use it.';
+   '✓ '+val('brand')+'\'s footer saved in Drive '+r.folder+
+   '. Templates for '+val('brand')+' set to "Use my '+
+   'designed footer" now use it.';
  }).withFailureHandler(fail)
   .apiSaveFooterDesign(val('brand'),design());}
 function togglePicker(){

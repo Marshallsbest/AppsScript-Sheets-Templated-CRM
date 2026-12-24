@@ -307,7 +307,7 @@ function _syncWelcome_() {
 }
 /**
  * @function buildMenu_
- * @description Builds the staged menu. First run for this person: only setup and the Getting Started page. Working spreadsheet after setup/claim but before any feeder exists: only Add a feeder spreadsheet\u2026 (one dialogue: create new or connect existing), Your details\u2026 and Show Getting Started page — nothing else is usable until a feeder is done. Once a feeder exists (remembered in UserProperties or recorded in Settings AB:AC) the full menu appears, sorted: operational items top-level (Open calling sidebar, Send email\u2026, the Build or edit email templates submenu — Templates\u2026 / Footer\u2026 / Call to actions\u2026 designers, designing kept separate from sending, Luke Dec 24 — Your details\u2026, Show Getting Started page), manual/maintenance items under Maintenance (Add a feeder spreadsheet\u2026, Filter brand page\u2026, Create new working spreadsheet\u2026, force functions). Feeder menu likewise: Compile leads top-level, manual items under Maintenance.
+ * @description Builds the staged menu. First run for this person: only setup and the Getting Started page. Working spreadsheet after setup/claim but before any feeder exists: only Add a feeder spreadsheet\u2026 (one dialogue: create new or connect existing), Your details\u2026 and Show Getting Started page — nothing else is usable until a feeder is done. Once a feeder exists (remembered in UserProperties or recorded in Settings AB:AC) the full menu appears, sorted: operational items top-level (Open calling sidebar, Send email\u2026, the Build or edit email templates submenu — Templates\u2026 / Footers\u2026 / Call to actions\u2026 designers, designing kept separate from sending, Luke Dec 24 — Your details\u2026, Show Getting Started page), manual/maintenance items under Maintenance (Add a feeder spreadsheet\u2026, Filter brand page\u2026, Create new working spreadsheet\u2026, force functions). Feeder menu likewise: Compile leads top-level, manual items under Maintenance.
  * @param {SettingsMap} settings  Settings key/value map
  * @returns {string} the menu name used
  */
@@ -340,7 +340,7 @@ function buildMenu_(settings) {
     var emailTemplates = ui.createMenu(
       'Build or edit email templates')
       .addItem('Templates\u2026', 'menuTemplates')
-      .addItem('Footer\u2026', 'menuDesignFooter')
+      .addItem('Footers\u2026', 'menuDesignFooter')
       .addItem('Call to actions\u2026', 'menuCallToActions');
     menu.addItem('Open calling sidebar', 'openSidebar')
       .addItem('Log call time', 'menuLogCallTime')
@@ -1067,6 +1067,14 @@ function apiEmailDialogueState() {
   return MSCRM.getEmailDialogueState(_ssId_());
 }
 /**
+ * @function apiTemplateDesignerState
+ * @description Dialogue pass-through: lightweight Templates designer opening state (brands + per-brand template titles from one Settings read, so the Brand dropdown populates immediately).
+ * @returns {TemplateDesignerState} library getTemplateDesignerState result
+ */
+function apiTemplateDesignerState() {
+  return MSCRM.getTemplateDesignerState(_ssId_());
+}
+/**
  * @function apiCreateTemplateFiles
  * @description Dialogue pass-through: create any missing email template starter files and link them in Settings.
  * @returns {TemplateFilesResult} library createEmailTemplateFiles result
@@ -1218,14 +1226,14 @@ function menuCallToActions() {
 }
 /**
  * @function menuDesignFooter
- * @description Menu action (Build or edit email templates submenu): opens the footer designer dialogue — design a reusable email footer/signature once per brand, referenced by templates so one change updates them all.
+ * @description Menu action (Build or edit email templates submenu): opens the Footers designer dialogue — design a reusable email footer/signature for each brand (a separate footer per brand), referenced by templates so one change updates them all.
  * @returns {void}
  */
 function menuDesignFooter() {
   var html = HtmlService.createTemplateFromFile('FooterDesigner')
     .evaluate().setWidth(720).setHeight(760);
   SpreadsheetApp.getUi().showModalDialog(html,
-    'Build or edit email templates — Footer');
+    'Build or edit email templates — Footers');
 }
 /**
  * @function apiTemplateForEdit
@@ -1270,7 +1278,7 @@ function apiDeleteCallToAction(brand, title) {
 }
 /**
  * @function apiFooterDesign
- * @description Dialogue pass-through: footer designer opening state for a brand.
+ * @description Dialogue pass-through: Footers designer opening state for a brand (separate footer per brand).
  * @param {string} brand  brand name, blank for first brand
  * @returns {FooterDesignState} library getFooterDesign result
  */
