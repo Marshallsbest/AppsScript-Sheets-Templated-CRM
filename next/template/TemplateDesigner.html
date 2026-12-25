@@ -101,29 +101,13 @@ follows the grid while you build.</p>
 <label><input type="checkbox" id="titleEnabled" checked
  style="width:auto"> Custom title text below the hero</label>
 <input id="titleText" placeholder="Title text">
-<p><b>Section 2</b> <span class="hint">(two halves inside the
-standard edge margin: image fills one half, text the other)</span></p>
-<div class="row">
-<div><label>Left half</label><select id="s2lt">
-<option value="text">Text</option>
-<option value="image">Image</option></select>
-<textarea id="s2lc" rows="3" placeholder="Text, or image URL / Drive link"></textarea></div>
-<div><label>Right half</label><select id="s2rt">
-<option value="image">Image</option>
-<option value="text">Text</option></select>
-<textarea id="s2rc" rows="3" placeholder="Image URL / Drive link, or text"></textarea></div>
-</div>
-<p><b>Section 3</b> <span class="hint">(same as Section 2)</span></p>
-<div class="row">
-<div><label>Left half</label><select id="s3lt">
-<option value="image">Image</option>
-<option value="text">Text</option></select>
-<textarea id="s3lc" rows="3" placeholder="Image URL / Drive link, or text"></textarea></div>
-<div><label>Right half</label><select id="s3rt">
-<option value="text">Text</option>
-<option value="image">Image</option></select>
-<textarea id="s3rc" rows="3" placeholder="Text, or image URL / Drive link"></textarea></div>
-</div>
+<p><b>Sections 2–3 rows</b> <span class="hint">(two halves
+inside the standard edge margin: each half selectable text or
+image. Add as many rows as you want, remove or reorder them —
+they render top to bottom between the title and the button)</span></p>
+<div id="rows"></div>
+<div class="btns" style="justify-content:flex-start">
+<button class="ghost" onclick="addRow()">+ Add row</button></div>
 <p><b>Section 4</b></p>
 <label><input type="checkbox" id="ctaEnabled" checked
  style="width:auto"> Full-width centre call-to-action button</label>
@@ -247,6 +231,7 @@ function loadEdit(){
   document.getElementById('msg').textContent='';
   document.getElementById('noTemplate').style.display=
    d.hasTemplate?'none':'block';
+  if(d.layout)applyLayout(d.layout,d.key);
   editPreview();loadImages();
  }).withFailureHandler(failTop)
   .apiTemplateForEdit(val('brand'),val('key'));}
@@ -307,7 +292,104 @@ function saveTemplate(){
  }).apiSaveTemplateEdits(val('brand'),val('key'),val('subject'),
   val('edited'),{});
 }
-function half(t,c){return {type:val(t),content:val(c)};}
+function makeRow(lt,lc,rt,rc){
+ var div=document.createElement('div');
+ div.className='layout-row';
+ div.innerHTML=
+  '<p><b class="rowLabel">Row</b> '+
+  '<button class="ghost rowUp" onclick="moveRow(this,-1)"'+
+  ' title="Move row up">↑</button> '+
+  '<button class="ghost rowDown" onclick="moveRow(this,1)"'+
+  ' title="Move row down">↓</button> '+
+  '<button class="ghost rowRemove" onclick="removeRow(this)">'+
+  'Remove row</button></p>'+
+  '<div class="row">'+
+  '<div><label>Left half</label><select class="lt">'+
+  '<option value="text">Text</option>'+
+  '<option value="image">Image</option></select>'+
+  '<textarea class="lc" rows="3" placeholder="Text, or image '+
+  'URL / Drive link"></textarea></div>'+
+  '<div><label>Right half</label><select class="rt">'+
+  '<option value="text">Text</option>'+
+  '<option value="image">Image</option></select>'+
+  '<textarea class="rc" rows="3" placeholder="Text, or image '+
+  'URL / Drive link"></textarea></div></div>';
+ div.querySelector('.lt').value=lt||'text';
+ div.querySelector('.lc').value=lc||'';
+ div.querySelector('.rt').value=rt||'image';
+ div.querySelector('.rc').value=rc||'';
+ return div;}
+function renumberRows(){
+ var rows=document.querySelectorAll('.layout-row');
+ rows.forEach(function(row,i){
+  row.querySelector('.rowLabel').textContent='Row '+(i+1);
+  row.querySelector('.rowUp').disabled=i===0;
+  row.querySelector('.rowDown').disabled=i===rows.length-1;
+  row.querySelector('.rowRemove').disabled=rows.length<=1;});}
+function addRow(lt,lc,rt,rc){
+ document.getElementById('rows')
+  .appendChild(makeRow(lt,lc,rt,rc));
+ renumberRows();gridPreview();}
+function removeRow(btn){
+ if(document.querySelectorAll('.layout-row').length<=1)return;
+ btn.closest('.layout-row').remove();
+ renumberRows();gridPreview();}
+function moveRow(btn,dir){
+ var row=btn.closest('.layout-row');
+ var sib=dir<0?row.previousElementSibling
+              :row.nextElementSibling;
+ if(!sib)return;
+ if(dir<0)row.parentNode.insertBefore(row,sib);
+ else row.parentNode.insertBefore(sib,row);
+ renumberRows();gridPreview();}
+function collectRows(){
+ var out=[];
+ document.querySelectorAll('.layout-row').forEach(function(row){
+  out.push({
+   left:{type:row.querySelector('.lt').value,
+         content:row.querySelector('.lc').value},
+   right:{type:row.querySelector('.rt').value,
+          content:row.querySelector('.rc').value}});});
+ return out;}
+function setRows(rows){
+ document.getElementById('rows').innerHTML='';
+ (rows&&rows.length?rows:[null]).forEach(function(r){
+  document.getElementById('rows').appendChild(makeRow(
+   r&&r.left?r.left.type:'text',r&&r.left?r.left.content:'',
+   r&&r.right?r.right.type:'image',
+   r&&r.right?r.right.content:''));});
+ renumberRows();}
+function applyLayout(layout,title){
+ if(!layout)return;
+ document.getElementById('newTitle').value=title||'';
+ if(layout.brandColor)
+  document.getElementById('brandColor').value=layout.brandColor;
+ if(layout.footerColor)
+  document.getElementById('footerColor').value=
+   layout.footerColor;
+ document.getElementById('dividers').checked=
+  layout.dividers!==false;
+ document.getElementById('heroEnabled').checked=
+  !!layout.heroEnabled;
+ document.getElementById('heroImage').value=
+  layout.heroImage||'';
+ document.getElementById('titleEnabled').checked=
+  !!layout.titleEnabled;
+ document.getElementById('titleText').value=
+  layout.titleText||'';
+ setRows(layout.rows||
+  [layout.section2,layout.section3].filter(Boolean));
+ document.getElementById('ctaEnabled').checked=
+  !!layout.ctaEnabled;
+ document.getElementById('ctaText').value=
+  layout.ctaText||'Book a call';
+ document.getElementById('ctaLink').value=layout.ctaLink||'';
+ document.getElementById('footerType').value=
+  layout.footerType||'designed';
+ document.getElementById('footerImage').value=
+  layout.footerImage||'';
+ document.getElementById('footerText').value=
+  layout.footerText||'';}
 function createFromLayout(){
  var title=val('newTitle').trim();
  if(!title){
@@ -322,8 +404,7 @@ function createFromLayout(){
   heroImage:val('heroImage'),
   titleEnabled:document.getElementById('titleEnabled').checked,
   titleText:val('titleText'),
-  section2:{left:half('s2lt','s2lc'),right:half('s2rt','s2rc')},
-  section3:{left:half('s3lt','s3lc'),right:half('s3rt','s3rc')},
+  rows:collectRows(),
   ctaEnabled:document.getElementById('ctaEnabled').checked,
   ctaText:val('ctaText'),ctaLink:val('ctaLink'),
   footerType:val('footerType'),footerImage:val('footerImage'),
@@ -331,6 +412,10 @@ function createFromLayout(){
  document.getElementById('msg').textContent=
   'Creating template from layout…';
  google.script.run.withSuccessHandler(function(r){
+  if(!r.ok){
+   document.getElementById('msg').textContent=
+    '⚠ '+(r.message||'Template not saved.');
+   return;}
   document.getElementById('msg').textContent=
    '✓ Template created: '+title+' - '+val('brand')+
    ' in Drive '+r.folder+'. “'+title+'” now appears in the '+
@@ -369,7 +454,7 @@ function loadImages(){
  }).withFailureHandler(fail)
   .apiTemplateImages(val('brand'),val('key'));}
 var lastImageField='footerImage';
-['heroImage','footerImage','s2lc','s2rc','s3lc','s3rc']
+['heroImage','footerImage']
  .forEach(function(id){
   var el=document.getElementById(id);
   if(el)el.addEventListener('focus',function(){
@@ -394,9 +479,11 @@ function togglePicker(){
    name.textContent=im.name;
    name.style.cssText='font-size:11px;word-break:break-all';
    cell.appendChild(img);cell.appendChild(name);
-   cell.title='Use in '+lastImageField;
+   cell.title='Use in the image field you last clicked';
    cell.onclick=function(){
-    document.getElementById(lastImageField).value=im.url;
+    var target=typeof lastImageField==='string'
+     ? document.getElementById(lastImageField) : lastImageField;
+    if(target)target.value=im.url;
     document.getElementById('msg').textContent=
      im.name+' added. It will embed inline on send.';
     p.style.display='none';
@@ -409,15 +496,15 @@ function colourHex(){
   ' — divider lines and button, see preview.';
  document.getElementById('footerColorHex').textContent=
   'Selected: '+val('footerColor')+' — see preview.';}
-function gridHalf(t,c,side){
+function gridHalf(half,side){
  var gutter=side==='right'
   ? 'padding:24px 0 24px 12px;'
   : 'padding:24px 12px 24px 0;';
- if(val(t)==='image'){
+ if(half.type==='image'){
   return '<td width="50%" valign="top" style="'+gutter+
    'max-width:50%;">'+
-   (val(c)
-    ? '<img src="'+esc(val(c))+'" alt="" '+
+   (half.content
+    ? '<img src="'+esc(half.content)+'" alt="" '+
       'style="display:block;width:100%;max-width:100%;'+
       'height:auto;">'
     : '<div style="background:#eee;padding:36px 0;'+
@@ -427,7 +514,7 @@ function gridHalf(t,c,side){
   'max-width:50%;font-family:Arial,Helvetica,sans-serif;'+
   'font-size:15px;line-height:1.6;'+
   'overflow-wrap:break-word;word-wrap:break-word;">'+
-  esc(val(c)).replace(/\n/g,'<br>')+'</td>';}
+  esc(half.content).replace(/\n/g,'<br>')+'</td>';}
 function gridPreview(){
  if(view!=='create')return;
  colourHex();updateWhich();
@@ -450,12 +537,11 @@ function gridPreview(){
    'Helvetica,sans-serif;"><h1 style="margin:0;font-size:24px;">'+
    esc(val('titleText')||val('newTitle')||'New template')+
    '</h1></td></tr>';}
- [['s2lt','s2lc','s2rt','s2rc'],['s3lt','s3lc','s3rt','s3rc']]
-  .forEach(function(s){
+ collectRows().forEach(function(r){
    rows+=divider+'<tr><td style="padding:0 36px;">'+
     '<table role="presentation" width="100%" cellpadding="0" '+
     'cellspacing="0" border="0"><tr>'+
-    gridHalf(s[0],s[1],'left')+gridHalf(s[2],s[3],'right')+
+    gridHalf(r.left,'left')+gridHalf(r.right,'right')+
     '</tr></table></td></tr>';});
  if(document.getElementById('ctaEnabled').checked){
   rows+=divider+'<tr><td align="center" '+
@@ -486,20 +572,37 @@ function gridPreview(){
    esc(val('footerText')||
     '[SENDER_NAME]\n[COMPANY_NAME]\n[SENDER_PHONE]')
     .replace(/\n/g,'<br>')+'</td></tr>';}
+ var approxKb=Math.round(JSON.stringify(collectRows()).length
+  /102.4)/10;
  document.getElementById('preview').innerHTML=
   '<p class="hint">New template layout for '+esc(val('brand'))+
-  ' — '+esc(val('newTitle')||'untitled')+' (not saved yet)</p>'+
+  ' — '+esc(val('newTitle')||'untitled')+' (not saved yet). '+
+  'Outlook-safe table layout, inline styles only. Saving '+
+  'checks the exact size against the 102KB Gmail clipping '+
+  'limit and blocks over it — fewer rows/images if blocked.'+
+  '</p>'+
   '<table role="presentation" width="100%" cellpadding="0" '+
   'cellspacing="0" border="0" '+
   'style="background-color:#ffffff;">'+rows+'</table>';}
 ['brandColor','footerColor','dividers','heroEnabled','heroImage',
- 'titleEnabled','titleText','s2lt','s2lc','s2rt','s2rc','s3lt',
- 's3lc','s3rt','s3rc','ctaEnabled','ctaText','ctaLink',
+ 'titleEnabled','titleText','ctaEnabled','ctaText','ctaLink',
  'footerType','footerImage','footerText','newTitle']
  .forEach(function(id){
   var el=document.getElementById(id);
   el.addEventListener('input',gridPreview);
   el.addEventListener('change',gridPreview);});
+document.getElementById('rows')
+ .addEventListener('input',gridPreview);
+document.getElementById('rows')
+ .addEventListener('change',gridPreview);
+document.getElementById('rows')
+ .addEventListener('focusin',function(e){
+  if(e.target.tagName==='TEXTAREA')lastImageField=e.target;});
+setRows([
+ {left:{type:'text',content:''},
+  right:{type:'image',content:''}},
+ {left:{type:'image',content:''},
+  right:{type:'text',content:''}}]);
 document.getElementById('brand')
  .addEventListener('change',function(){
   fillTitles();updateWhich();

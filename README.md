@@ -57,17 +57,24 @@ page per brand in the settings list.
   selecting Info to be sent on the dashboard toasts the menu
   path to the editor. New/create template opens a section
   layout grid first (Luke, Dec 23): Section 1 hero banner
-  and/or title text checkboxes; Sections 2-3 two halves each
-  (image fills one half, text the other, both inset by the
-  standard 36px edge margin, text bound to its half —
-  Luke, Dec 24); Section 4
+  and/or title text checkboxes; repeatable two-half rows
+  between the title and the button — add as many as wanted,
+  remove (minimum one) and reorder up/down, each half
+  selectable text-or-image, both inset by the standard 36px
+  edge margin, text bound to its half (Luke, Dec 24-25);
+  Section 4
   optional centre CTA button; Section 5 footer signature
   image/text toggle on a selectable footer background colour;
   brand colour for divider lines between sections. Creating
   saves "<Title> - <Brand>.html" in Drive MS-CRM Email
   Templates/<Brand>/ and links it to that title for that
   brand. The editor lists images currently in the template
-  with Remove buttons.
+  with Remove buttons. Generated HTML is email-client safe:
+  table layout, inline CSS only, MSO conditional 640px
+  wrapper for Outlook; size guard warns over 90KB and blocks
+  save/send over the 102KB Gmail clipping limit. The layout
+  is embedded in the template file, so reopening the
+  designer restores every row in order.
 - Saving a call outcome writes one surgical row to the master
   CRM sheet (matched by Customer Number + Brand), stamps notes
   and Last Contacted, and books the follow-up at the next free

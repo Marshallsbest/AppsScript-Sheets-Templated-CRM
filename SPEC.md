@@ -251,3 +251,16 @@ Deployment and live-testing remain Luke's gate.
 - Whether the currently selected brand is its own remembered setting
   or picked in the app each time.
 - Calendar link and tagline: proper settings or not.
+
+
+## Repeatable template rows + email size guard (Dec 25)
+
+- Grid layout rows between Section 1 and the CTA are repeatable:
+  add/remove (min 1)/reorder up-down, each half selectable
+  text-or-image, standard 36px edge margin. Legacy
+  section2/section3 layouts still build; embedded layout JSON
+  restores rows when the designer reopens a template.
+- Generated email HTML: table-based, inline CSS only, MSO
+  conditional fixed-640px wrapper, role=presentation,
+  cellpadding/cellspacing/border 0, alt text + width attributes.
+  Warn over 90KB, block save/send over 102KB (Gmail clipping).

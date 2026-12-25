@@ -187,7 +187,11 @@ function preview(){
  google.script.run.withSuccessHandler(function(d){
   document.getElementById('preview').innerHTML=
    '<b>To:</b> '+esc(d.to)+'<br><b>From:</b> '+esc(d.from)+
-   '<br><b>Subject:</b> '+esc(d.subject)+'<hr>'+d.htmlBody;
+   '<br><b>Subject:</b> '+esc(d.subject)+
+   (d.sizeWarning?'<br><b style="color:#9a4400">⚠ '+
+     esc(d.sizeWarning)+'</b>':'')+'<hr>'+d.htmlBody;
+  document.getElementById('sendBtn').disabled=
+   !!(d.htmlBytes&&d.htmlBytes>102*1024);
  }).withFailureHandler(fail)
   .apiPrepareEmail(val('brand'),val('key'),lead(),opts());
 }

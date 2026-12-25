@@ -530,3 +530,9 @@ bound project is set to use. Bound projects are always pinned to a
 numbered version, never to development mode; a library fix therefore
 means deploying a new version and bumping the pin on each bound
 project. See `docs/adr/0002-never-pin-library-development-mode.md`.
+
+
+- **Layout row**: one repeatable two-half row in the template
+  grid editor (add/remove/reorder; each half text or image).
+- **Email size guard**: 90KB warning / 102KB block on generated
+  email HTML (Gmail clipping limit).

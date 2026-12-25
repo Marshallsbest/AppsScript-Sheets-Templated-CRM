@@ -1578,3 +1578,77 @@ test('getTemplateDesignerState light: one Settings read, no seeding', () => {
   // Queue items split out for the Send dialogue lead.
   assert.deepEqual(plain(lib._queueItems_(ss)), []);
 });
+
+test('_layoutRows_/parseTemplateLayout repeatable rows, legacy fallback', () => {
+  const { lib } = setup();
+  const row = (t) => ({ left: { type: 'text', content: t },
+    right: { type: 'image', content: 'https://x.example/i.jpg' } });
+  assert.equal(lib._layoutRows_({ rows: [row('A'), row('B'),
+    row('C')] }).length, 3);
+  assert.equal(lib._layoutRows_({ section2: row('A'),
+    section3: row('B') }).length, 2);
+  assert.deepEqual(plain(lib._layoutRows_({})), []);
+  // Rows render in order between title and CTA, halves selectable.
+  const html = lib.buildTemplateHtml('Brand 1', 'Promo', {
+    titleEnabled: true, titleText: 'Top',
+    rows: [row('RowOne'),
+      { left: { type: 'image',
+          content: 'https://x.example/l.jpg' },
+        right: { type: 'text', content: 'RowTwo' } },
+      row('RowThree')],
+    ctaEnabled: true, ctaText: 'Go', footerType: 'text',
+    footerText: 'F',
+  });
+  assert.match(html, /Top[\s\S]*RowOne[\s\S]*RowTwo[\s\S]*RowThree[\s\S]*Go/);
+  // Embedded layout restores every row on reopen.
+  const restored = plain(lib.parseTemplateLayout(html));
+  assert.equal(restored.rows.length, 3);
+  assert.equal(restored.rows[1].right.content, 'RowTwo');
+  assert.equal(lib.parseTemplateLayout('<html>old</html>'), null);
+  assert.equal(lib.parseTemplateLayout(
+    '<!--MSCRM_LAYOUT:not%20json-->'), null);
+});
+
+test('_emailHtmlBytes_/_emailSizeGuard_ MSO wrapper, inline-only, size block', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  assert.equal(lib._emailHtmlBytes_('abc'), 3);
+  assert.ok(lib._emailHtmlBytes_('é') > 1);
+  assert.equal(lib._emailSizeGuard_('<p>hi</p>').level, 'ok');
+  assert.equal(lib._emailSizeGuard_('x'.repeat(95 * 1024)).level,
+    'warning');
+  const blocked = lib._emailSizeGuard_('x'.repeat(103 * 1024));
+  assert.equal(blocked.level, 'blocked');
+  assert.match(blocked.message, /over the 102KB/);
+  assert.match(blocked.message, /fewer rows/);
+  const html = lib.buildTemplateHtml('Brand 1', 'Promo', {
+    heroEnabled: true, heroImage: 'https://x.example/h.jpg',
+    rows: [{ left: { type: 'text', content: 'Words' },
+      right: { type: 'image',
+        content: 'https://x.example/r.jpg' } }],
+    footerType: 'text', footerText: 'F',
+  });
+  // Outlook: MSO conditional fixed-width wrapper + mso props.
+  assert.match(html, /<!--\[if mso\]><table[^>]*width="640"/);
+  assert.match(html, /mso-table-lspace:0pt;mso-table-rspace:0pt/);
+  assert.match(html, /xmlns:v="urn:schemas-microsoft-com:vml"/);
+  assert.match(html, /role="presentation"[^>]*cellpadding="0"[^>]*cellspacing="0"[^>]*border="0"/);
+  assert.match(html, /<img[^>]*alt="Brand 1"[^>]*width="640"/);
+  // Inline CSS only: no style block, no flex/grid/positioning.
+  assert.ok(!/<style/i.test(html));
+  assert.ok(!/display:\s*(flex|grid)|position:/i.test(html));
+  // Oversized layout blocked at save, nothing written.
+  const big = lib.createTemplateFromLayout('work1', 'Brand 1',
+    'Huge', { rows: [{ left: { type: 'text',
+      content: 'x'.repeat(110 * 1024) },
+      right: { type: 'text', content: 'y' } }],
+      footerType: 'text', footerText: 'F' });
+  assert.equal(big.ok, false);
+  assert.match(big.message, /102KB/);
+  assert.equal([...env.driveFiles.values()].filter((f) =>
+    f.name === 'Huge - Brand 1.html').length, 0);
+  // prepareEmail reports size; sendEmail blocks oversized.
+  const draft = plain(lib.prepareEmail('work1', 'Brand 1',
+    'Introduction', { Email: 'ada@example.com' }));
+  assert.ok(draft.htmlBytes > 0);
+  assert.equal(draft.sizeWarning, '');
+});

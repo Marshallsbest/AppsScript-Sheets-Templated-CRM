@@ -1065,7 +1065,11 @@ function saveOutcome(spreadsheetId, payload) {
 function _templateFileContent_(brand, key) {
   var img = 'https://placehold.co/1200x400?text=' +
     encodeURIComponent(brand);
-  return '<!DOCTYPE html>\n<html>\n<head>\n<meta charset="utf-8">\n' +
+  return '<!DOCTYPE html>\n' +
+    '<html xmlns="http://www.w3.org/1999/xhtml" ' +
+    'xmlns:v="urn:schemas-microsoft-com:vml" ' +
+    'xmlns:o="urn:schemas-microsoft-com:office:office">\n' +
+    '<head>\n<meta charset="utf-8">\n' +
     '<meta name="viewport" content="width=device-width, ' +
     'initial-scale=1.0">\n<title>' + brand + ' — ' + key +
     '</title>\n<!-- MS-CRM starter template: ' + brand + ' / ' +
@@ -1195,8 +1199,77 @@ function _layoutHalf_(half, side) {
 }
 
 /**
+ * @function _emailHtmlBytes_
+ * @description UTF-8 byte size of generated email HTML. Gmail clips messages around 102KB, so templates warn approaching 90KB and block over 102KB (Luke, Dec 25).
+ * @param {string} html  generated email HTML
+ * @returns {number} byte count
+ */
+function _emailHtmlBytes_(html) {
+  return unescape(encodeURIComponent(String(html || ''))).length;
+}
+
+/**
+ * @function _emailSizeGuard_
+ * @description Plain-language size verdict for generated email HTML: ok under 90KB, warning 90-102KB, blocked over 102KB with how to reduce (fewer rows/images).
+ * @param {string} html  generated email HTML
+ * @returns {{bytes:number, kb:number, level:string, message:string}} size verdict
+ */
+function _emailSizeGuard_(html) {
+  var bytes = _emailHtmlBytes_(html);
+  var kb = Math.round(bytes / 1024 * 10) / 10;
+  if (bytes > 102 * 1024) {
+    return { bytes: bytes, kb: kb, level: 'blocked',
+      message: 'This email is ' + kb + 'KB, over the 102KB ' +
+        'limit where Gmail clips the message. Reduce it ' +
+        'before saving/sending: fewer rows, shorter text, ' +
+        'or fewer image links.' };
+  }
+  if (bytes > 90 * 1024) {
+    return { bytes: bytes, kb: kb, level: 'warning',
+      message: 'This email is ' + kb + 'KB, approaching ' +
+        'the 102KB Gmail clipping limit. Consider fewer ' +
+        'rows or images.' };
+  }
+  return { bytes: bytes, kb: kb, level: 'ok',
+    message: 'Email size ' + kb + 'KB of 102KB.' };
+}
+
+/**
+ * @function _layoutRows_
+ * @description Normalizes the repeatable two-half rows of a layout (Luke, Dec 25): layout.rows when present (as many as the salesperson added, in order), otherwise the legacy section2/section3 pair, so existing two-section templates keep building identically. Each half stays selectable text-or-image; nothing is hard-coded.
+ * @param {TemplateLayout} layout  section choices and content
+ * @returns {TemplateSection[]} rows in render order (at least the legacy pair filtered)
+ */
+function _layoutRows_(layout) {
+  layout = layout || {};
+  if (Array.isArray(layout.rows)) {
+    return layout.rows.filter(function (row) { return !!row; });
+  }
+  return [layout.section2, layout.section3].filter(
+    function (row) { return !!row; });
+}
+
+/**
+ * @function parseTemplateLayout
+ * @description Reads the layout JSON embedded by buildTemplateHtml (MSCRM_LAYOUT comment, URI-encoded) back out of a saved template so reopening the designer restores every row in order. Templates built before repeatable rows have no marker and return null — they keep working untouched.
+ * @param {string} html  saved template HTML
+ * @returns {TemplateLayout|null} restored layout, or null when none embedded
+ */
+function parseTemplateLayout(html) {
+  var match = String(html || '').match(
+    /<!--MSCRM_LAYOUT:([A-Za-z0-9%._~!'()*\-]+)-->/);
+  if (!match) return null;
+  try {
+    var layout = JSON.parse(decodeURIComponent(match[1]));
+    return layout && typeof layout === 'object' ? layout : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+/**
  * @function buildTemplateHtml
- * @description Builds a complete email template from the section layout grid (Luke, Dec 23): Section 1 hero banner image and/or custom title text below it; Sections 2 and 3 two halves each (text with constrained margin, image full-bleed no margins); Section 4 optional full-width centre call-to-action button; Section 5 footer signature as image URL or text (toggle), on a selectable footer background colour; brand-colour horizontal divider lines between sections when enabled. Consistent spacing throughout; placeholders stay live for send-time filling.
+ * @description Builds a complete email template from the section layout grid (Luke, Dec 23): Section 1 hero banner image and/or custom title text below it; repeatable two-half rows between Section 1 and the call to action (as many as added, each half selectable text-or-image inside the standard edge margin; legacy section2/section3 still accepted); Section 4 optional full-width centre call-to-action button; Section 5 footer signature as image URL or text (toggle), on a selectable footer background colour; brand-colour horizontal divider lines between sections when enabled. Consistent spacing throughout; placeholders stay live for send-time filling.
  * @param {string} brand  brand name
  * @param {string} title  template title/category
  * @param {TemplateLayout} layout  section choices and content
@@ -1227,14 +1300,14 @@ function buildTemplateHtml(brand, title, layout) {
       _escapeHtml_(_norm_(layout.titleText) || title) +
       '</h1></td></tr>');
   }
-  [layout.section2, layout.section3].forEach(function (sec) {
-    if (!sec) return;
+  _layoutRows_(layout).forEach(function (sec) {
     rows.push(divider);
     // Standard 36px edge margin around the two halves, matching
     // title/CTA/footer inset; halves share the inset width.
     rows.push('<tr><td style="padding:0 36px;">' +
       '<table role="presentation" width="100%" cellpadding="0" ' +
-      'cellspacing="0" border="0"><tr>' +
+      'cellspacing="0" border="0" ' +
+      'style="mso-table-lspace:0pt;mso-table-rspace:0pt;"><tr>' +
       _layoutHalf_(sec.left, 'left') +
       _layoutHalf_(sec.right, 'right') +
       '</tr></table></td></tr>');
@@ -1271,7 +1344,11 @@ function buildTemplateHtml(brand, title, layout) {
         '[SENDER_EMAIL]') +
       '</td></tr>');
   }
-  return '<!DOCTYPE html>\n<html>\n<head>\n<meta charset="utf-8">\n' +
+  return '<!DOCTYPE html>\n' +
+    '<html xmlns="http://www.w3.org/1999/xhtml" ' +
+    'xmlns:v="urn:schemas-microsoft-com:vml" ' +
+    'xmlns:o="urn:schemas-microsoft-com:office:office">\n' +
+    '<head>\n<meta charset="utf-8">\n' +
     '<meta name="viewport" content="width=device-width, ' +
     'initial-scale=1.0">\n<title>' + _escapeHtml_(title) +
     ' - ' + _escapeHtml_(brand) + '</title>\n' +
@@ -1281,15 +1358,26 @@ function buildTemplateHtml(brand, title, layout) {
     '[FIRST_NAME] [BRAND] [BOOKING_LINK] [SENDER_NAME] ' +
     '[SENDER_PHONE] [SENDER_EMAIL] [COMPANY_NAME] ' +
     '[COMPANY_PHONE] [COMPANY_ADDRESS] [WEBSITE] [TAGLINE]. ' +
-    '-->\n</head>\n' +
+    '-->\n<!--MSCRM_LAYOUT:' +
+    encodeURIComponent(JSON.stringify(layout)) + '-->\n' +
+    '</head>\n' +
     '<body style="margin:0;padding:0;background-color:#EDEAE4;">' +
+    '<!--[if mso]><table role="presentation" width="640" ' +
+    'align="center" cellpadding="0" cellspacing="0" border="0" ' +
+    'style="mso-table-lspace:0pt;mso-table-rspace:0pt;">' +
+    '<tr><td><![endif]-->' +
     '<table role="presentation" width="100%" cellpadding="0" ' +
-    'cellspacing="0" border="0"><tr><td align="center">' +
+    'cellspacing="0" border="0" ' +
+    'style="mso-table-lspace:0pt;mso-table-rspace:0pt;">' +
+    '<tr><td align="center">' +
     '<table role="presentation" width="640" cellpadding="0" ' +
     'cellspacing="0" border="0" ' +
-    'style="background-color:#ffffff;">' +
+    'style="background-color:#ffffff;' +
+    'mso-table-lspace:0pt;mso-table-rspace:0pt;">' +
     rows.join('') +
-    '</table></td></tr></table>\n</body>\n</html>\n';
+    '</table></td></tr></table>' +
+    '<!--[if mso]></td></tr></table><![endif]-->' +
+    '\n</body>\n</html>\n';
 }
 
 /**
@@ -1309,6 +1397,12 @@ function createTemplateFromLayout(spreadsheetId, brand, title,
   var folder = _driveFolder_(brand, root);
   var fileName = title + ' - ' + brand + '.html';
   var content = buildTemplateHtml(brand, title, layout);
+  var size = _emailSizeGuard_(content);
+  if (size.level === 'blocked') {
+    return { ok: false, created: 0, existing: 0,
+             folder: 'MS-CRM Email Templates/' + brand,
+             message: size.message };
+  }
   var found = folder.getFilesByName(fileName);
   var file;
   if (found.hasNext()) {
@@ -1336,7 +1430,7 @@ function createTemplateFromLayout(spreadsheetId, brand, title,
   }
   return { ok: true, created: 1, existing: 0,
            folder: 'MS-CRM Email Templates/' + brand,
-           link: file.getUrl() };
+           link: file.getUrl(), message: size.message };
 }
 
 /**
@@ -2131,7 +2225,10 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
     hasTemplate: !!_norm_(row.link),
     hasFooter: !!settings['FOOTER_' +
       _key_(brand).replace(/[^A-Z0-9]+/g, '_')],
-    templateLink: _norm_(row.link)
+    templateLink: _norm_(row.link),
+    htmlBytes: _emailSizeGuard_(finalHtml).bytes,
+    sizeWarning: _emailSizeGuard_(finalHtml).level === 'ok'
+      ? '' : _emailSizeGuard_(finalHtml).message
   };
 }
 /**
@@ -2275,13 +2372,14 @@ function _rawEditableText_(rawHtml) {
 function getTemplateForEdit(spreadsheetId, brand, key) {
   var row = templateRowFor(spreadsheetId, brand, key);
   var file = _templateFile_(spreadsheetId, brand, key);
+  var html = file ? file.getBlob().getDataAsString() : '';
   return {
     brand: brand, key: key,
     subject: row ? row.subject : subjectForKey(brand, key),
-    editableText: file
-      ? _rawEditableText_(file.getBlob().getDataAsString()) : '',
+    editableText: file ? _rawEditableText_(html) : '',
     hasTemplate: !!file,
-    templateLink: row ? _norm_(row.link) : ''
+    templateLink: row ? _norm_(row.link) : '',
+    layout: file ? parseTemplateLayout(html) : null
   };
 }
 
@@ -2432,6 +2530,10 @@ function sendEmail(spreadsheetId, brand, key, lead, sendToken, opts) {
   }
   var draft = prepareEmail(spreadsheetId, brand, key, lead, opts);
   if (!draft.to) return { ok: false, message: 'Lead has no email.' };
+  var sendSize = _emailSizeGuard_(draft.htmlBody);
+  if (sendSize.level === 'blocked') {
+    return { ok: false, message: sendSize.message };
+  }
   var inlined = _inlineDriveImages_(draft.htmlBody);
   /** @type {GoogleAppsScript.Gmail.GmailAdvancedOptions} */
   var options = { htmlBody: inlined.html,

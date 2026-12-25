@@ -390,7 +390,7 @@
  * @property {string} content text, or image URL
  */
 /**
- * A two-half layout section (Sections 2 and 3).
+ * A two-half layout row (repeatable; originally Sections 2 and 3).
  * @typedef {Object} TemplateSection
  * @property {TemplateHalf} left left half
  * @property {TemplateHalf} right right half
@@ -403,8 +403,9 @@
  * @property {string} [heroImage] hero banner image URL
  * @property {boolean} [titleEnabled] Section 1 title text on
  * @property {string} [titleText] custom title below the hero
- * @property {TemplateSection} [section2] first two-half row
- * @property {TemplateSection} [section3] second two-half row
+ * @property {TemplateSection[]} [rows] repeatable two-half rows in order, as many as added (Luke, Dec 25)
+ * @property {TemplateSection} [section2] legacy first two-half row
+ * @property {TemplateSection} [section3] legacy second two-half row
  * @property {boolean} [ctaEnabled] Section 4 CTA button on
  * @property {string} [ctaText] CTA button text
  * @property {string} [ctaLink] CTA button link
@@ -450,11 +451,12 @@
 /**
  * Result of createEmailTemplateFiles.
  * @typedef {Object} TemplateFilesResult
- * @property {boolean} ok always true
+ * @property {boolean} ok false when the size guard blocks saving
  * @property {number} created files created this run
  * @property {number} existing rows already linked, left alone
  * @property {string} folder Drive folder name holding them
  * @property {string} [link] created template file URL
+ * @property {string} [message] email size verdict / block reason
  */
 /**
  * Result of takeTickedLeads (already-ticked sweep on open).
@@ -555,6 +557,8 @@
  * @property {boolean} hasTemplate true when a linked template file supplied the body
  * @property {boolean} [hasFooter] a designed footer is saved for the brand
  * @property {string} templateLink Drive link of the template file, '' when none
+ * @property {number} htmlBytes generated HTML size in bytes
+ * @property {string} sizeWarning '' when comfortably under 90KB, else plain warning/block message
  */
 /**
  * Email dialogue opening state: brands, template keys, the
@@ -651,6 +655,7 @@
  * @property {string} editableText raw body text below the header
  * @property {boolean} hasTemplate a Drive file is linked
  * @property {string} templateLink Drive link, '' when none
+ * @property {TemplateLayout|null} layout embedded layout restored for the designer, null for pre-row templates
  */
 
 /* ---- Action Dashboard form ---- */
