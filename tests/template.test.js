@@ -1141,6 +1141,16 @@ test('Send email: same wide designer editor, preview-only + edit toggle', () => 
       html.includes('id="sendTo"') &&
       html.includes('id="sendBtn"'),
       dir + ' sticky Send bar with recipient in both states');
+    assert.ok(html.includes('id="sendTemplateRow"') &&
+      html.includes('id="sendKey"') &&
+      html.includes('selectSendTemplate') &&
+      html.includes('resetSendEdits') &&
+      html.includes("fillSelect('sendKey',titles") &&
+      html.includes('approved templates for'),
+      dir + ' template selector visible, select-and-load');
+    assert.ok(html.indexOf('id="sendTemplateRow"') <
+      html.indexOf('id="previewWrap"'),
+      dir + ' selector above preview');
     assert.ok(html.includes('sendOpts') &&
       html.includes('opts.layout=collectLayout()'),
       dir + ' edits send via layout, nothing saves back');
@@ -1478,4 +1488,39 @@ test('menuDesignFooter/apiFooterDesign/apiSaveFooterDesign', () => {
   ctx.apiSaveFooterDesign('Brand 1', {});
   assert.deepEqual(plain(mscrm.calls).map((c) => c.method), [
     'getFooterDesign', 'saveFooterDesign']);
+});
+
+test('onEditInstallable Info pick opens send editor, records result', () => {
+  // Luke, Dec 25: Info to be sent dropdown selection calls the
+  // wide designer send editor preview-only; outcome recorded
+  // in LAST_EDITOR_OPEN_RESULT, fallback toast if blocked.
+  const ok = setup({
+    handleDashboardFormEdit: { ok: true, infoSelected: 'Intro' },
+  });
+  const event = {
+    range: {
+      getSheet: () => ({ getName: () => 'Action Dashboard' }),
+      getRow: () => 5, getColumn: () => 2,
+    },
+    value: 'Intro',
+  };
+  ok.ctx.onEditInstallable(event);
+  assert.equal(ok.env.dialogs.length, 1, 'editor dialogue opened');
+  assert.equal(ok.env.dialogs[0].html.file, 'TemplateDesigner');
+  assert.match(
+    ok.env.userProperties.get('LAST_EDITOR_OPEN_RESULT') || '',
+    /opened: Intro/);
+  // WYSIWYG present in send-mode edit portion (after toggle):
+  // toolbar + contenteditable title/row halves are in the same
+  // designer file send mode reveals.
+  for (const dir of ['next/template', 'next/feeder-brand-1']) {
+    const html = fs.readFileSync(
+      path.join(ROOT, dir, 'TemplateDesigner.html'), 'utf8');
+    assert.ok(html.includes('id="richBar"'),
+      dir + ' WYSIWYG toolbar present');
+    assert.ok(html.includes('contenteditable="true"'),
+      dir + ' contenteditable text halves/title');
+    assert.ok(html.includes('execCommand'),
+      dir + ' toolbar formatting commands wired');
+  }
 });

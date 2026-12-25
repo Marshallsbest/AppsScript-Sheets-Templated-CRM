@@ -519,10 +519,36 @@ function onEditInstallable(e) {
         SpreadsheetApp.getActiveSpreadsheet().toast(
           'Call time logged.', 'MS-CRM', 5);
       }
-      // Info to be sent picked: no toast instruction — the
-      // calling sidebar polls getInfoSelection and opens its
-      // email editor loaded with this template (a trigger
-      // cannot open a dialogue; Luke, Dec 25).
+      // Info to be sent picked (Luke, Dec 25): open the wide
+      // designer send editor preview-only, straight from the
+      // dropdown selection. Outcome recorded in the
+      // LAST_EDITOR_OPEN_RESULT user property for diagnosis;
+      // if Google blocks dialogue UI from this trigger
+      // context, fall back to a toast naming the menu path
+      // (and the dashboard Open email editor button).
+      if (dashRes && dashRes.infoSelected) {
+        try {
+          openEmailDialogue();
+          PropertiesService.getUserProperties().setProperty(
+            'LAST_EDITOR_OPEN_RESULT',
+            new Date().toISOString() + ' opened: ' +
+            dashRes.infoSelected);
+        } catch (openErr) {
+          var why = openErr && /** @type {Error} */ (openErr).message ?
+            /** @type {Error} */ (openErr).message :
+            String(openErr);
+          try {
+            PropertiesService.getUserProperties().setProperty(
+              'LAST_EDITOR_OPEN_RESULT',
+              new Date().toISOString() + ' blocked: ' + why);
+          } catch (e3) {}
+          SpreadsheetApp.getActiveSpreadsheet().toast(
+            dashRes.infoSelected + ' selected. Click the Open ' +
+            'email editor button on the dashboard, or CRM ' +
+            'Menu \u2192 Send email\u2026, for the email editor.',
+            'MS-CRM', 10);
+        }
+      }
       return;
     }
     var res = MSCRM.handleBrandPageEdit(_ssId_(),

@@ -195,6 +195,10 @@ file needs no public sharing.</p>
 <div id="pickerGrid" style="display:flex;flex-wrap:wrap;gap:10px">
 </div></div>
 
+<div id="sendTemplateRow" style="display:none">
+<label>Template <span class="hint">(approved templates for
+this lead's brand — pick one and it loads straight away)</span></label>
+<select id="sendKey"></select></div>
 <div id="sendEditToggle" style="display:none;margin:14px 0">
 <button class="ghost" id="editToggleBtn"
  onclick="toggleSendEdit()">I want to edit this</button>
@@ -268,7 +272,8 @@ function fillTitles(keep){
  var titles=(state.templatesByBrand&&
    state.templatesByBrand[val('brand')])||
    state.templateKeys||[];
- fillSelect('key',titles,keep||val('key'));}
+ fillSelect('key',titles,keep||val('key'));
+ fillSelect('sendKey',titles,keep||val('key'));}
 function showEdit(){
  view='edit';
  document.getElementById('createView').style.display='none';
@@ -684,6 +689,28 @@ function toggleSendEdit(){
   sendEditing?'Done editing — back to preview'
              :'I want to edit this';
  if(!sendEditing)sendPreview();}
+/**
+ * Reset send-only edits when the template selector changes
+ * (Luke, Dec 25): the new template loads clean, preview-only,
+ * no confirmation — edits belonged to the old template.
+ */
+function resetSendEdits(){
+ sendEditing=false;sendToken='';
+ document.getElementById('sendAdded').value='';
+ document.getElementById('sendImage').value='';
+ document.getElementById('sendFields').style.display='none';
+ document.getElementById('createView').style.display='none';
+ document.getElementById('editToggleBtn').textContent=
+  'I want to edit this';}
+/**
+ * Template selector at the top of the send editor: choosing
+ * an approved title instantly loads that template + lead
+ * into the preview (the select-and-load flow Luke used
+ * before), editing fields still hidden until asked.
+ */
+function selectSendTemplate(){
+ document.getElementById('key').value=val('sendKey');
+ resetSendEdits();loadSendTemplate();}
 function loadSendTemplate(){
  updateWhich();
  setLoading(true,'Loading template…');
@@ -845,11 +872,13 @@ setRows([
 document.getElementById('brand')
  .addEventListener('change',function(){
   fillTitles();updateWhich();
-  if(MODE==='send')loadSendTemplate();
+  if(MODE==='send'){resetSendEdits();loadSendTemplate();}
   else if(view==='edit')loadEdit();else gridPreview();});
 document.getElementById('key')
  .addEventListener('change',function(){
-  if(MODE==='send')loadSendTemplate();else loadEdit();});
+  if(MODE==='send'){resetSendEdits();loadSendTemplate();}else loadEdit();});
+document.getElementById('sendKey')
+ .addEventListener('change',selectSendTemplate);
 ['sendSubject','sendAdded','sendImage','sendEdited']
  .forEach(function(id){
   document.getElementById(id)
@@ -867,14 +896,20 @@ if(MODE==='send'){
   'Approved templates only. Edits here apply to this send '+
   'only — the saved template never changes.';
  document.querySelector('.ex').style.display='none';
+ document.getElementById('brand').closest('.row')
+  .style.display='none';
  document.getElementById('tabEdit').style.display='none';
  document.getElementById('tabCreate').style.display='none';
  document.getElementById('editView').style.display='none';
  document.getElementById('createView').style.display='none';
+ document.getElementById('sendTemplateRow').style.display='block';
  document.getElementById('sendEditToggle').style.display='block';
  document.getElementById('sendBar').style.display='flex';
  document.querySelectorAll('.designOnly').forEach(
   function(el){el.style.display='none';});
+ var sendRow=document.getElementById('sendTemplateRow');
+ document.getElementById('which')
+  .insertAdjacentElement('afterend',sendRow);
  setLoading(true,'Loading your email…');
  google.script.run.withSuccessHandler(function(st){
   state=st;sendLead=st.lead;

@@ -1814,3 +1814,32 @@ test('_sanitizeRichHtml_/_richTextHtml_ email-safe inline HTML', () => {
   assert.ok(!html.includes('<style'),
     'no style blocks in generated email');
 });
+
+test('_ensureEditorButton_ places button once, silent on failure', () => {
+  const lib = loadLibrary(createEnv());
+  const images = [];
+  const dash = {
+    getImages: () => images,
+    insertImage: (blob, col, row) => {
+      const img = {
+        col, row, title: '',
+        setWidth() { return this; },
+        setHeight() { return this; },
+        setAltTextTitle(t) { this.title = t; },
+        setAltTextDescription() {},
+        getAltTextTitle() { return this.title; },
+      };
+      images.push(img);
+      return img;
+    },
+  };
+  const cells = { 'Info to be sent': { row: 5, col: 2 } };
+  assert.equal(lib._ensureEditorButton_(dash, cells), true);
+  assert.equal(images.length, 1);
+  assert.equal(images[0].title, 'Open email editor');
+  assert.equal(lib._ensureEditorButton_(dash, cells), true);
+  assert.equal(images.length, 1, 'not duplicated');
+  assert.equal(lib._ensureEditorButton_({}, cells), false);
+  assert.equal(lib._ensureEditorButton_(
+    { getImages: () => [] }, {}), false);
+});

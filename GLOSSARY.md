@@ -443,7 +443,10 @@ not the brand and not the file.
 **Send email** — The adjusting-and-sending workflow (CRM Menu →
 Send email…): the same wide designer editor as template
 building, preloaded with the Info to be sent template and queued
-lead, opening preview-only with a sticky Send button at the
+lead, with a template selector at the top (approved titles
+for the lead's brand, preset to the Info pick; selecting
+loads instantly and resets send-only edits), opening
+preview-only with a sticky Send button at the
 bottom; "I want to edit this" reveals the fields above the
 preview. Adjustments are temporary — never saved back. It is
 not where templates are built; that is the designers.
@@ -541,3 +544,5 @@ project. See `docs/adr/0002-never-pin-library-development-mode.md`.
   grid editor (add/remove/reorder; each half text or image).
 - **Email size guard**: 90KB warning / 102KB block on generated
   email HTML (Gmail clipping limit).
+
+- **Open email editor button** — dashboard button beside Info to be sent; owner assigns script `openEmailDialogue` once.

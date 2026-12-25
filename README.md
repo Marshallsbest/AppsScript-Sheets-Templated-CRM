@@ -291,7 +291,10 @@ name (the editor rejects it) — hence the `_Script` suffixes.
   email…; Luke Dec 25): the SAME wide designer editor as
   creating a template, preloaded with the dashboard Info to
   be sent template (approved only, brand follows the lead)
-  and the queued lead. It opens preview-only — no editable
+  and the queued lead. A template selector at the top lists
+  the lead brand's approved titles, preset to the Info pick;
+  selecting one instantly loads it (send-only edits reset).
+  Otherwise it opens preview-only — no editable
   fields visible, exactly as the recipient sees it — with
   the Send button sticky at the bottom beside the recipient.
   "I want to edit this" reveals the editing fields above the
@@ -471,3 +474,5 @@ Sheet1 is moved into Welcome (appended below existing content
 under a separator, verified by readback) and Sheet1 deleted. Getting Started was formerly named Welcome;
 the rename happens in place so content and Settings-guide
 links survive.
+
+- Info to be sent pick opens the send editor preview-only (onEdit attempt, LAST_EDITOR_OPEN_RESULT diagnostic, dashboard Open email editor button fallback — assign script `openEmailDialogue` once).

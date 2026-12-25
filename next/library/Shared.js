@@ -1322,7 +1322,11 @@ function ensureWelcomeSheet(spreadsheetId, visible, activate) {
        'CRM Menu \u2192 Build or edit email templates ' +
        '(Templates\u2026, Footers\u2026, Call to actions\u2026) ' +
        '\u2014 titles you create there join the Send email ' +
-       'dropdowns.'],
+       'dropdowns. Picking Info to be sent on the dashboard ' +
+       'opens the editor preview-only; if it does not pop ' +
+       'up, right-click the Open email editor button on the ' +
+       'dashboard once, Assign script, openEmailDialogue, ' +
+       'then click it after picking.'],
       ['Where are my settings? The Settings sheet: brands, ' +
        'working hours, call length, dropdown lists, template ' +
        'links and exclusions — checkboxes and dropdowns, ' +

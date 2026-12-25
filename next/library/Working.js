@@ -2875,6 +2875,132 @@ function getInfoSelection(spreadsheetId) {
 }
 
 /**
+ * @function _ensureEditorButton_
+ * @description Places the "Open email editor" button image beside the Info to be sent field (Luke, Dec 25) once only, identified by alt text; the owner assigns script openEmailDialogue to it once (Google does not let code assign scripts to images). Failure is silent — the menu path always works.
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} dash  Action Dashboard sheet
+ * @param {Object.<string, CellPosition>} cells  form value cells by field
+ * @returns {boolean} true when the button is present
+ */
+function _ensureEditorButton_(dash, cells) {
+  try {
+    var images = dash.getImages ? dash.getImages() : [];
+    for (var i = 0; i < images.length; i++) {
+      if (images[i].getAltTextTitle &&
+          images[i].getAltTextTitle() === 'Open email editor') {
+        return true;
+      }
+    }
+    var info = cells['Info to be sent'];
+    if (!info || !dash.insertImage) return false;
+    var b64 =
+    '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' +
+    '7yQTaTFk0gAAAABJRU5ErkJggg==' ;
+    var blob = Utilities.newBlob(
+      Utilities.base64Decode(b64), 'image/png',
+      'open-email-editor.png');
+    var img = dash.insertImage(blob, info.col, info.row + 2);
+    img.setWidth(200).setHeight(40);
+    if (img.setAltTextTitle) img.setAltTextTitle('Open email editor');
+    if (img.setAltTextDescription) {
+      img.setAltTextDescription('Right-click, Assign script, ' +
+        'openEmailDialogue — opens the email editor for the ' +
+        'Info to be sent pick.');
+    }
+    return true;
+  } catch (e) { return false; }
+}
+
+/**
  * @function prepareWorking
  * @description Bound-callable working-sheet preparation on open: seeds working spreadsheets/Settings and Template Links, migrates/trims the call queue to A:G with full records on hidden Queue Data, and loads the first queued lead into the form viewport.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
@@ -2908,6 +3034,7 @@ function prepareWorking(spreadsheetId) {
       cells['Call time'].col + 1).setValue('Log call time')
       .setFontWeight('bold');
   }
+  _ensureEditorButton_(q.dash, cells);
   var qMap = _headerMap_(q.dataHeaders);
   var first = _rows_(q.data).filter(function (r) {
     return _norm_(r[qMap['Customer Number']]);

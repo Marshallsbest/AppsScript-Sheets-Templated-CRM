@@ -879,6 +879,8 @@ function createEnv(opts) {
     },
     Utilities: {
       formatDate: (date, tz, pattern) => formatDate(date, pattern),
+      base64Decode: (b64) => Buffer.from(b64, 'base64'),
+      newBlob: (bytes, type, name) => ({ bytes, type, name }),
     },
     PropertiesService: {
       getUserProperties: () => {
