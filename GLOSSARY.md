@@ -463,8 +463,12 @@ cap on how many a brand may have. "None" at send means no button.
 Not the template's own built-in button, and not the footer.
 
 **Template Links** — The Settings table (Brand | Key | Link |
-Subject) pointing each brand-and-key pair at that brand's template
-file and its subject line. It is the registry of templates, not the
+Subject | Approved, W:AA) pointing each brand-and-key pair at that
+brand's template file and its subject line. AA is the Approved
+stamp: only approved templates are offered in Info to be sent /
+Send email or allowed to send; the designer's Approved for send
+tick writes it. Info to be sent validates from the Settings K
+QUERY spill of the loaded brand's approved titles. It is the registry of templates, not the
 templates themselves; the template text lives in the linked files,
 and adjusting an email in Send email never changes the stored
 template — only the Templates designer writes to it.

@@ -146,7 +146,7 @@ var LIST_START_COL = 5; // E
 
 /**
  * @function ensureSettings
- * @description Creates/repairs the Settings sheet: Setting/Value/Copy? table seeded from SETTINGS_SEED, dropdown lists from column E (Brands column mirrored from USER_BRANDS), working-hours table (N:R), call-length table (T:U), Template Links headers (W:Z), Feeder URL table (AB:AC), Brand Industry Exclusions headers (AH:AI), Call to Actions table (AK:AO), and — on a working spreadsheet only — the Dashboard Header Location table (AD:AF). Existing values are never overwritten; missing pieces only are seeded.
+ * @description Creates/repairs the Settings sheet: Setting/Value/Copy? table seeded from SETTINGS_SEED, dropdown lists from column E (Brands column mirrored from USER_BRANDS), working-hours table (N:R), call-length table (T:U), Template Links headers (W:AA, AA = Approved stamp), Feeder URL table (AB:AC), Brand Industry Exclusions headers (AH:AI), Call to Actions table (AK:AO), and — on a working spreadsheet only — the Dashboard Header Location table (AD:AF). Existing values are never overwritten; missing pieces only are seeded.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
  * @returns {GoogleAppsScript.Spreadsheet.Sheet} the Settings sheet
  */
@@ -194,10 +194,18 @@ function ensureSettings(ss) {
     sh.getRange(2, 21, CALL_LENGTH_DEFAULTS.length, 1)
       .insertCheckboxes();
   }
-  // Template Links W:Z (col 23), Feeder URLs AB:AC (col 28).
+  // Template Links W:AA (col 23): Brand | Key | Link |
+  // Subject | Approved (AA, Luke Dec 25 — the ready-to-go
+  // stamp; only approved templates are offered or sent).
+  // Feeder URLs AB:AC (col 28).
   if (_norm_(sh.getRange(1, 23).getValue()) !== 'Brand') {
-    sh.getRange(1, 23, 1, 4)
-      .setValues([['Brand', 'Key', 'Link', 'Subject']])
+    sh.getRange(1, 23, 1, 5)
+      .setValues([['Brand', 'Key', 'Link', 'Subject',
+        'Approved']])
+      .setFontWeight('bold');
+  } else if (_norm_(sh.getRange(1, 27).getValue()) !==
+      'Approved') {
+    sh.getRange(1, 27).setValue('Approved')
       .setFontWeight('bold');
   }
   // Dashboard Header Location table at AD:AF (cols 30-32) —
@@ -1650,6 +1658,7 @@ function runSetup(spreadsheetId, role, opts) {
   } else {
     setupWorkingTabs(ss);
     seedTemplateLinks(ss);
+    _ensureInfoDropdown_(ss);
     // Starter email template files per brand/category (Luke,
     // Dec 22) so a new owner has emails to send immediately.
     try { createEmailTemplateFiles(spreadsheetId); } catch (e) {}
@@ -1684,12 +1693,12 @@ function wipeForTransfer(ss) {
   }
   if (settings && settings.getLastRow() > 1) {
     // Brand-bearing Settings tables clear too: the new owner
-    // enters their own brands at setup. Template Links (W:Z),
+    // enters their own brands at setup. Template Links (W:AA),
     // Feeder URLs (AB:AC), Brand Industry Exclusions (AH:AI),
     // Call to Actions (AK:AO), and the mirrored Brands list.
     var wipeRows = settings.getLastRow() - 1;
     [23, 28, 34, 37].forEach(function (col) {
-      var width = col === 23 ? 4 : col === 37 ? 5 : 2;
+      var width = col === 23 ? 5 : col === 37 ? 5 : 2;
       if ((/** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (settings)).getMaxColumns() >= col + width - 1) {
         (/** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (settings)).getRange(2, col, wipeRows, width).clearContent();
       }

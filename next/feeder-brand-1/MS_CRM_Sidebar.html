@@ -32,13 +32,14 @@ button.ghost{background:#fff;border:1.5px solid #c9c4bb;color:#1c1b1f}
 </div>
 <div id="msg"></div>
 <script>
-var Q=null, current=null;
+var Q=null, current=null, lastInfo='', infoPolling=false;
 function fill(id,vals){var s=document.getElementById(id);s.innerHTML='';
  vals.forEach(function(v){var o=document.createElement('option');o.textContent=v;s.appendChild(o);});}
 google.script.run.withSuccessHandler(function(q){
  Q=q; fill('status',q.lists.status); fill('newStatus',q.lists.newStatus);
  fill('followUp',q.lists.followUp); fill('info',[''].concat(q.lists.info));
  fill('templateKey',q.templateKeys);
+ startInfoPoll();
  fill('ctaTitle',['None']);
  var box=document.getElementById('queue');
  if(!q.items.length){box.textContent='Queue is empty. Tick a lead on a brand page and it lands here.';return;}
@@ -48,14 +49,51 @@ google.script.run.withSuccessHandler(function(q){
   d.innerHTML='<b></b><div class="meta"></div>';
   d.querySelector('b').textContent=it['Company Name']||it['Customer Name']||it['Customer Number'];
   d.querySelector('.meta').textContent=[it['Brand'],it['Industry'],it['Phone'],it['City']].filter(Boolean).join(' · ');
-  d.onclick=function(){current=it;
-   document.querySelectorAll('.card').forEach(function(c){c.classList.remove('sel')});
-   d.classList.add('sel');document.getElementById('form').style.display='block';};
+  d.onclick=function(){selectLead(it,d);};
   box.appendChild(d);
  });
 }).withFailureHandler(function(e){
  document.getElementById('queue').textContent=(e&&e.message?e.message:JSON.stringify(e));
 }).apiGetQueue();
+function selectLead(it,card){
+ current=it;
+ document.querySelectorAll('.card').forEach(function(c){
+  c.classList.remove('sel')});
+ if(card)card.classList.add('sel');
+ document.getElementById('form').style.display='block';
+ // Template lists follow the lead's brand, approved only.
+ var titles=(Q.templatesByBrand&&
+   Q.templatesByBrand[it['Brand']])||Q.templateKeys||[];
+ fill('templateKey',titles);
+ fill('info',[''].concat(titles));
+ var ctas=(Q.ctasByBrand&&Q.ctasByBrand[it['Brand']])||[];
+ fill('ctaTitle',['None'].concat(ctas));}
+function startInfoPoll(){
+ if(infoPolling)return; infoPolling=true;
+ // Watch the dashboard Info to be sent cell (Luke, Dec 25):
+ // picking a template there opens this sidebar's email
+ // editor loaded with that template and lead — no menu
+ // click, no toast instruction.
+ setInterval(function(){
+  google.script.run.withSuccessHandler(function(sel){
+   if(!sel||!sel.info||sel.info===lastInfo)return;
+   lastInfo=sel.info;
+   if(!Q||!Q.items||!Q.items.length)return;
+   var it=null;
+   Q.items.forEach(function(x){
+    if(sel.customerNumber&&
+       x['Customer Number']===sel.customerNumber)it=x;});
+   if(!it)it=Q.items[0];
+   selectLead(it,null);
+   var tk=document.getElementById('templateKey');
+   for(var i=0;i<tk.options.length;i++){
+    if(tk.options[i].value===sel.info)tk.selectedIndex=i;}
+   document.getElementById('info').value=sel.info;
+   document.getElementById('msg').textContent=
+    sel.info+' selected — email editor loaded below.';
+   prepare();
+  }).withFailureHandler(function(){}).apiInfoSelection();
+ },1500);}
 function record(){var r=Object.assign({},current);
  r['Status']=document.getElementById('status').value;
  r['New Status']=document.getElementById('newStatus').value;

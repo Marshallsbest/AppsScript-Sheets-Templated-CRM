@@ -739,6 +739,10 @@ function createEnv(opts) {
             rule.list = list; rule.showDropdown = showDropdown;
             return this;
           },
+          requireValueInRange(range, showDropdown) {
+            rule.range = range; rule.showDropdown = showDropdown;
+            return this;
+          },
           setAllowInvalid(v) { rule.allowInvalid = v; return this; },
           build() { return Object.assign({ type: 'list' }, rule); },
         };

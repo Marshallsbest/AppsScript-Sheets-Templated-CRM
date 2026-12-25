@@ -415,6 +415,7 @@
  * @property {string} [footerColor] footer background colour
  * @property {string} [brandColor] brand colour for dividers/CTA
  * @property {boolean} [dividers] brand-colour lines between sections
+ * @property {boolean} [approved] Approved for send stamp to write on save (Settings AA)
  */
 /**
  * One Drive image offered by the template image picker.
@@ -515,7 +516,7 @@
 /* ---- Email ---- */
 
 /**
- * One Template Links row (Settings W:Z): a brand's template file
+ * One Template Links row (Settings W:AA): a brand's template file
  * for one generic template key, with its subject. Same keys for
  * every brand; the variant sent follows the lead's Brand.
  * @typedef {Object} TemplateLink
@@ -523,6 +524,7 @@
  * @property {string} key template key, e.g. Introduction
  * @property {string} link Drive link to the template file, or ''
  * @property {string} subject subject line (placeholders unfilled)
+ * @property {boolean} [approved] Approved stamp ticked (Settings AA); only approved templates are offered or sent
  * @property {number} [row] Settings row number (1-based), when read from the sheet
  */
 /**
@@ -572,6 +574,7 @@
  * @property {LeadRecord|null} lead first queued lead, or null
  * @property {string} selectedKey dashboard Info to be sent value
  * @property {Object.<string, string>} templateLinks brand|key to Drive link
+ * @property {Object.<string, boolean>} [templateApproved] brand|key to Approved stamp
  */
 /**
  * Brands, template titles/links and call-to-action titles derived
@@ -581,7 +584,19 @@
  * @property {Object.<string, string[]>} templatesByBrand template titles per brand (expandable)
  * @property {string[]} templateKeys template titles across brands
  * @property {Object.<string, string>} templateLinks brand|key to Drive link
+ * @property {Object.<string, string[]>} approvedByBrand approved template titles per brand (the only ones offered for sending)
+ * @property {string[]} approvedKeys approved template titles across brands
+ * @property {Object.<string, boolean>} templateApproved brand|key to Approved stamp
  * @property {Object.<string, string[]>} ctasByBrand call-to-action titles per brand (expandable)
+ */
+/**
+ * Dashboard Info to be sent selection, polled by the calling
+ * sidebar so picking a template opens the sidebar email editor
+ * loaded with it (a trigger cannot open a dialogue).
+ * @typedef {Object} InfoSelection
+ * @property {string} info selected template title, '' when none
+ * @property {string} brand loaded lead's brand, '' when none
+ * @property {string} customerNumber loaded lead's customer number
  */
 /**
  * Lightweight Templates designer opening state (one Settings read).
@@ -656,6 +671,7 @@
  * @property {boolean} hasTemplate a Drive file is linked
  * @property {string} templateLink Drive link, '' when none
  * @property {TemplateLayout|null} layout embedded layout restored for the designer, null for pre-row templates
+ * @property {boolean} approved Approved stamp currently ticked for this brand + title
  */
 
 /* ---- Action Dashboard form ---- */

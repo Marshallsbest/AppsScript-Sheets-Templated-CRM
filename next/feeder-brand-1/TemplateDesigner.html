@@ -21,6 +21,9 @@ button:disabled{opacity:.45;cursor:default}
 #previewWrap{margin-top:18px}
 #preview{border:1.5px solid #ddd6ca;border-radius:10px;padding:18px;background:#fff;overflow:auto}
 .step{color:#4a5568;font-weight:700}
+.rich{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid #c9c4bb;border-radius:8px;font-size:14px;font-family:inherit;line-height:1.55;min-height:64px;background:#fff}
+.rich:focus{outline:2px solid #4a5568}
+#richBar button{padding:6px 10px}
 </style></head><body>
 <h2>Build or edit email templates — Templates</h2>
 <div id="loadMsg">Loading…</div>
@@ -67,6 +70,9 @@ them for every future send.</div>
 <div class="btns">
 <button class="primary" id="saveBtn" onclick="saveTemplate()">
 Save to template</button>
+<label style="display:inline-block;margin-left:10px"><input
+ type="checkbox" id="approvedEdit" style="width:auto">
+ Approved for send</label>
 </div>
 <p class="hint">Saving writes the subject and email text into
 the saved template and sends nothing. Sending (with temporary
@@ -100,11 +106,46 @@ follows the grid while you build.</p>
 <input id="heroImage" placeholder="Hero image URL or Google Drive file link (blank = placeholder)">
 <label><input type="checkbox" id="titleEnabled" checked
  style="width:auto"> Custom title text below the hero</label>
-<input id="titleText" placeholder="Title text">
-<p><b>Sections 2–3 rows</b> <span class="hint">(two halves
-inside the standard edge margin: each half selectable text or
-image. Add as many rows as you want, remove or reorder them —
-they render top to bottom between the title and the button)</span></p>
+<div id="richBar" style="display:flex;gap:6px;flex-wrap:wrap;
+align-items:center;border:1.5px solid #c9c4bb;border-radius:8px;
+padding:8px;margin:8px 0;background:#fff">
+<button type="button" class="ghost" title="Bold"
+ onmousedown="event.preventDefault();richCmd('bold')"><b>B</b></button>
+<button type="button" class="ghost" title="Italic"
+ onmousedown="event.preventDefault();richCmd('italic')"><i>I</i></button>
+<button type="button" class="ghost" title="Underline"
+ onmousedown="event.preventDefault();richCmd('underline')"><u>U</u></button>
+<select id="richSize" style="width:auto" title="Font size"
+ onchange="richSize(this.value);this.selectedIndex=0">
+<option value="">Size</option><option value="13px">Small</option>
+<option value="15px">Normal</option><option value="18px">Large</option>
+<option value="22px">Extra large</option></select>
+<label style="margin:0">Text colour
+<input type="color" id="richColor" value="#1c1b1f"
+ style="width:44px;padding:2px" oninput="richColorPreview()"
+ onchange="richCmd('foreColor',this.value)"></label>
+<span class="hint" id="richColorHex">Selected: #1c1b1f</span>
+<button type="button" class="ghost" title="Align left"
+ onmousedown="event.preventDefault();richCmd('justifyLeft')">Left</button>
+<button type="button" class="ghost" title="Centre"
+ onmousedown="event.preventDefault();richCmd('justifyCenter')">Centre</button>
+<button type="button" class="ghost" title="Align right"
+ onmousedown="event.preventDefault();richCmd('justifyRight')">Right</button>
+<button type="button" class="ghost" title="Bullet list"
+ onmousedown="event.preventDefault();richCmd('insertUnorderedList')">• List</button>
+<button type="button" class="ghost" title="Numbered list"
+ onmousedown="event.preventDefault();richCmd('insertOrderedList')">1. List</button>
+<button type="button" class="ghost" title="Add link"
+ onmousedown="event.preventDefault();richLink()">Link</button>
+</div>
+<p class="hint">Select text in the title or a text half, then
+use the toolbar. Formatting saves as email-safe inline styles.</p>
+<div id="titleText" class="rich" contenteditable="true" data-placeholder="Title text"></div>
+<p><b>Content rows</b> <span class="hint">(Sections 2 and 3
+are content rows. You control each half of a row — put text on
+one side and an image on the other, or mix them however you
+like, for a modern, magazine-style layout. Add as many rows as
+you need, and remove or reorder them any time.)</span></p>
 <div id="rows"></div>
 <div class="btns" style="justify-content:flex-start">
 <button class="ghost" onclick="addRow()">+ Add row</button></div>
@@ -132,7 +173,13 @@ they render top to bottom between the title and the button)</span></p>
 Pick an image from my Drive</button></div>
 <div class="btns">
 <button class="primary" onclick="createFromLayout()">
-Create template from this layout</button></div>
+Create template from this layout</button>
+<label style="display:inline-block;margin-left:10px"><input
+ type="checkbox" id="approvedCreate" style="width:auto">
+ Approved for send</label></div>
+<p class="hint">Only approved templates appear in Info to be
+sent and Send email, and only approved templates can send.
+Leave unticked while a template is still being finished.</p>
 
 </div>
 
@@ -152,7 +199,7 @@ file needs no public sharing.</p>
 <div id="msg"></div>
 <script>
 var state=null, view='edit', previewTimer=null;
-var baselineSubject='', baselineText='';
+var baselineSubject='', baselineText='', baselineApproved=false;
 var saveArmed=false, saveArmTimer=null;
 function val(id){return document.getElementById(id).value;}
 function esc(s){return String(s||'').replace(/&/g,'&amp;')
@@ -210,7 +257,9 @@ function showCreate(){
  updateWhich();colourHex();gridPreview();}
 function isDirty(){
  return val('subject')!==baselineSubject ||
-  val('edited')!==baselineText;}
+  val('edited')!==baselineText ||
+  document.getElementById('approvedEdit').checked!==
+   baselineApproved;}
 function updateDirty(){
  document.getElementById('dirty').style.display=
   isDirty()?'block':'none';
@@ -227,6 +276,11 @@ function loadEdit(){
   document.getElementById('subject').value=d.subject;
   document.getElementById('edited').value=d.editableText;
   baselineSubject=d.subject;baselineText=d.editableText;
+  baselineApproved=!!d.approved;
+  document.getElementById('approvedEdit').checked=
+   baselineApproved;
+  document.getElementById('approvedCreate').checked=
+   baselineApproved;
   disarmSave();updateDirty();updateWhich();
   document.getElementById('msg').textContent='';
   document.getElementById('noTemplate').style.display=
@@ -253,6 +307,8 @@ function queueEditPreview(){
  if(view!=='edit')return;
  clearTimeout(previewTimer);
  previewTimer=setTimeout(editPreview,800);}
+document.getElementById('approvedEdit')
+ .addEventListener('change',updateDirty);
 ['subject','edited'].forEach(function(id){
  document.getElementById(id)
   .addEventListener('input',function(){
@@ -286,12 +342,58 @@ function saveTemplate(){
   if(r.ok){
    baselineSubject=val('subject');
    baselineText=val('edited');
+   baselineApproved=
+    document.getElementById('approvedEdit').checked;
    updateDirty();loadEdit();}
  }).withFailureHandler(function(e){
   btn.disabled=false;fail(e);
  }).apiSaveTemplateEdits(val('brand'),val('key'),val('subject'),
-  val('edited'),{});
+  val('edited'),{},
+  document.getElementById('approvedEdit').checked);
 }
+
+function cleanRichClient(html){
+ return String(html||'')
+  .replace(/<(script|style|iframe)[\s\S]*?<\/\1>/gi,'')
+  .replace(/\son\w+="[^"]*"/gi,'')
+  .replace(/\son\w+='[^']*'/gi,'')
+  .replace(/href="javascript:[^"]*"/gi,'href="#"');}
+function richPreview(content){
+ if(/<\/?(b|strong|i|em|u|span|p|br|ul|ol|li|a|div|font)\b/i
+     .test(content||''))return cleanRichClient(content);
+ return esc(content||'').replace(/\n/g,'<br>');}
+function setHalf(el,type,content){
+ if(!el)return;
+ if(type==='image'){el.textContent=content||'';return;}
+ if(/<\/?(b|strong|i|em|u|span|p|br|ul|ol|li|a|div|font)\b/i
+     .test(content||''))el.innerHTML=cleanRichClient(content);
+ else el.innerHTML=esc(content||'').replace(/\n/g,'<br>');}
+function getHalf(el,type){
+ if(!el)return '';
+ if(type==='image')return el.textContent.trim();
+ return cleanRichClient(el.innerHTML).trim();}
+function richCmd(cmd,value){
+ document.execCommand('styleWithCSS',false,true);
+ document.execCommand(cmd,false,value||null);
+ if(view==='create')gridPreview();}
+function richSize(px){
+ if(!px)return;
+ document.execCommand('styleWithCSS',false,true);
+ document.execCommand('fontSize',false,'7');
+ document.querySelectorAll('font[size="7"]').forEach(
+  function(f){
+   var span=document.createElement('span');
+   span.style.fontSize=px;span.innerHTML=f.innerHTML;
+   f.replaceWith(span);});
+ if(view==='create')gridPreview();}
+function richColorPreview(){
+ var c=document.getElementById('richColor').value;
+ document.getElementById('richColorHex').textContent=
+  'Selected: '+c;
+ document.getElementById('richColorHex').style.color=c;}
+function richLink(){
+ var url=prompt('Link address (https://… or [BOOKING_LINK])');
+ if(url)richCmd('createLink',url);}
 function makeRow(lt,lc,rt,rc){
  var div=document.createElement('div');
  div.className='layout-row';
@@ -307,17 +409,15 @@ function makeRow(lt,lc,rt,rc){
   '<div><label>Left half</label><select class="lt">'+
   '<option value="text">Text</option>'+
   '<option value="image">Image</option></select>'+
-  '<textarea class="lc" rows="3" placeholder="Text, or image '+
-  'URL / Drive link"></textarea></div>'+
+  '<div class="lc rich" contenteditable="true"></div></div>'+
   '<div><label>Right half</label><select class="rt">'+
   '<option value="text">Text</option>'+
   '<option value="image">Image</option></select>'+
-  '<textarea class="rc" rows="3" placeholder="Text, or image '+
-  'URL / Drive link"></textarea></div></div>';
+  '<div class="rc rich" contenteditable="true"></div></div></div>';
  div.querySelector('.lt').value=lt||'text';
- div.querySelector('.lc').value=lc||'';
+ setHalf(div.querySelector('.lc'),lt,lc);
  div.querySelector('.rt').value=rt||'image';
- div.querySelector('.rc').value=rc||'';
+ setHalf(div.querySelector('.rc'),rt,rc);
  return div;}
 function renumberRows(){
  var rows=document.querySelectorAll('.layout-row');
@@ -347,9 +447,11 @@ function collectRows(){
  document.querySelectorAll('.layout-row').forEach(function(row){
   out.push({
    left:{type:row.querySelector('.lt').value,
-         content:row.querySelector('.lc').value},
+         content:getHalf(row.querySelector('.lc'),
+          row.querySelector('.lt').value)},
    right:{type:row.querySelector('.rt').value,
-          content:row.querySelector('.rc').value}});});
+          content:getHalf(row.querySelector('.rc'),
+           row.querySelector('.rt').value)}});});
  return out;}
 function setRows(rows){
  document.getElementById('rows').innerHTML='';
@@ -375,8 +477,8 @@ function applyLayout(layout,title){
   layout.heroImage||'';
  document.getElementById('titleEnabled').checked=
   !!layout.titleEnabled;
- document.getElementById('titleText').value=
-  layout.titleText||'';
+ setHalf(document.getElementById('titleText'),'text',
+  layout.titleText||'');
  setRows(layout.rows||
   [layout.section2,layout.section3].filter(Boolean));
  document.getElementById('ctaEnabled').checked=
@@ -403,12 +505,14 @@ function createFromLayout(){
   heroEnabled:document.getElementById('heroEnabled').checked,
   heroImage:val('heroImage'),
   titleEnabled:document.getElementById('titleEnabled').checked,
-  titleText:val('titleText'),
+  titleText:getHalf(document.getElementById('titleText'),'text'),
   rows:collectRows(),
   ctaEnabled:document.getElementById('ctaEnabled').checked,
   ctaText:val('ctaText'),ctaLink:val('ctaLink'),
   footerType:val('footerType'),footerImage:val('footerImage'),
-  footerText:val('footerText')};
+  footerText:val('footerText'),
+  approved:document.getElementById('approvedCreate')
+   .checked};
  document.getElementById('msg').textContent=
   'Creating template from layout…';
  google.script.run.withSuccessHandler(function(r){
@@ -483,7 +587,8 @@ function togglePicker(){
    cell.onclick=function(){
     var target=typeof lastImageField==='string'
      ? document.getElementById(lastImageField) : lastImageField;
-    if(target)target.value=im.url;
+    if(target){if(target.isContentEditable)
+     target.textContent=im.url;else target.value=im.url;}
     document.getElementById('msg').textContent=
      im.name+' added. It will embed inline on send.';
     p.style.display='none';
@@ -514,7 +619,7 @@ function gridHalf(half,side){
   'max-width:50%;font-family:Arial,Helvetica,sans-serif;'+
   'font-size:15px;line-height:1.6;'+
   'overflow-wrap:break-word;word-wrap:break-word;">'+
-  esc(half.content).replace(/\n/g,'<br>')+'</td>';}
+  richPreview(half.content)+'</td>';}
 function gridPreview(){
  if(view!=='create')return;
  colourHex();updateWhich();
@@ -535,7 +640,10 @@ function gridPreview(){
  if(document.getElementById('titleEnabled').checked){
   rows+='<tr><td style="padding:24px 36px 0;font-family:Arial,'+
    'Helvetica,sans-serif;"><h1 style="margin:0;font-size:24px;">'+
-   esc(val('titleText')||val('newTitle')||'New template')+
+   (getHalf(document.getElementById('titleText'),'text')
+    ? richPreview(getHalf(
+       document.getElementById('titleText'),'text'))
+    : esc(val('newTitle')||'New template'))+
    '</h1></td></tr>';}
  collectRows().forEach(function(r){
    rows+=divider+'<tr><td style="padding:0 36px;">'+
@@ -585,19 +693,21 @@ function gridPreview(){
   'cellspacing="0" border="0" '+
   'style="background-color:#ffffff;">'+rows+'</table>';}
 ['brandColor','footerColor','dividers','heroEnabled','heroImage',
- 'titleEnabled','titleText','ctaEnabled','ctaText','ctaLink',
+ 'titleEnabled','ctaEnabled','ctaText','ctaLink',
  'footerType','footerImage','footerText','newTitle']
  .forEach(function(id){
   var el=document.getElementById(id);
   el.addEventListener('input',gridPreview);
   el.addEventListener('change',gridPreview);});
+document.getElementById('titleText')
+ .addEventListener('input',gridPreview);
 document.getElementById('rows')
  .addEventListener('input',gridPreview);
 document.getElementById('rows')
  .addEventListener('change',gridPreview);
 document.getElementById('rows')
  .addEventListener('focusin',function(e){
-  if(e.target.tagName==='TEXTAREA')lastImageField=e.target;});
+  if(e.target.classList&&e.target.classList.contains('rich'))lastImageField=e.target;});
 setRows([
  {left:{type:'text',content:''},
   right:{type:'image',content:''}},

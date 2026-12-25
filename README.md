@@ -54,8 +54,25 @@ page per brand in the settings list.
   Info to be sent template); choosing a brand/template reloads
   it immediately, a missing template file prompts creating the
   starter file, an image address can be added per send, and
-  selecting Info to be sent on the dashboard toasts the menu
-  path to the editor. New/create template opens a section
+  selecting Info to be sent on the dashboard opens the
+  calling sidebar's email editor loaded with that template
+  and lead (the sidebar polls the cell; a trigger cannot
+  open a dialogue). Info to be sent offers only the loaded
+  lead brand's approved templates: Settings K2 holds a
+  QUERY over Template Links W:AA (brand = dashboard Brand
+  cell, Approved = TRUE) spilling titles down column K,
+  created by setup/open so new working spreadsheets get it
+  automatically. Template Links AA is the Approved stamp
+  (Luke, Dec 25): new/existing templates start unapproved,
+  the designer's Approved for send tick beside Save/Create
+  stamps the Settings row, unapproved templates are never
+  offered in Info to be sent / Send email and sendEmail
+  blocks them plainly. Row text halves and the title are
+  WYSIWYG contenteditable fields with a toolbar (bold,
+  italic, underline, size, text colour with selection
+  preview, alignment, lists, link); output is sanitized
+  email-safe inline-styled HTML, placeholders preserved,
+  plain-text templates still load. New/create template opens a section
   layout grid first (Luke, Dec 23): Section 1 hero banner
   and/or title text checkboxes; repeatable two-half rows
   between the title and the button — add as many as wanted,

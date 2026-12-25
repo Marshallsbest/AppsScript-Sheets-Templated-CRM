@@ -519,15 +519,10 @@ function onEditInstallable(e) {
         SpreadsheetApp.getActiveSpreadsheet().toast(
           'Call time logged.', 'MS-CRM', 5);
       }
-      if (dashRes && dashRes.infoSelected) {
-        // A trigger cannot open a dialogue; point at the menu
-        // item, which opens the editor already loaded with
-        // this template and lead (Luke, Dec 23).
-        SpreadsheetApp.getActiveSpreadsheet().toast(
-          dashRes.infoSelected + ' selected. Open CRM Menu ' +
-          '\u2192 Send email\u2026 for the email ' +
-          'editor.', 'MS-CRM', 8);
-      }
+      // Info to be sent picked: no toast instruction — the
+      // calling sidebar polls getInfoSelection and opens its
+      // email editor loaded with this template (a trigger
+      // cannot open a dialogue; Luke, Dec 25).
       return;
     }
     var res = MSCRM.handleBrandPageEdit(_ssId_(),
@@ -1052,11 +1047,21 @@ function apiSendEmail(brand, key, lead, token, opts) {
  * @param {string} subject  edited subject line
  * @param {string} editedText  edited email text below the header
  * @param {LeadRecord} lead  lead record the values were filled from
+ * @param {boolean} [approved] Approved for send stamp to write on save
  * @returns {SaveTemplateResult} library saveTemplateEdits result
  */
-function apiSaveTemplateEdits(brand, key, subject, editedText, lead) {
+function apiSaveTemplateEdits(brand, key, subject, editedText,
+    lead, approved) {
   return MSCRM.saveTemplateEdits(_ssId_(), brand, key, subject,
-    editedText, lead);
+    editedText, lead, approved);
+}
+/**
+ * @function apiInfoSelection
+ * @description Sidebar poll pass-through: dashboard Info to be sent selection + loaded brand/customer, so the sidebar opens its email editor when a template is picked on the dashboard.
+ * @returns {InfoSelection} library getInfoSelection result
+ */
+function apiInfoSelection() {
+  return MSCRM.getInfoSelection(_ssId_());
 }
 /**
  * @function apiEmailDialogueState

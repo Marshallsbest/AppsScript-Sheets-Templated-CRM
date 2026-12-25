@@ -307,14 +307,16 @@ test('getQueue returns queue records, brands, lists, template keys', () => {
   assert.ok(queue.lists.followUp.includes('Callback tomorrow'));
   assert.ok(queue.lists.newStatus.includes('Just Arrived'));
   assert.ok(queue.lists.industries.includes('Unassigned'));
-  assert.equal(queue.templateKeys.length, 15);
+  assert.equal(queue.templateKeys.length, 0,
+    'approved templates only — none stamped yet');
+  assert.deepEqual(queue.lists.info, []);
 });
 
 test('getQueue with no dashboard gives an empty queue', () => {
   const { lib } = setup();
   const queue = plain(lib.getQueue('work1'));
   assert.deepEqual(queue.items, []);
-  assert.equal(queue.templateKeys.length, 15);
+  assert.equal(queue.templateKeys.length, 0);
 });
 
 test('saveOutcome inserts a new CRM row and removes the queue row', () => {
@@ -635,6 +637,8 @@ test('sendEmail sends via alias and blocks duplicate tokens', () => {
     { aliases: ['brand1@example.com'] }, ['Brand 1']);
   lib.setSetting('work1', 'SENDER_BRAND_1', 'brand1@example.com');
   lib.setSetting('work1', 'USER_FULLNAME', 'Owner One');
+  lib._stampApproved_(lib._ss_('work1'), 'Brand 1', 'Pricing',
+    true);
   const lead = { 'Company Name': 'Salon A', Email: 'ada@example.com' };
   const res = plain(lib.sendEmail(
     'work1', 'Brand 1', 'Pricing', lead, 'token-1'));
@@ -659,6 +663,8 @@ test('sendEmail sends via alias and blocks duplicate tokens', () => {
 
 test('sendEmail without a lead email fails and keeps the token usable', () => {
   const { env, lib } = workingSetup(null, ['Brand 1']);
+  lib._stampApproved_(lib._ss_('work1'), 'Brand 1', 'Pricing',
+    true);
   const res = plain(lib.sendEmail('work1', 'Brand 1', 'Pricing',
     { 'Company Name': 'Salon A' }, 'token-x'));
   assert.deepEqual(res, { ok: false, message: 'Lead has no email.' });
@@ -975,9 +981,12 @@ test('getEmailDialogueState opens editor loaded; missing template flagged', () =
   lib.getQueue('work1');
   env.sheet('work1', 'Action Dashboard').getRange(5, 2)
     .setValue('Pricing');
+  lib._stampApproved_(lib._ss_('work1'), 'Brand 1', 'Pricing',
+    true);
   const st = plain(lib.getEmailDialogueState('work1'));
   assert.deepEqual(st.brands, ['Brand 1']);
-  assert.equal(st.templateKeys.length, 15);
+  assert.deepEqual(st.templateKeys, ['Pricing'],
+    'Send email offers approved templates only');
   assert.equal(st.selectedKey, 'Pricing');
   assert.equal(st.lead['Company Name'], 'Salon A');
   // Setup created starter files, so Pricing is linked.
@@ -1135,7 +1144,7 @@ test('_inlineDriveImages_ embeds Drive images as cid, leaves web URLs', () => {
       titleText: 'Hello', footerType: 'image',
       footerImage: 'https://drive.google.com/file/d/' +
         sig.getId() + '/view',
-      footerColor: '#eeeeee',
+      footerColor: '#eeeeee', approved: true,
     });
   const res = plain(lib.sendEmail('work1', 'Brand 1',
     'Introduction', { 'Company Name': 'Salon A',
@@ -1480,6 +1489,8 @@ test('prepareEmail ctaTitle renders chosen CTA; None/unknown add none', () => {
   assert.ok(!unknown.htmlBody.includes('example.com/range'),
     'unknown title guesses nothing');
   // Send path carries the chosen CTA and stays duplicate-guarded.
+  lib._stampApproved_(lib._ss_('work1'), 'Brand 1',
+    'Introduction', true);
   const sent = plain(lib.sendEmail('work1', 'Brand 1',
     'Introduction', lead, 'tok-cta-1',
     { ctaTitle: 'See the range' }));
@@ -1491,7 +1502,7 @@ test('prepareEmail ctaTitle renders chosen CTA; None/unknown add none', () => {
 test('templateTitlesFor/getTemplateForEdit/_rawEditableText_ expandable titles', () => {
   const { lib } = workingSetup(null, ['Brand 1', 'Brand 2']);
   assert.equal(lib.templateTitlesFor('work1', 'Brand 1').length,
-    15, 'generic keys to start');
+    0, 'nothing approved to start');
   // Creating a titled template registers it for that brand only.
   lib.createTemplateFromLayout('work1', 'Brand 1', 'Spring Promo',
     { heroEnabled: true, titleEnabled: true,
@@ -1499,12 +1510,15 @@ test('templateTitlesFor/getTemplateForEdit/_rawEditableText_ expandable titles',
       section2: { left: { type: 'text',
         content: 'Spring words for [SALON_NAME].' },
         right: { type: 'text', content: 'More spring.' } } });
+  assert.deepEqual(plain(lib.templateTitlesFor('work1',
+    'Brand 1')), [], 'created but unapproved: not offered');
+  lib._stampApproved_(lib._ss_('work1'), 'Brand 1',
+    'Spring Promo', true);
   const titles = plain(lib.templateTitlesFor('work1', 'Brand 1'));
-  assert.equal(titles.length, 16);
-  assert.equal(titles[15], 'Spring Promo',
-    'created title joins the dropdown list');
+  assert.deepEqual(titles, ['Spring Promo'],
+    'approved title joins the dropdown list');
   assert.equal(lib.templateTitlesFor('work1', 'Brand 2').length,
-    15, 'other brand unchanged');
+    0, 'other brand unchanged');
   // Dialogue state feeds per-brand template + CTA dropdowns.
   const st = plain(lib.getEmailDialogueState('work1'));
   assert.ok(st.templatesByBrand['Brand 1']
@@ -1651,4 +1665,108 @@ test('_emailHtmlBytes_/_emailSizeGuard_ MSO wrapper, inline-only, size block', (
     'Introduction', { Email: 'ada@example.com' }));
   assert.ok(draft.htmlBytes > 0);
   assert.equal(draft.sizeWarning, '');
+});
+
+test('_isApproved_/_stampApproved_ Approved stamp round-trip', () => {
+  const { env, lib, ss } = workingSetup(null, ['Brand 1']);
+  assert.equal(lib._isApproved_(true), true);
+  assert.equal(lib._isApproved_('TRUE'), true);
+  assert.equal(lib._isApproved_(false), false);
+  assert.equal(lib._isApproved_(''), false);
+  assert.equal(lib.templateRowFor('work1', 'Brand 1',
+    'Pricing').approved, false,
+    'existing templates start unapproved');
+  const row = lib._stampApproved_(ss, 'Brand 1', 'Pricing', true);
+  assert.ok(row >= 2);
+  assert.equal(env.cell('work1', 'Settings', [1, 27]),
+    'Approved');
+  assert.equal(lib.templateRowFor('work1', 'Brand 1',
+    'Pricing').approved, true);
+  lib._stampApproved_(ss, 'Brand 1', 'Pricing', false);
+  assert.equal(lib.templateRowFor('work1', 'Brand 1',
+    'Pricing').approved, false, 'unstamp pulls it back');
+  // Unknown title gets a row created for the stamp.
+  lib._stampApproved_(ss, 'Brand 1', 'Brand New', true);
+  assert.equal(lib.templateRowFor('work1', 'Brand 1',
+    'Brand New').approved, true);
+});
+
+test('_colLetter_/_ensureInfoDropdown_/getInfoSelection QUERY dropdown', () => {
+  const { env, lib, ss } = workingSetup(null, ['Brand 1']);
+  assert.equal(lib._colLetter_(1), 'A');
+  assert.equal(lib._colLetter_(11), 'K');
+  assert.equal(lib._colLetter_(27), 'AA');
+  assert.equal(lib._ensureInfoDropdown_(ss), true);
+  const settings = env.sheet('work1', 'Settings');
+  const formula = settings.getRange(2, 11).getFormula();
+  assert.match(formula, /QUERY\(\$W\$2:\$AA\$1000/);
+  assert.match(formula, /AA = TRUE/,
+    'approved titles only spill into column K');
+  assert.match(formula, /'Action Dashboard'!\$C\$12/,
+    'brand follows the loaded lead Brand cell');
+  // Idempotent: equivalent approved QUERY left untouched.
+  assert.equal(lib._ensureInfoDropdown_(ss), true);
+  assert.equal(settings.getRange(2, 11).getFormula(), formula);
+  // Luke's original unapproved QUERY upgrades in place.
+  settings.getRange(2, 11).setFormula(
+    '=IF(\'Action Dashboard\'!$C$12<>"",QUERY($W$2:$X$1000,' +
+    '"SELECT X WHERE W = \'"&\'Action Dashboard\'!$C$12&"\'",0),"")');
+  lib._ensureInfoDropdown_(ss);
+  assert.match(settings.getRange(2, 11).getFormula(),
+    /AA = TRUE/);
+  // Sidebar poll reads the dashboard selection.
+  const dash = env.sheet('work1', 'Action Dashboard');
+  dash.getRange(5, 2).setValue('Pricing');
+  dash.getRange(12, 3).setValue('Brand 1');
+  assert.deepEqual(plain(lib.getInfoSelection('work1')), {
+    info: 'Pricing', brand: 'Brand 1', customerNumber: '',
+  });
+});
+
+test('sendEmail blocks unapproved templates plainly', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  const res = plain(lib.sendEmail('work1', 'Brand 1', 'Pricing',
+    { 'Company Name': 'Salon A', Email: 'ada@example.com' },
+    'tok-unapproved'));
+  assert.equal(res.ok, false);
+  assert.match(res.message, /not approved for send/);
+  assert.equal(env.sentMail.length, 0);
+});
+
+test('_sanitizeRichHtml_/_richTextHtml_ email-safe inline HTML', () => {
+  const { lib } = setup();
+  const dirty = '<p class="x" onclick="evil()">Hi ' +
+    '<b style="color:#d45d00;position:fixed">there</b> ' +
+    '<script>alert(1)</script>' +
+    '<a href="javascript:evil()">bad</a> ' +
+    '<a href="https://example.com">good</a> ' +
+    '<font color="#123456" size="5">big</font> ' +
+    '[SALON_NAME]</p>';
+  const clean = lib._sanitizeRichHtml_(dirty);
+  assert.ok(!clean.includes('script'));
+  assert.ok(!clean.includes('onclick'));
+  assert.ok(!clean.includes('class='));
+  assert.ok(!clean.includes('position'));
+  assert.ok(!clean.includes('javascript:'));
+  assert.match(clean, /<b style="color:#d45d00">there<\/b>/);
+  assert.match(clean, /href="https:\/\/example\.com"/);
+  assert.match(clean, /font-size:22px/);
+  assert.match(clean, /\[SALON_NAME\]/,
+    'placeholders preserved');
+  // Plain text still loads as escaped paragraphs.
+  assert.match(lib._richTextHtml_('Plain & simple\n\nNext'),
+    /Plain &amp; simple/);
+  // Rich row content renders inline in the template.
+  const html = lib.buildTemplateHtml('Brand 1', 'Intro', {
+    titleEnabled: true,
+    titleText: '<span style="color:#d45d00">Hello</span>',
+    rows: [{ left: { type: 'text',
+      content: '<b>Bold</b> words' },
+      right: { type: 'text', content: 'Plain words' } }],
+    footerType: 'text', footerText: 'Bye',
+  });
+  assert.match(html, /<b>Bold<\/b> words/);
+  assert.match(html, /color:#d45d00">Hello/);
+  assert.ok(!html.includes('<style'),
+    'no style blocks in generated email');
 });

@@ -86,7 +86,7 @@ var TEMPLATE_KEYS = TEMPLATE_KEYS_B2B.concat(TEMPLATE_KEYS_RETAIL);
 // sent follows the lead's stamped Brand). Every brand in
 // USER_BRANDS is seeded with the generic TEMPLATE_KEYS above;
 // brand-specific product keys are added by the owner as extra
-// rows in the Settings Template Links table (W:Z), which
+// rows in the Settings Template Links table (W:AA), which
 // seedTemplateLinks preserves.
 
 /** @type {WorkingHoursRow[]} */

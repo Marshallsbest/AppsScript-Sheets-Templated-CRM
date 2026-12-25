@@ -63,7 +63,10 @@ Deployment and live-testing remain Luke's gate.
   only listed values. Email starter files: setup creates Drive
   MS-CRM Email Templates/<Brand>/<Brand> — <Category>.html for
   all 15 keys (lorem ipsum, placeholder brand image), linked in
-  Template Links, never overwriting existing. The lead is then
+  Template Links (W:AA; AA Approved stamp starts unticked,
+  only approved templates are offered/sent, Info to be sent
+  QUERY in Settings K2 created by setup/open for every new
+  working spreadsheet), never overwriting existing. The lead is then
   removed from the feeder's Lead Compiler and saved to the
   feeder's Already Added sheet — in full CRM form, Customer
   Number and all — as the back-end record. Because the removal is

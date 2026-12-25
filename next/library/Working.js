@@ -117,8 +117,48 @@ function regenerateBrandPages(spreadsheetId) {
 }
 
 /**
+ * @function _isApproved_
+ * @description Reads an Approved stamp cell value (Settings AA): true only for boolean true or the text TRUE/yes — everything else (blank, FALSE) means not approved, so a template is never sendable by accident (Luke, Dec 25).
+ * @param {CellValue} value  cell value from Settings AA
+ * @returns {boolean} true when the Approved stamp is ticked
+ */
+function _isApproved_(value) {
+  return value === true || _key_(value) === 'true' ||
+    _key_(value) === 'yes';
+}
+
+/**
+ * @function _stampApproved_
+ * @description Writes the Approved stamp (Settings AA checkbox) for one brand + title Template Links row, creating the row (unlinked, default subject) when it does not exist yet, so the designer's Approved for send tick always lands on the right Settings line (Luke, Dec 25).
+ * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the working spreadsheet
+ * @param {string} brand  brand name
+ * @param {string} title  template title
+ * @param {boolean} approved  stamp ticked or cleared
+ * @returns {number} Settings row stamped (1-based)
+ */
+function _stampApproved_(ss, brand, title, approved) {
+  var sh = ensureSettings(ss);
+  var last = Math.max(sh.getLastRow(), 2);
+  var rows = sh.getRange(2, 23, last - 1, 2).getValues();
+  for (var i = 0; i < rows.length; i++) {
+    if (_key_(rows[i][0]) === _key_(brand) &&
+        _key_(rows[i][1]) === _key_(title)) {
+      sh.getRange(i + 2, 27).insertCheckboxes()
+        .setValue(!!approved);
+      return i + 2;
+    }
+  }
+  sh.getRange(last + 1, 23, 1, 5).setValues(
+    [[brand, title, '', subjectForKey(brand, title),
+      !!approved]]);
+  sh.getRange(last + 1, 27).insertCheckboxes()
+    .setValue(!!approved);
+  return last + 1;
+}
+
+/**
  * @function seedTemplateLinks
- * @description Seeds/compacts the Template Links table (Settings W:Z): one Brand | Key | Link | Subject row per brand template key, existing rows (and their links) preserved and compacted up from row 2, missing rows added with a default subject.
+ * @description Seeds/compacts the Template Links table (Settings W:AA): one Brand | Key | Link | Subject | Approved row per brand template key, existing rows (links and Approved stamps) preserved and compacted up from row 2, missing rows added unapproved with a default subject. Existing templates are never approved for the owner — the stamp is theirs to tick (Luke, Dec 25).
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
  * @returns {number} number of Template Links rows
  */
@@ -129,12 +169,13 @@ function seedTemplateLinks(ss) {
   var existingRows = [];
   /** @type {Object.<string, boolean>} */
   var existing = {};
-  sh.getRange(2, 23, scanLast - 1, 4).getValues().forEach(function (r) {
+  sh.getRange(2, 23, scanLast - 1, 5).getValues().forEach(function (r) {
     if (_norm_(r[0]) && _norm_(r[1])) {
       var k = _key_(r[0]) + '|' + _key_(r[1]);
       if (!existing[k]) {
         existing[k] = true;
-        existingRows.push([r[0], r[1], r[2], r[3]]);
+        existingRows.push([r[0], r[1], r[2], r[3],
+          _isApproved_(r[4])]);
       }
     }
   });
@@ -143,16 +184,18 @@ function seedTemplateLinks(ss) {
       function (key) {
         if (!existing[_key_(brand) + '|' + _key_(key)]) {
           existingRows.push([brand, key, '',
-            subjectForKey(brand, key)]);
+            subjectForKey(brand, key), false]);
         }
       });
   });
   if (existingRows.length) {
-    sh.getRange(2, 23, existingRows.length, 4)
+    sh.getRange(2, 23, existingRows.length, 5)
       .setValues(existingRows);
+    sh.getRange(2, 27, existingRows.length, 1)
+      .insertCheckboxes();
     var clearFrom = 2 + existingRows.length;
     if (scanLast >= clearFrom) {
-      sh.getRange(clearFrom, 23, scanLast - clearFrom + 1, 4)
+      sh.getRange(clearFrom, 23, scanLast - clearFrom + 1, 5)
         .clearContent();
     }
   }
@@ -456,8 +499,10 @@ function _loadDashboardForm_(ss, rec) {
   var dropdowns = {
     'Status': 'Status options',
     'Follow-up': 'Follow-up options',
-    'New Status': 'New Status options',
-    'Info to be sent': 'Info to be sent'
+    'New Status': 'New Status options'
+    // Info to be sent validates from the Settings K QUERY
+    // spill (approved titles for the loaded brand), applied
+    // by _ensureInfoDropdown_ below — never a fixed list.
   };
   var cells = _formValueCells_(ss);
   Object.keys(cells).forEach(function (field) {
@@ -747,7 +792,7 @@ function filterBrandPage(spreadsheetId, brand, field, value) {
 /* -------- Calling queue + save -------- */
 /**
  * @function _settingsGrid_
- * @description Reads the whole Settings sheet in ONE range read (key/value table, dropdown lists, Template Links W:Z and Call to Actions AK:AO all live there), so dialogue opening states derive brands, template titles/links and call-to-action titles from a single read instead of per-brand lookups. Read-only: never creates or repairs Settings.
+ * @description Reads the whole Settings sheet in ONE range read (key/value table, dropdown lists, Template Links W:AA and Call to Actions AK:AO all live there), so dialogue opening states derive brands, template titles/links and call-to-action titles from a single read instead of per-brand lookups. Read-only: never creates or repairs Settings.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the working spreadsheet
  * @returns {SheetRow[]} Settings grid including the header row, empty when no Settings sheet
  */
@@ -761,9 +806,9 @@ function _settingsGrid_(ss) {
 
 /**
  * @function _emailListsFromGrid_
- * @description Derives brands (USER_BRANDS), per-brand template titles (generic keys plus registered titles from Template Links W:Z), template file links and per-brand call-to-action titles (AK:AO) from one Settings grid read. Pure derivation: no sheet access, no seeding, no repair — the light opening path for the designers (Luke, Dec 24: the Templates designer must populate its Brand dropdown immediately).
+ * @description Derives brands (USER_BRANDS), per-brand template titles (generic keys plus registered titles from Template Links W:AA), template file links and per-brand call-to-action titles (AK:AO) from one Settings grid read. Pure derivation: no sheet access, no seeding, no repair — the light opening path for the designers (Luke, Dec 24: the Templates designer must populate its Brand dropdown immediately).
  * @param {SheetRow[]} grid  Settings grid from _settingsGrid_
- * @returns {EmailLists} { brands, templatesByBrand, templateKeys, templateLinks, ctasByBrand }
+ * @returns {EmailLists} { brands, templatesByBrand, templateKeys, templateLinks, approvedByBrand, approvedKeys, templateApproved, ctasByBrand }
  */
 function _emailListsFromGrid_(grid) {
   /** @type {SettingsMap} */
@@ -778,14 +823,22 @@ function _emailListsFromGrid_(grid) {
   var ctasByBrand = {};
   /** @type {Object.<string, string>} */
   var links = {};
+  /** @type {Object.<string, string[]>} */
+  var approvedByBrand = {};
+  /** @type {Object.<string, boolean>} */
+  var templateApproved = {};
+  /** @type {string[]} */
+  var approvedKeys = [];
   /** @type {string[]} */
   var allTitles = [];
   brands.forEach(function (brand) {
     templatesByBrand[brand] = TEMPLATE_KEYS.slice();
+    approvedByBrand[brand] = [];
     ctasByBrand[brand] = [];
     templatesByBrand[brand].forEach(function (t) {
       if (allTitles.indexOf(t) < 0) allTitles.push(t);
       links[brand + '|' + t] = '';
+      templateApproved[brand + '|' + t] = false;
     });
   });
   /** @type {Object.<string, string>} */
@@ -801,6 +854,15 @@ function _emailListsFromGrid_(grid) {
           })) titles.push(title);
       if (allTitles.indexOf(title) < 0) allTitles.push(title);
       links[brand + '|' + title] = _norm_(r[24]);
+      var approved = _isApproved_(r[26]);
+      templateApproved[brand + '|' + title] = approved;
+      if (approved &&
+          approvedByBrand[brand].indexOf(title) < 0) {
+        approvedByBrand[brand].push(title);
+        if (approvedKeys.indexOf(title) < 0) {
+          approvedKeys.push(title);
+        }
+      }
     }
     var ctaBrand = brandByKey[_key_(r[36])];
     var ctaTitle = _norm_(r[37]);
@@ -815,6 +877,9 @@ function _emailListsFromGrid_(grid) {
     templateKeys: allTitles.length ? allTitles
       : TEMPLATE_KEYS.slice(),
     templateLinks: links,
+    approvedByBrand: approvedByBrand,
+    approvedKeys: approvedKeys,
+    templateApproved: templateApproved,
     ctasByBrand: ctasByBrand
   };
 }
@@ -922,12 +987,17 @@ function getQueue(spreadsheetId) {
   var grid = _settingsGrid_(ss);
   var lists = _emailListsFromGrid_(grid);
   _seedMissingDefaultCtas_(ss, lists);
+  var queueLists = _listsFromGrid_(grid);
+  // Info to be sent offers approved templates only (Luke,
+  // Dec 25): the sidebar list is the approved union, and the
+  // per-brand template list follows the lead's brand.
+  queueLists.info = lists.approvedKeys.slice();
   return {
     items: _queueItems_(ss),
     brands: lists.brands,
-    lists: _listsFromGrid_(grid),
-    templateKeys: lists.templateKeys,
-    templatesByBrand: lists.templatesByBrand,
+    lists: queueLists,
+    templateKeys: lists.approvedKeys.slice(),
+    templatesByBrand: lists.approvedByBrand,
     ctasByBrand: lists.ctasByBrand
   };
 }
@@ -1171,6 +1241,109 @@ function createEmailTemplateFiles(spreadsheetId) {
 
 /* -------- Template layout builder (Luke, Dec 23) -------- */
 /**
+ * @function _sanitizeRichHtml_
+ * @description Sanitizes WYSIWYG designer HTML into email-safe inline-styled HTML (Luke, Dec 25): only b/strong/i/em/u/span/p/br/ul/ol/li/a/div survive, classes and style blocks are dropped, inline styles are allowlisted (color, font-size, text-align, font-weight, font-style, text-decoration), scripts/event handlers/unsafe tags and javascript: links are stripped, legacy font tags become styled spans, and [PLACEHOLDER] tokens pass through untouched for send-time filling.
+ * @param {string} html  rich HTML from the designer contenteditable
+ * @returns {string} sanitized inline-styled HTML
+ */
+function _sanitizeRichHtml_(html) {
+  var out = String(html || '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<(script|style|iframe|object|embed|form|head|title)[\s\S]*?<\/\1>/gi, '')
+    .replace(/<(script|style|iframe|object|embed|link|meta|input|button)[^>]*>/gi, '');
+  /** @type {Object.<string, number>} */
+  var allowed = { b: 1, strong: 1, i: 1, em: 1, u: 1, span: 1,
+    p: 1, br: 1, ul: 1, ol: 1, li: 1, a: 1, div: 1 };
+  /** @type {Object.<string, string>} */
+  var sizes = { '1': '11px', '2': '13px', '3': '15px', '4': '18px',
+    '5': '22px', '6': '28px', '7': '34px' };
+  /**
+   * @param {string} style  raw style attribute value
+   * @returns {string} allowlisted inline style, '' when none
+   */
+  function cleanStyle(style) {
+    /** @type {string[]} */
+    var keep = [];
+    String(style || '').split(';').forEach(function (decl) {
+      var parts = decl.split(':');
+      if (parts.length < 2) return;
+      var prop = parts[0].trim().toLowerCase();
+      var val = parts.slice(1).join(':').trim();
+      if (['color', 'font-size', 'text-align', 'font-weight',
+           'font-style', 'text-decoration'].indexOf(prop) < 0) {
+        return;
+      }
+      if (/expression|url\s*\(|javascript:/i.test(val)) return;
+      if (prop === 'color' &&
+          !/^(#[0-9a-f]{3,8}|rgb\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\)|[a-z]+)$/i
+            .test(val)) return;
+      if (prop === 'font-size' &&
+          !/^\d+(\.\d+)?(px|pt|em|%)$/.test(val)) return;
+      if (prop === 'text-align' &&
+          ['left', 'center', 'right', 'justify']
+            .indexOf(val.toLowerCase()) < 0) return;
+      keep.push(prop + ':' + val);
+    });
+    return keep.join(';');
+  }
+  out = out.replace(/<(\/?)([a-zA-Z][a-zA-Z0-9]*)((?:\s+[^<>]*?)?)\s*(\/?)>/g,
+    function (tag, slash, name, attrs) {
+      var lower = name.toLowerCase();
+      if (lower === 'font') {
+        if (slash) return '</span>';
+        var color = (attrs.match(/\bcolor\s*=\s*"([^"]*)"/i) ||
+          attrs.match(/\bcolor\s*=\s*'([^']*)'/i) || [])[1];
+        var size = (attrs.match(/\bsize\s*=\s*"?(\d)"?/i) ||
+          [])[1];
+        var fstyle = cleanStyle(
+          (color ? 'color:' + color + ';' : '') +
+          (size && sizes[size]
+            ? 'font-size:' + sizes[size] : ''));
+        return '<span' + (fstyle
+          ? ' style="' + fstyle + '"' : '') + '>';
+      }
+      if (!allowed[lower]) return '';
+      if (slash) return '</' + lower + '>';
+      if (lower === 'br') return '<br>';
+      var style = cleanStyle(
+        (attrs.match(/\bstyle\s*=\s*"([^"]*)"/i) ||
+         attrs.match(/\bstyle\s*=\s*'([^']*)'/i) || [])[1]);
+      var align = (attrs.match(/\balign\s*=\s*"?(\w+)"?/i) ||
+        [])[1];
+      if (align && style.indexOf('text-align') < 0) {
+        style = cleanStyle(style + ';text-align:' + align);
+      }
+      var extra = '';
+      if (lower === 'a') {
+        var href = (attrs.match(/\bhref\s*=\s*"([^"]*)"/i) ||
+          attrs.match(/\bhref\s*=\s*'([^']*)'/i) || [])[1] || '';
+        if (!/^(https?:\/\/|mailto:|\[[A-Z_]+\])/i.test(href)) {
+          href = '#';
+        }
+        extra = ' href="' + _escapeHtml_(href) + '"';
+      }
+      return '<' + lower + extra +
+        (style ? ' style="' + style + '"' : '') + '>';
+    });
+  return out.trim();
+}
+
+/**
+ * @function _richTextHtml_
+ * @description Renders designer text content for email: rich HTML from the WYSIWYG editor is sanitized to inline styles, while plain-text content (older templates) still loads as escaped paragraphs exactly as before.
+ * @param {string} content  row half or title content, rich or plain
+ * @returns {string} email-safe HTML
+ */
+function _richTextHtml_(content) {
+  var text = String(content || '');
+  if (/<\/?(b|strong|i|em|u|span|p|br|ul|ol|li|a|div|font)\b/i
+      .test(text)) {
+    return _sanitizeRichHtml_(text);
+  }
+  return _textToHtml_(_norm_(text));
+}
+
+/**
  * @function _layoutHalf_
  * @description One half of a two-half section (Luke, Dec 24): the image fills its half and the text fills the other, both bound to that half — text never wider than the image half — inside the section's standard 36px edge margin (the same inset the title, call to action and footer use, so it reads as standard formatting on any device), with a 24px gutter between the halves. Table-cell layout only, email-client safe.
  * @param {TemplateHalf} half  { type: 'text'|'image', content }
@@ -1195,7 +1368,7 @@ function _layoutHalf_(half, side) {
     'Helvetica,sans-serif;color:#1c1b1f;font-size:15px;' +
     'line-height:1.6;overflow-wrap:break-word;' +
     'word-wrap:break-word;">' +
-    _textToHtml_(_norm_(half.content)) + '</td>';
+    _richTextHtml_(half.content) + '</td>';
 }
 
 /**
@@ -1297,7 +1470,9 @@ function buildTemplateHtml(brand, title, layout) {
     rows.push('<tr><td style="padding:24px 36px 0;font-family:' +
       'Arial,Helvetica,sans-serif;color:#1c1b1f;">' +
       '<h1 style="margin:0;font-size:24px;">' +
-      _escapeHtml_(_norm_(layout.titleText) || title) +
+      (_norm_(layout.titleText)
+        ? _richTextHtml_(layout.titleText || '')
+        : _escapeHtml_(title)) +
       '</h1></td></tr>');
   }
   _layoutRows_(layout).forEach(function (sec) {
@@ -1424,9 +1599,17 @@ function createTemplateFromLayout(spreadsheetId, brand, title,
     }
   }
   if (!placed) {
-    sh.getRange(last + 1, 23, 1, 4).setValues(
+    sh.getRange(last + 1, 23, 1, 5).setValues(
       [[brand, title, file.getUrl(),
-        subjectForKey(brand, title)]]);
+        subjectForKey(brand, title), false]]);
+    sh.getRange(last + 1, 27).insertCheckboxes()
+      .setValue(false);
+  }
+  // Approved for send stamp beside the create button (Luke,
+  // Dec 25): only stamped when the designer tick was set;
+  // a new template otherwise starts unapproved.
+  if (layout && layout.approved != null) {
+    _stampApproved_(ss, brand, title, !!layout.approved);
   }
   return { ok: true, created: 1, existing: 0,
            folder: 'MS-CRM Email Templates/' + brand,
@@ -1850,13 +2033,14 @@ function _insertCtaHtml_(html, ctaHtml) {
 
 /**
  * @function templateTitlesFor
- * @description Template titles available for a brand in the Send email dropdown: the generic template keys plus any extra titles registered for that brand in Settings Template Links (Luke, Dec 24 — creating a titled template in the designer puts its title in this list; the list is expandable and existing titles remain).
+ * @description Approved template titles for a brand in the Send email dropdown: titles registered for that brand in Settings Template Links whose Approved stamp (AA) is ticked, generic keys and custom per-brand titles alike — unapproved templates are never offered for sending (Luke, Dec 25).
  * @param {string} spreadsheetId  ID of the working spreadsheet
  * @param {string} brand  brand name
  * @returns {string[]} template titles, generic keys first
  */
 function templateTitlesFor(spreadsheetId, brand) {
-  var titles = TEMPLATE_KEYS.slice();
+  /** @type {string[]} */
+  var titles = [];
   /** @type {Object.<string, boolean>} */
   var seen = {};
   titles.forEach(function (t) { seen[_key_(t)] = true; });
@@ -1864,11 +2048,11 @@ function templateTitlesFor(spreadsheetId, brand) {
   var sh = _sheet_(ss, SETTINGS_SHEET);
   if (sh) {
     var last = Math.max(sh.getLastRow(), 2);
-    sh.getRange(2, 23, last - 1, 4).getValues()
+    sh.getRange(2, 23, last - 1, 5).getValues()
       .forEach(function (r) {
         var title = _norm_(r[1]);
         if (_key_(r[0]) === _key_(brand) && title &&
-            !seen[_key_(title)]) {
+            _isApproved_(r[4]) && !seen[_key_(title)]) {
           seen[_key_(title)] = true;
           titles.push(title);
         }
@@ -1880,23 +2064,24 @@ function templateTitlesFor(spreadsheetId, brand) {
 /* -------- Email: per-brand template + alias -------- */
 /**
  * @function templateRowFor
- * @description Looks up one Template Links row (Settings W:Z) by brand and template key.
+ * @description Looks up one Template Links row (Settings W:AA) by brand and template key, including its Approved stamp.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @param {string} brand  brand name
  * @param {string} key  template key
- * @returns {TemplateLink|null} { brand, key, link, subject }, or null
+ * @returns {TemplateLink|null} { brand, key, link, subject, approved, row }, or null
  */
 function templateRowFor(spreadsheetId, brand, key) {
   var ss = _ss_(spreadsheetId);
   var sh = _sheet_(ss, SETTINGS_SHEET);
   if (!sh) return null;
   var last = Math.max(sh.getLastRow(), 2);
-  var rows = sh.getRange(2, 23, last - 1, 4).getValues();
+  var rows = sh.getRange(2, 23, last - 1, 5).getValues();
   for (var i = 0; i < rows.length; i++) {
     if (_key_(rows[i][0]) === _key_(brand) &&
         _key_(rows[i][1]) === _key_(key)) {
       return { brand: _norm_(rows[i][0]), key: _norm_(rows[i][1]),
                link: _norm_(rows[i][2]), subject: _norm_(rows[i][3]),
+               approved: _isApproved_(rows[i][4]),
                row: i + 2 };
     }
   }
@@ -2240,10 +2425,11 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
  * @param {string} subject  edited subject line (placeholders filled)
  * @param {string} editedText  edited email text below the header
  * @param {LeadRecord} lead  lead record the values were filled from
+ * @param {boolean} [approved] Approved for send stamp to write on save (Settings AA); undefined leaves the stamp as it is
  * @returns {SaveTemplateResult} { ok, brand, key, subject, imagesDropped, footerMarkerKept, unchanged, message }
  */
 function saveTemplateEdits(spreadsheetId, brand, key, subject,
-    editedText, lead) {
+    editedText, lead, approved) {
   /** @type {SaveTemplateResult} */
   var base = { ok: false, brand: brand, key: key, subject: '',
                imagesDropped: 0, footerMarkerKept: false,
@@ -2273,6 +2459,10 @@ function saveTemplateEdits(spreadsheetId, brand, key, subject,
       (_norm_(editedText) === _norm_(_rawEditableText_(rawFile)) &&
        (!_norm_(subject) ||
         _norm_(subject) === _norm_(row.subject)))) {
+    if (approved != null) {
+      _stampApproved_(_ss_(spreadsheetId), brand, key,
+        !!approved);
+    }
     base.ok = true;
     base.unchanged = true;
     base.subject = row.subject;
@@ -2332,6 +2522,10 @@ function saveTemplateEdits(spreadsheetId, brand, key, subject,
     var sh = _sheet_(_ss_(spreadsheetId), SETTINGS_SHEET);
     if (sh) sh.getRange(row.row, 26).setValue(savedSubject);
   }
+  if (approved != null) {
+    _stampApproved_(_ss_(spreadsheetId), brand, key,
+      !!approved);
+  }
   base.ok = true;
   base.subject = savedSubject;
   base.imagesDropped = imagesDropped;
@@ -2379,6 +2573,7 @@ function getTemplateForEdit(spreadsheetId, brand, key) {
     editableText: file ? _rawEditableText_(html) : '',
     hasTemplate: !!file,
     templateLink: row ? _norm_(row.link) : '',
+    approved: row ? !!row.approved : false,
     layout: file ? parseTemplateLayout(html) : null
   };
 }
@@ -2423,13 +2618,14 @@ function getEmailDialogueState(spreadsheetId) {
   }
   return {
     brands: lists.brands,
-    templateKeys: lists.templateKeys,
-    templatesByBrand: lists.templatesByBrand,
+    templateKeys: lists.approvedKeys.slice(),
+    templatesByBrand: lists.approvedByBrand,
     ctasByBrand: lists.ctasByBrand,
     lead: items.length ? items[0] : null,
-    selectedKey: lists.templateKeys.indexOf(selectedKey) >= 0
-      ? selectedKey : 'Introduction',
-    templateLinks: lists.templateLinks
+    selectedKey: lists.approvedKeys.indexOf(selectedKey) >= 0
+      ? selectedKey : (lists.approvedKeys[0] || ''),
+    templateLinks: lists.templateLinks,
+    templateApproved: lists.templateApproved
   };
 }
 /**
@@ -2512,7 +2708,7 @@ function _inlineDriveImages_(html) {
 
 /**
  * @function sendEmail
- * @description Sends a prepared per-brand template email via Gmail (alias From when verified), embedding Drive-hosted template images inline (cid:), blocking duplicate sends by send token.
+ * @description Sends a prepared per-brand template email via Gmail (alias From when verified), embedding Drive-hosted template images inline (cid:), blocking duplicate sends by send token and blocking any template whose Approved stamp (Settings AA) is not ticked (Luke, Dec 25 — an unfinished template never goes out by accident).
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @param {string} brand  brand name
  * @param {string} key  template key
@@ -2527,6 +2723,13 @@ function sendEmail(spreadsheetId, brand, key, lead, sendToken, opts) {
   if (sendToken && props.getProperty(tokenKey)) {
     return { ok: false, duplicate: true,
              message: 'Already sent (duplicate blocked).' };
+  }
+  var templateRow = templateRowFor(spreadsheetId, brand, key);
+  if (!templateRow || !templateRow.approved) {
+    return { ok: false, message: 'This template is not ' +
+      'approved for send yet. Tick Approved for send in ' +
+      'Build or edit email templates \u25b8 Templates\u2026 ' +
+      '(or the Approved box in Settings) and try again.' };
   }
   var draft = prepareEmail(spreadsheetId, brand, key, lead, opts);
   if (!draft.to) return { ok: false, message: 'Lead has no email.' };
@@ -2559,6 +2762,83 @@ function sendEmail(spreadsheetId, brand, key, lead, sendToken, opts) {
 function listAliases() { return GmailApp.getAliases(); }
 
 /**
+ * @function _colLetter_
+ * @description Converts a 1-based column number to its A1 letter(s) (1 = A, 27 = AA), for building cell references in formulas.
+ * @param {number} col  1-based column number
+ * @returns {string} column letter(s)
+ */
+function _colLetter_(col) {
+  var out = '';
+  var n = col;
+  while (n > 0) {
+    var rem = (n - 1) % 26;
+    out = String.fromCharCode(65 + rem) + out;
+    n = Math.floor((n - 1) / 26);
+  }
+  return out;
+}
+
+/**
+ * @function _ensureInfoDropdown_
+ * @description Systematizes Luke's Dec 25 QUERY repair so every working spreadsheet (new copies included) gets it from setup/open, not by hand: Settings K2 holds a QUERY over Template Links W:AA filtered to the dashboard Brand cell and Approved = TRUE, spilling the loaded lead brand's approved template titles down column K, and the dashboard Info to be sent cell validates from that spill range. Idempotent: an equivalent approved QUERY formula is left untouched, Luke's original unapproved QUERY is upgraded in place, and the derived spill column below K2 is cleared so the formula can spill.
+ * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the working spreadsheet
+ * @returns {boolean} true when the QUERY formula and validation are in place
+ */
+function _ensureInfoDropdown_(ss) {
+  var cells = _formValueCells_(ss);
+  if (!cells['Brand'] || !cells['Info to be sent']) {
+    return false;
+  }
+  var sh = ensureSettings(ss);
+  var brandRef = "'Action Dashboard'!$" +
+    _colLetter_(cells['Brand'].col) + '$' +
+    cells['Brand'].row;
+  var formula = '=IF(' + brandRef + '<>"",IFERROR(QUERY(' +
+    '$W$2:$AA$1000,"SELECT X WHERE W = \'"&' + brandRef +
+    '&"\' AND AA = TRUE",0),""),"")';
+  var k2 = sh.getRange(2, 11);
+  var existing = _norm_(k2.getFormula());
+  if (existing.indexOf('QUERY') < 0 ||
+      existing.indexOf('AA') < 0) {
+    sh.getRange(3, 11, 998, 1).clearContent();
+    k2.setFormula(formula);
+  }
+  var dash = _ensureSheet_(ss, 'Action Dashboard');
+  dash.getRange(cells['Info to be sent'].row,
+    cells['Info to be sent'].col).setDataValidation(
+      SpreadsheetApp.newDataValidation()
+        .requireValueInRange(sh.getRange('K2:K999'), true)
+        .setAllowInvalid(true).build());
+  return true;
+}
+
+/**
+ * @function getInfoSelection
+ * @description Lightweight poll for the calling sidebar: the dashboard Info to be sent selection plus the loaded lead's brand and customer number, read from the form value cells only. The sidebar watches this so picking a template on the dashboard opens the sidebar email editor loaded with it — a trigger cannot open a dialogue (Luke, Dec 25).
+ * @param {string} spreadsheetId  ID of the working spreadsheet (from the bound wrapper)
+ * @returns {InfoSelection} { info, brand, customerNumber }
+ */
+function getInfoSelection(spreadsheetId) {
+  var ss = _ss_(spreadsheetId);
+  var cells = _formValueCells_(ss);
+  var dash = _sheet_(ss, 'Action Dashboard');
+  /**
+   * @param {string} field  dashboard form field name
+   * @returns {string} value cell text, '' when absent
+   */
+  function cellValue(field) {
+    if (!dash || !cells[field]) return '';
+    return _norm_(dash.getRange(cells[field].row,
+      cells[field].col).getValue());
+  }
+  return {
+    info: cellValue('Info to be sent'),
+    brand: cellValue('Brand'),
+    customerNumber: cellValue('Customer Number')
+  };
+}
+
+/**
  * @function prepareWorking
  * @description Bound-callable working-sheet preparation on open: seeds working spreadsheets/Settings and Template Links, migrates/trims the call queue to A:G with full records on hidden Queue Data, and loads the first queued lead into the form viewport.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
@@ -2568,6 +2848,7 @@ function prepareWorking(spreadsheetId) {
   var ss = _ss_(spreadsheetId);
   setupWorkingTabs(ss);
   seedTemplateLinks(ss);
+  _ensureInfoDropdown_(ss);
   // Migrate/trim the queue and load the first queued lead into
   // the form viewport on open (Luke, Dec 22).
   var q = _ensureQueue_(ss);
@@ -2859,6 +3140,7 @@ function buildDashboardForm(ss) {
     });
     _loadDashboardForm_(ss, first);
   }
+  _ensureInfoDropdown_(ss);
   return { ok: true, placed: placed, skipped: skipped,
            queueRow: queueRow, queued: allRecords.length };
 }

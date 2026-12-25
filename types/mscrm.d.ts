@@ -62,4 +62,5 @@ declare const MSCRM: {
   getCallToActionState: typeof getCallToActionState;
   getTemplateForEdit: typeof getTemplateForEdit;
   templateTitlesFor: typeof templateTitlesFor;
+  getInfoSelection: typeof getInfoSelection;
 };
