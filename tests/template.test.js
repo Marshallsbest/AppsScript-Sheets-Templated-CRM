@@ -507,7 +507,7 @@ test('_dialog_ opens the HTML file at the requested size', () => {
 // Each dialogue opener: exact file, title and size.
 [
   ['openSetup', 'SetupDialogue', 'Set up MS-CRM', 560, 640],
-  ['openEmailDialogue', 'EmailDialogue', 'Send email', 920, 720],
+  ['openEmailDialogue', 'TemplateDesigner', 'Send email', 920, 760],
   ['openAddFeeder', 'CreateSheetDialogue',
    'Add a feeder spreadsheet', 520, 600],
   ['openYourDetails', 'YourDetailsDialogue',
@@ -722,6 +722,7 @@ test('apiAuthorize authorizes and installs setup + edit triggers', () => {
    ['bound1', 'Brand 1', 'Pricing', 'Subject', 'Words',
     { Email: 'a@example.com' }, undefined]],
   ['apiInfoSelection', [], 'getInfoSelection', ['bound1']],
+  ['apiSendEditorState', [], 'getSendEditorState', ['bound1']],
   ['apiListAliases', [], 'listAliases', []],
   ['apiCompile', [], 'compileLeads', ['bound1']],
   ['apiHeaderMappingState', [], 'getHeaderMappingState', ['bound1']],
@@ -1110,44 +1111,50 @@ test('MapHeadersDialogue reads the library tabs/tab shape', () => {
   }
 });
 
-test('EmailDialogue: Send email adjusts only, one preview, no Save/grid', () => {
-  // Luke, Dec 24: designing and sending are separate workflows.
-  // Send email loads the pre-designed template, everything is
-  // adjustable on the fly (template, subject, message, email
-  // text, call to action, extra image), footer already attached,
-  // one preview, adjustments temporary — no Save button, no
-  // layout grid, no create-template UI. Also guards the
-  // draft.hasFooter undefined-variable bug.
+test('Send email: same wide designer editor, preview-only + edit toggle', () => {
+  // Luke, Dec 25: Send email calls the same editor as creating
+  // a template, Send button sticky at the bottom; it opens
+  // preview-only (no editable fields visible, looks exactly
+  // like the preview) and "I want to edit this" reveals the
+  // editing fields above the preview; toggling off returns to
+  // preview-only with edits retained for the send.
   for (const dir of ['next/template', 'next/feeder-brand-1']) {
     const html = fs.readFileSync(
+      path.join(ROOT, dir, 'TemplateDesigner.html'), 'utf8');
+    assert.ok(html.includes("MODE==='send'") &&
+      html.includes('apiSendEditorState') &&
+      html.includes('apiSendEmail'),
+      dir + ' send mode loads state and sends');
+    assert.ok(html.includes('id="sendFields" style="display:none"') &&
+      html.includes('id="createView" style="display:none"') &&
+      html.includes('I want to edit this') &&
+      html.includes('toggleSendEdit') &&
+      html.includes('Done editing — back to preview'),
+      dir + ' preview-only default, edit toggle reveals fields');
+    assert.ok(html.indexOf('id="sendFields"') <
+      html.indexOf('id="previewWrap"') &&
+      html.indexOf('id="createView"') <
+      html.indexOf('id="previewWrap"'),
+      dir + ' editing fields appear above the preview');
+    assert.ok(html.includes('id="sendBar"') &&
+      html.includes('position:sticky;bottom:0') &&
+      html.includes('id="sendTo"') &&
+      html.includes('id="sendBtn"'),
+      dir + ' sticky Send bar with recipient in both states');
+    assert.ok(html.includes('sendOpts') &&
+      html.includes('opts.layout=collectLayout()'),
+      dir + ' edits send via layout, nothing saves back');
+    const stub = fs.readFileSync(
       path.join(ROOT, dir, 'EmailDialogue.html'), 'utf8');
-    assert.equal((html.match(/id="preview"/g) || []).length, 1,
-      dir + ' exactly one preview pane');
-    assert.ok(html.includes('<h2>Send email</h2>'),
-      dir + ' renamed title');
-    assert.ok(!html.includes('Send a brand email'),
-      dir + ' old title gone');
-    assert.ok(html.includes('Template in use:'),
-      dir + ' banner names the template in use');
-    assert.ok(html.includes('id="cta"') &&
-      html.includes('ctaTitle') &&
-      html.includes('templatesByBrand') &&
-      html.includes('ctasByBrand'),
-      dir + ' per-brand template + call-to-action dropdowns');
-    assert.ok(!html.includes('Save to template') &&
-      !html.includes('apiSaveTemplateEdits') &&
-      !html.includes('gridView') &&
-      !html.includes('apiCreateTemplateFromLayout') &&
-      !html.includes('Create new template'),
-      dir + ' no saving or building while sending');
-    assert.ok(html.includes('Build or edit email templates'),
-      dir + ' points at the designers for major editing');
-    assert.ok(!html.includes('colourPreview') &&
-      !html.includes('Full preview'),
-      dir + ' no mini previews, preview is just Preview');
-    assert.ok(html.includes('d.hasFooter===false') &&
-      !html.includes('draft.hasFooter'),
-      dir + ' footer check reads the loaded draft');
+    assert.ok(stub.includes('CRM Menu → Send email') &&
+      !stub.includes('apiSendEmail'),
+      dir + ' old narrow send dialogue retired to a pointer');
+    const sidebar = fs.readFileSync(
+      path.join(ROOT, dir, 'MS_CRM_Sidebar.html'), 'utf8');
+    assert.ok(!sidebar.includes('apiSendEmail') &&
+      !sidebar.includes('startInfoPoll') &&
+      sidebar.includes('Save outcome'),
+      dir + ' sidebar calling only, no email preview/poll');
   }
 });
 
@@ -1185,8 +1192,7 @@ test('TemplateDesigner/CtaDesigner: designers hold building + saving', () => {
     // never a silent blank. Templates designer opens on the
     // lightweight state, not the full Send email state.
     for (const file of ['TemplateDesigner.html',
-        'FooterDesigner.html', 'CtaDesigner.html',
-        'EmailDialogue.html']) {
+        'FooterDesigner.html', 'CtaDesigner.html']) {
       const html = fs.readFileSync(
         path.join(ROOT, dir, file), 'utf8');
       assert.ok(html.includes('id="loadMsg"') &&
@@ -1195,8 +1201,8 @@ test('TemplateDesigner/CtaDesigner: designers hold building + saving', () => {
         dir + ' ' + file + ' loading + top failure guards');
     }
     assert.ok(tpl.includes('apiTemplateDesignerState') &&
-      !tpl.includes('apiEmailDialogueState'),
-      dir + ' templates designer uses lightweight state');
+      tpl.includes('apiSendEditorState'),
+      dir + ' designer lightweight state; send state separate');
   }
 });
 

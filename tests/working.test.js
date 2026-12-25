@@ -1009,6 +1009,50 @@ test('getEmailDialogueState opens editor loaded; missing template flagged', () =
     { ok: true, infoSelected: 'Introduction' });
 });
 
+test('getSendEditorState preloads approved Info pick + layout; prepareEmail layout edits send-only', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  env.write('work1', 'Action Dashboard', 41, 1, [[
+    'BRAN-1001', 'Brand 1', 'Salon A', 'Ada', '5550100',
+    'ada@example.com', 'Meta Leads']]);
+  lib.getQueue('work1');
+  env.sheet('work1', 'Action Dashboard').getRange(5, 2)
+    .setValue('Pricing');
+  lib._stampApproved_(lib._ss_('work1'), 'Brand 1', 'Pricing',
+    true);
+  const st = plain(lib.getSendEditorState('work1'));
+  assert.equal(st.brand, 'Brand 1');
+  assert.equal(st.selectedKey, 'Pricing');
+  assert.equal(st.approved, true);
+  assert.equal(st.lead['Company Name'], 'Salon A');
+  assert.deepEqual(st.templatesByBrand['Brand 1'], ['Pricing'],
+    'approved only in send editor');
+  const layout = {
+    brandColor: '#123456', footerColor: '#eeeeee',
+    dividers: true, heroEnabled: false, titleEnabled: true,
+    titleText: 'Hello [SALON_NAME]',
+    rows: [{ left: { type: 'text',
+                      content: 'Edited for this send' },
+             right: { type: 'image',
+                      content: 'https://example.com/x.jpg' } }],
+    ctaEnabled: true, ctaText: 'Book', ctaLink: '[BOOKING_LINK]',
+    footerType: 'designed' };
+  const draft = plain(lib.prepareEmail('work1', 'Brand 1',
+    'Pricing', st.lead, { layout, addedText: 'One more line' }));
+  assert.ok(draft.htmlBody.includes('Edited for this send'));
+  assert.ok(draft.htmlBody.includes('Hello Salon A'),
+    'placeholders filled for the lead');
+  assert.ok(draft.htmlBody.includes('One more line'));
+  assert.ok(draft.htmlBody.includes('mso') ||
+    draft.htmlBody.includes('MSO') ||
+    draft.htmlBody.includes('role="presentation"'),
+    'Outlook-safe table layout preserved');
+  assert.ok(draft.htmlBytes > 0 && draft.sizeWarning === '');
+  const untouched = plain(lib.prepareEmail('work1', 'Brand 1',
+    'Pricing', st.lead));
+  assert.ok(!untouched.htmlBody.includes('Edited for this send'),
+    'layout edits never save back to the template');
+});
+
 test('handleDashboardFormEdit follow-up pick generates date/time', () => {
   const { env, lib } = workingSetup(null, ['Brand 1']);
   env.write('work1', 'Action Dashboard', 41, 1, [[

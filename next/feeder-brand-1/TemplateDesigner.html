@@ -24,8 +24,12 @@ button:disabled{opacity:.45;cursor:default}
 .rich{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid #c9c4bb;border-radius:8px;font-size:14px;font-family:inherit;line-height:1.55;min-height:64px;background:#fff}
 .rich:focus{outline:2px solid #4a5568}
 #richBar button{padding:6px 10px}
+#sendBar{display:none;position:sticky;bottom:0;background:#fff;
+border-top:1.5px solid #ddd6ca;padding:12px 0;margin-top:16px;
+align-items:center;gap:12px;justify-content:space-between}
+#sendBar .to{font-size:13px;color:#4a5568}
 </style></head><body>
-<h2>Build or edit email templates — Templates</h2>
+<h2 id="pageTitle">Build or edit email templates — Templates</h2>
 <div id="loadMsg">Loading…</div>
 <div id="which"><b>Template in use:</b> <span id="whichName">loading…</span><br>
 <span class="hint">This is where templates are built and major
@@ -80,10 +84,10 @@ adjustments) is CRM Menu → Send email…</p>
 </div>
 
 <div id="createView" style="display:none">
-<label>New template title
+<label class="designOnly">New template title
 <span class="hint">(this title joins the Send email dropdown
 for the brand)</span></label>
-<input id="newTitle" placeholder="e.g. Spring Promo">
+<input id="newTitle" class="designOnly" placeholder="e.g. Spring Promo">
 <p><span class="step">Layout grid.</span> Choose the sections
 first, then the fields follow your choices. The template is
 saved as “&lt;Title&gt; - &lt;Brand&gt;.html” in Drive MS-CRM
@@ -171,13 +175,13 @@ you need, and remove or reorder them any time.)</span></p>
 <div class="btns" style="justify-content:flex-start">
 <button class="ghost" onclick="togglePicker()">
 Pick an image from my Drive</button></div>
-<div class="btns">
+<div class="btns designOnly">
 <button class="primary" onclick="createFromLayout()">
 Create template from this layout</button>
 <label style="display:inline-block;margin-left:10px"><input
  type="checkbox" id="approvedCreate" style="width:auto">
  Approved for send</label></div>
-<p class="hint">Only approved templates appear in Info to be
+<p class="hint designOnly">Only approved templates appear in Info to be
 sent and Send email, and only approved templates can send.
 Leave unticked while a template is still being finished.</p>
 
@@ -191,14 +195,40 @@ file needs no public sharing.</p>
 <div id="pickerGrid" style="display:flex;flex-wrap:wrap;gap:10px">
 </div></div>
 
+<div id="sendEditToggle" style="display:none;margin:14px 0">
+<button class="ghost" id="editToggleBtn"
+ onclick="toggleSendEdit()">I want to edit this</button>
+<span class="hint">Preview only until you ask — edits apply
+to this send only, the template never changes.</span></div>
+<div id="sendFields" style="display:none">
+<label>Subject <span class="hint">(this send only)</span></label>
+<input id="sendSubject">
+<label>Add a line after the header
+<span class="hint">(optional, this send only)</span></label>
+<textarea id="sendAdded" rows="2"></textarea>
+<label>Add an image after the header
+<span class="hint">(URL or Drive link, optional)</span></label>
+<input id="sendImage">
+<label>Call to action</label>
+<select id="sendCta"></select>
+<div id="sendTextWrap" style="display:none">
+<label>Email text <span class="hint">(this send only)</span></label>
+<textarea id="sendEdited" rows="10"></textarea></div>
+</div>
 <div id="previewWrap">
 <p><span class="step">Preview</span>
 <span class="hint">— the only one</span></p>
 <div id="preview"></div>
 </div>
 <div id="msg"></div>
+<div id="sendBar"><span class="to" id="sendTo"></span>
+<button class="primary" id="sendBtn" onclick="sendNow()">
+Send email</button></div>
 <script>
+var MODE='<?= mode ?>';
 var state=null, view='edit', previewTimer=null;
+var sendLead=null, sendEditing=false, sendLayoutLoaded=false;
+var sendBaselineText='', sendToken='';
 var baselineSubject='', baselineText='', baselineApproved=false;
 var saveArmed=false, saveArmTimer=null;
 function val(id){return document.getElementById(id).value;}
@@ -375,7 +405,7 @@ function getHalf(el,type){
 function richCmd(cmd,value){
  document.execCommand('styleWithCSS',false,true);
  document.execCommand(cmd,false,value||null);
- if(view==='create')gridPreview();}
+ if(view==='create'||MODE==='send')gridPreview();}
 function richSize(px){
  if(!px)return;
  document.execCommand('styleWithCSS',false,true);
@@ -385,7 +415,7 @@ function richSize(px){
    var span=document.createElement('span');
    span.style.fontSize=px;span.innerHTML=f.innerHTML;
    f.replaceWith(span);});
- if(view==='create')gridPreview();}
+ if(view==='create'||MODE==='send')gridPreview();}
 function richColorPreview(){
  var c=document.getElementById('richColor').value;
  document.getElementById('richColorHex').textContent=
@@ -499,7 +529,10 @@ function createFromLayout(){
    'Give the new template a title first — that title joins '+
    'the Send email dropdown for '+val('brand')+'.';
   return;}
- var layout={
+ var layout=collectLayout();
+ layout.approved=document.getElementById('approvedCreate')
+   .checked;
+ if(false){ layout={
   brandColor:val('brandColor'),footerColor:val('footerColor'),
   dividers:document.getElementById('dividers').checked,
   heroEnabled:document.getElementById('heroEnabled').checked,
@@ -510,9 +543,7 @@ function createFromLayout(){
   ctaEnabled:document.getElementById('ctaEnabled').checked,
   ctaText:val('ctaText'),ctaLink:val('ctaLink'),
   footerType:val('footerType'),footerImage:val('footerImage'),
-  footerText:val('footerText'),
-  approved:document.getElementById('approvedCreate')
-   .checked};
+  footerText:val('footerText')}; }
  document.getElementById('msg').textContent=
   'Creating template from layout…';
  google.script.run.withSuccessHandler(function(r){
@@ -592,9 +623,106 @@ function togglePicker(){
     document.getElementById('msg').textContent=
      im.name+' added. It will embed inline on send.';
     p.style.display='none';
-    if(view==='create')gridPreview();};
+    if(view==='create'||MODE==='send')gridPreview();};
    grid.appendChild(cell);});
  }).withFailureHandler(fail).apiListDriveImages();}
+function collectLayout(){
+ return {
+  brandColor:val('brandColor'),footerColor:val('footerColor'),
+  dividers:document.getElementById('dividers').checked,
+  heroEnabled:document.getElementById('heroEnabled').checked,
+  heroImage:val('heroImage'),
+  titleEnabled:document.getElementById('titleEnabled').checked,
+  titleText:getHalf(document.getElementById('titleText'),'text'),
+  rows:collectRows(),
+  ctaEnabled:document.getElementById('ctaEnabled').checked,
+  ctaText:val('ctaText'),ctaLink:val('ctaLink'),
+  footerType:val('footerType'),footerImage:val('footerImage'),
+  footerText:val('footerText')};}
+function sendOpts(){
+ var opts={subject:val('sendSubject'),
+  addedText:val('sendAdded'),imageUrl:val('sendImage'),
+  ctaTitle:val('sendCta')};
+ if(sendLayoutLoaded)opts.layout=collectLayout();
+ else if(val('sendEdited')!==sendBaselineText)
+  opts.editedText=val('sendEdited');
+ return opts;}
+function sendPreview(){
+ if(MODE!=='send')return;
+ if(!val('key')){
+  document.getElementById('preview').innerHTML=
+   '<p>No approved template for '+esc(val('brand'))+
+   ' yet. Approve one in Build or edit email templates '+
+   '▸ Templates… first.</p>';
+  document.getElementById('sendBtn').disabled=true;return;}
+ google.script.run.withSuccessHandler(function(d){
+  document.getElementById('preview').innerHTML=
+   '<b>To:</b> '+esc(d.to||'(lead has no email)')+
+   '<br><b>From:</b> '+esc(d.from)+
+   '<br><b>Subject:</b> '+esc(d.subject)+
+   (d.sizeWarning?'<p style="color:#9a5b00"><b>'+
+     esc(d.sizeWarning)+'</b></p>':'')+
+   '<hr>'+d.htmlBody;
+  document.getElementById('sendTo').textContent=
+   'To: '+(d.to||'(lead has no email)')+' — '+
+   val('brand')+' — '+val('key');
+  document.getElementById('sendBtn').disabled=
+   !d.to||(d.htmlBytes>102400);
+ }).withFailureHandler(fail)
+  .apiPrepareEmail(val('brand'),val('key'),sendLead||{},
+   sendOpts());}
+function queueSendPreview(){
+ clearTimeout(previewTimer);
+ previewTimer=setTimeout(sendPreview,700);}
+function toggleSendEdit(){
+ sendEditing=!sendEditing;
+ document.getElementById('sendFields').style.display=
+  sendEditing?'block':'none';
+ document.getElementById('createView').style.display=
+  sendEditing&&sendLayoutLoaded?'block':'none';
+ document.getElementById('editToggleBtn').textContent=
+  sendEditing?'Done editing — back to preview'
+             :'I want to edit this';
+ if(!sendEditing)sendPreview();}
+function loadSendTemplate(){
+ updateWhich();
+ setLoading(true,'Loading template…');
+ google.script.run.withSuccessHandler(function(d){
+  setLoading(false);
+  document.getElementById('sendSubject').value=d.subject;
+  sendBaselineText=d.editableText;
+  document.getElementById('sendEdited').value=d.editableText;
+  sendLayoutLoaded=!!d.layout;
+  if(d.layout)applyLayout(d.layout,d.key);
+  document.getElementById('sendTextWrap').style.display=
+   sendLayoutLoaded?'none':'block';
+  document.getElementById('createView').style.display=
+   sendEditing&&sendLayoutLoaded?'block':'none';
+  var ctas=(state.ctasByBrand&&
+    state.ctasByBrand[val('brand')])||[];
+  fillSelect('sendCta',['None'].concat(ctas),'None');
+  document.getElementById('msg').textContent=d.approved
+   ? '' : 'This template is not approved for send yet.';
+  sendPreview();
+ }).withFailureHandler(failTop)
+  .apiTemplateForEdit(val('brand'),val('key'));}
+function sendNow(){
+ var btn=document.getElementById('sendBtn');
+ btn.disabled=true;
+ document.getElementById('msg').textContent='Sending…';
+ if(!sendToken)sendToken=(sendLead&&
+   sendLead['Customer Number']||'')+'|'+val('key')+'|'+
+   Date.now();
+ google.script.run.withSuccessHandler(function(r){
+  document.getElementById('msg').textContent=r.ok
+   ? '✓ Sent to '+r.to+' from '+r.from+'.'
+   : '⚠ '+(r.message||'Not sent.');
+  btn.disabled=!!r.ok;
+  if(!r.ok&&!r.duplicate)sendToken='';
+ }).withFailureHandler(function(e){
+  btn.disabled=false;sendToken='';fail(e);
+ }).apiSendEmail(val('brand'),val('key'),sendLead||{},
+   sendToken,sendOpts());}
 function colourHex(){
  document.getElementById('brandColorHex').textContent=
   'Selected: '+val('brandColor')+
@@ -621,6 +749,7 @@ function gridHalf(half,side){
   'overflow-wrap:break-word;word-wrap:break-word;">'+
   richPreview(half.content)+'</td>';}
 function gridPreview(){
+ if(MODE==='send'){queueSendPreview();return;}
  if(view!=='create')return;
  colourHex();updateWhich();
  var brand=esc(val('brandColor'));
@@ -716,16 +845,56 @@ setRows([
 document.getElementById('brand')
  .addEventListener('change',function(){
   fillTitles();updateWhich();
-  if(view==='edit')loadEdit();else gridPreview();});
+  if(MODE==='send')loadSendTemplate();
+  else if(view==='edit')loadEdit();else gridPreview();});
 document.getElementById('key')
- .addEventListener('change',loadEdit);
-setLoading(true,'Loading your brands and templates…');
-google.script.run.withSuccessHandler(function(st){
- state=st;
- setLoading(false);
- fillSelect('brand',st.brands,st.brand||st.brands[0]||'');
- fillTitles(st.selectedKey);
- loadEdit();
-}).withFailureHandler(failTop)
- .apiTemplateDesignerState();
+ .addEventListener('change',function(){
+  if(MODE==='send')loadSendTemplate();else loadEdit();});
+['sendSubject','sendAdded','sendImage','sendEdited']
+ .forEach(function(id){
+  document.getElementById(id)
+   .addEventListener('input',queueSendPreview);});
+document.getElementById('sendCta')
+ .addEventListener('change',queueSendPreview);
+if(MODE==='send'){
+ // Send mode (Luke, Dec 25): same wide designer editor,
+ // preview-only on open — no editable fields visible.
+ // "I want to edit this" reveals the fields above the
+ // preview; toggling off returns to preview-only with
+ // edits retained. Send stays sticky at the bottom.
+ document.getElementById('pageTitle').textContent='Send email';
+ document.querySelector('#which .hint').textContent=
+  'Approved templates only. Edits here apply to this send '+
+  'only — the saved template never changes.';
+ document.querySelector('.ex').style.display='none';
+ document.getElementById('tabEdit').style.display='none';
+ document.getElementById('tabCreate').style.display='none';
+ document.getElementById('editView').style.display='none';
+ document.getElementById('createView').style.display='none';
+ document.getElementById('sendEditToggle').style.display='block';
+ document.getElementById('sendBar').style.display='flex';
+ document.querySelectorAll('.designOnly').forEach(
+  function(el){el.style.display='none';});
+ setLoading(true,'Loading your email…');
+ google.script.run.withSuccessHandler(function(st){
+  state=st;sendLead=st.lead;
+  setLoading(false);
+  fillSelect('brand',st.brands,st.brand||st.brands[0]||'');
+  fillTitles(st.selectedKey);
+  document.getElementById('sendSubject').value=st.subject||'';
+  sendLayoutLoaded=!!st.layout;
+  if(st.layout)applyLayout(st.layout,st.selectedKey);
+  loadSendTemplate();
+ }).withFailureHandler(failTop).apiSendEditorState();
+}else{
+ setLoading(true,'Loading your brands and templates…');
+ google.script.run.withSuccessHandler(function(st){
+  state=st;
+  setLoading(false);
+  fillSelect('brand',st.brands,st.brand||st.brands[0]||'');
+  fillTitles(st.selectedKey);
+  loadEdit();
+ }).withFailureHandler(failTop)
+  .apiTemplateDesignerState();
+}
 </script></body></html>

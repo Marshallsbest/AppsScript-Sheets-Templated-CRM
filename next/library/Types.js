@@ -543,6 +543,7 @@
  * @property {string} [subject] subject override
  * @property {string} [imageUrl] image inserted after the header for this send
  * @property {string} [ctaTitle] saved call to action to render above the footer, 'None' for no button
+ * @property {TemplateLayout} [layout] designer layout edited for this send only; body rebuilt from it, template file untouched (Luke, Dec 25)
  */
 /**
  * A prepared per-brand template email, placeholders filled,
@@ -590,13 +591,31 @@
  * @property {Object.<string, string[]>} ctasByBrand call-to-action titles per brand (expandable)
  */
 /**
- * Dashboard Info to be sent selection, polled by the calling
- * sidebar so picking a template opens the sidebar email editor
- * loaded with it (a trigger cannot open a dialogue).
+ * Dashboard Info to be sent selection (template, brand,
+ * customer) — read when Send email opens the wide designer
+ * editor preloaded (a trigger cannot open a dialogue).
  * @typedef {Object} InfoSelection
  * @property {string} info selected template title, '' when none
  * @property {string} brand loaded lead's brand, '' when none
  * @property {string} customerNumber loaded lead's customer number
+ */
+/**
+ * Send email opening state: the SAME wide designer editor as
+ * template building, loaded with the dashboard Info to be sent
+ * template (approved only) and the queued lead, Send button at
+ * the bottom; edits apply to this send only (Luke, Dec 25).
+ * @typedef {Object} SendEditorState
+ * @property {string[]} brands owner brands
+ * @property {string} brand loaded lead's brand, selected on open
+ * @property {Object.<string, string[]>} templatesByBrand approved template titles per brand
+ * @property {string[]} templateKeys approved template titles across brands
+ * @property {Object.<string, string[]>} ctasByBrand call-to-action titles per brand
+ * @property {LeadRecord|null} lead first queued lead, or null
+ * @property {string} selectedKey approved template selected on open
+ * @property {string} subject raw template subject (placeholders unfilled)
+ * @property {boolean} approved Approved stamp of the selected template
+ * @property {boolean} hasTemplate a template file is linked
+ * @property {TemplateLayout|null} layout saved layout grid, null for legacy templates
  */
 /**
  * Lightweight Templates designer opening state (one Settings read).

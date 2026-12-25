@@ -2301,7 +2301,7 @@ function _stripFooterTail_(text, footerText) {
  * @param {string} brand  brand name (follows the lead)
  * @param {string} key  template key
  * @param {LeadRecord} lead  lead record keyed by CRM field
- * @param {EmailOptions} [opts]  dialogue adjustments for this send only: { editedText, addedText, subject, imageUrl, ctaTitle } — editedText replaces the template body text (below the header), addedText is inserted after the header image/intro header, subject overrides the template subject, ctaTitle picks a saved call to action for the brand ('None' for no button). The stored template is never changed; designing/saving lives in the Build or edit email templates designers (Luke, Dec 24).
+ * @param {EmailOptions} [opts]  dialogue adjustments for this send only: { editedText, addedText, subject, imageUrl, ctaTitle, layout } — layout rebuilds the body from the designer grid edited for this send — editedText replaces the template body text (below the header), addedText is inserted after the header image/intro header, subject overrides the template subject, ctaTitle picks a saved call to action for the brand ('None' for no button). The stored template is never changed; designing/saving lives in the Build or edit email templates designers (Luke, Dec 24).
  * @returns {PreparedEmail} { to, from, subject, htmlBody, textBody, editableText, brand, key }
  */
 function prepareEmail(spreadsheetId, brand, key, lead, opts) {
@@ -2313,7 +2313,12 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
   var values = _placeholderValues_(spreadsheetId, brand, lead,
     settings);
   var body = '';
-  if (row.link) {
+  if (opts.layout) {
+    // Send-time designer edits (Luke, Dec 25): rebuild the
+    // body from the edited layout grid for this send only;
+    // the saved template file is never touched.
+    body = buildTemplateHtml(brand, key, opts.layout);
+  } else if (row.link) {
     var fileId = (row.link.match(/\/file\/d\/([-\w]+)/) || [])[1] ||
       _idFromUrl_(row.link) ||
       (row.link.match(/[-\w]{25,}/) || [])[0] ||
@@ -2629,6 +2634,37 @@ function getEmailDialogueState(spreadsheetId) {
   };
 }
 /**
+ * @function getSendEditorState
+ * @description Opening state for Send email, which opens the SAME wide designer editor as template building (Luke, Dec 25 — the sidebar is too narrow for the two content halves): approved template titles per brand, call to actions, the first queued lead, the dashboard Info to be sent pick (approved only, brand follows the lead), and that template's raw subject + saved layout grid so the editor loads exactly as designed. Edits in the editor apply to this send only; nothing saves back.
+ * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
+ * @returns {SendEditorState} send editor opening state
+ */
+function getSendEditorState(spreadsheetId) {
+  var base = getEmailDialogueState(spreadsheetId);
+  var lead = base.lead;
+  var brand = lead && _norm_(lead['Brand'])
+    ? _norm_(lead['Brand']) : (base.brands[0] || '');
+  var approved = base.templatesByBrand[brand] || [];
+  var selectedKey = approved.indexOf(base.selectedKey) >= 0
+    ? base.selectedKey : (approved[0] || '');
+  var edit = selectedKey
+    ? getTemplateForEdit(spreadsheetId, brand, selectedKey)
+    : null;
+  return {
+    brands: base.brands,
+    brand: brand,
+    templatesByBrand: base.templatesByBrand,
+    templateKeys: base.templateKeys,
+    ctasByBrand: base.ctasByBrand,
+    lead: lead,
+    selectedKey: selectedKey,
+    subject: edit ? edit.subject : '',
+    approved: edit ? !!edit.approved : false,
+    hasTemplate: edit ? !!edit.hasTemplate : false,
+    layout: edit ? edit.layout : null
+  };
+}
+/**
  * @function senderForBrand
  * @description Sender address for a brand: the SENDER_<BRAND> setting when it matches a verified Gmail Send-mail-as alias, otherwise the account address.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
@@ -2814,7 +2850,7 @@ function _ensureInfoDropdown_(ss) {
 
 /**
  * @function getInfoSelection
- * @description Lightweight poll for the calling sidebar: the dashboard Info to be sent selection plus the loaded lead's brand and customer number, read from the form value cells only. The sidebar watches this so picking a template on the dashboard opens the sidebar email editor loaded with it — a trigger cannot open a dialogue (Luke, Dec 25).
+ * @description Dashboard Info to be sent selection plus the loaded lead's brand and customer number, read from the form value cells only — Send email opens the wide designer editor preloaded with this pick (a trigger cannot open a dialogue; Luke, Dec 25).
  * @param {string} spreadsheetId  ID of the working spreadsheet (from the bound wrapper)
  * @returns {InfoSelection} { info, brand, customerNumber }
  */

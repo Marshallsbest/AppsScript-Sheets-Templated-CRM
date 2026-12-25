@@ -441,12 +441,13 @@ automatically, never picked by hand. The title names the purpose,
 not the brand and not the file.
 
 **Send email** — The adjusting-and-sending workflow (CRM Menu →
-Send email…): the pre-designed template loads, everything is
-adjustable on the fly for that send (template, subject, message,
-email text, call to action, extra image), the footer is already
-attached, one preview, and adjustments are temporary — never saved
-back. It is not where templates are built; that is the designers.
-(Luke, Dec 24, 2026.)
+Send email…): the same wide designer editor as template
+building, preloaded with the Info to be sent template and queued
+lead, opening preview-only with a sticky Send button at the
+bottom; "I want to edit this" reveals the fields above the
+preview. Adjustments are temporary — never saved back. It is
+not where templates are built; that is the designers.
+(Luke, Dec 24–25, 2026.)
 
 **Build or edit email templates** — The menu submenu holding the
 three designers — Templates…, Footers…, Call to actions… — where

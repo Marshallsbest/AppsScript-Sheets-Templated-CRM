@@ -54,10 +54,11 @@ page per brand in the settings list.
   Info to be sent template); choosing a brand/template reloads
   it immediately, a missing template file prompts creating the
   starter file, an image address can be added per send, and
-  selecting Info to be sent on the dashboard opens the
-  calling sidebar's email editor loaded with that template
-  and lead (the sidebar polls the cell; a trigger cannot
-  open a dialogue). Info to be sent offers only the loaded
+  Send email opens the same wide designer editor as
+  template building, preloaded with the dashboard Info to
+  be sent template and queued lead (a trigger cannot open
+  a dialogue, so the menu summons it; the sidebar is too
+  narrow for the email's two halves and stays calling-only). Info to be sent offers only the loaded
   lead brand's approved templates: Settings K2 holds a
   QUERY over Template Links W:AA (brand = dashboard Brand
   cell, Approved = TRUE) spilling titles down column K,
@@ -287,16 +288,19 @@ name (the editor rejects it) — hence the `_Script` suffixes.
   account address. Duplicate sends are blocked by a send
   token.
 - **Send email** (working spreadsheet: CRM Menu → Send
-  email…; designing and sending are separate workflows, Luke
-  Dec 24): the pre-designed template loads with a Template in
-  use banner (brand follows the lead) and one preview;
-  everything is adjustable on the fly for this send — template
-  (dropdown fed by saved titles for the brand, expandable),
-  subject, your message under the header, email text, call to
-  action (dropdown fed by the brand's saved call to actions,
-  plus None), extra image — and the footer is already
-  attached. Adjustments are temporary and never saved; there
-  is no Save button and no layout grid while sending.
+  email…; Luke Dec 25): the SAME wide designer editor as
+  creating a template, preloaded with the dashboard Info to
+  be sent template (approved only, brand follows the lead)
+  and the queued lead. It opens preview-only — no editable
+  fields visible, exactly as the recipient sees it — with
+  the Send button sticky at the bottom beside the recipient.
+  "I want to edit this" reveals the editing fields above the
+  preview (WYSIWYG text halves, added line, image swap,
+  subject, call to action); toggling off returns to
+  preview-only with edits retained. Adjustments apply to
+  this send only and never save back; the footer is already
+  attached. The old narrow send dialogue and sidebar email
+  preview are retired.
 - **Build or edit email templates** submenu — the designers:
   *Templates…* creates a template from the section layout
   grid (its title joins the Send email dropdown for the

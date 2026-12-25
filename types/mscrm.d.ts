@@ -63,4 +63,5 @@ declare const MSCRM: {
   getTemplateForEdit: typeof getTemplateForEdit;
   templateTitlesFor: typeof templateTitlesFor;
   getInfoSelection: typeof getInfoSelection;
+  getSendEditorState: typeof getSendEditorState;
 };

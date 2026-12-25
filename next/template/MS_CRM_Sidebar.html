@@ -10,7 +10,6 @@ input,select,textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:
 button{border:0;border-radius:8px;padding:11px 20px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;background:#4a5568;color:#fff;margin:14px 8px 0 0}
 button.ghost{background:#fff;border:1.5px solid #c9c4bb;color:#1c1b1f}
 #msg{margin-top:12px;font-size:13px;white-space:pre-wrap}
-#preview{border:1.5px solid #ddd6ca;border-radius:10px;padding:12px;margin-top:12px;display:none}
 </style></head><body>
 <h2>MS CRM — Calling</h2>
 <div class="sub">Pick a lead from the Action Dashboard, make the call, save the outcome. Follow-ups book themselves inside your working hours.</div>
@@ -22,25 +21,20 @@ button.ghost{background:#fff;border:1.5px solid #c9c4bb;color:#1c1b1f}
 <label>Info to send</label><select id="info"></select>
 <label>Call notes</label><textarea id="notes" rows="4"></textarea>
 <button onclick="save()">Save outcome</button>
-<label>Email template (brand follows the lead)</label>
-<select id="templateKey"></select>
-<label>Call to action</label>
-<select id="ctaTitle"></select>
-<button class="ghost" onclick="prepare()">Preview email</button>
-<button class="ghost" onclick="send()">Send email</button>
-<div id="preview"></div>
+<p class="meta">Email opens in the wide editor: pick Info to
+be sent on the Action Dashboard, then CRM Menu → Send
+email… — preview first, "I want to edit this" to customise,
+Send at the bottom. (The sidebar is too narrow for the
+email's two halves.)</p>
 </div>
 <div id="msg"></div>
 <script>
-var Q=null, current=null, lastInfo='', infoPolling=false;
+var Q=null, current=null;
 function fill(id,vals){var s=document.getElementById(id);s.innerHTML='';
  vals.forEach(function(v){var o=document.createElement('option');o.textContent=v;s.appendChild(o);});}
 google.script.run.withSuccessHandler(function(q){
  Q=q; fill('status',q.lists.status); fill('newStatus',q.lists.newStatus);
  fill('followUp',q.lists.followUp); fill('info',[''].concat(q.lists.info));
- fill('templateKey',q.templateKeys);
- startInfoPoll();
- fill('ctaTitle',['None']);
  var box=document.getElementById('queue');
  if(!q.items.length){box.textContent='Queue is empty. Tick a lead on a brand page and it lands here.';return;}
  box.innerHTML='';
@@ -61,39 +55,10 @@ function selectLead(it,card){
   c.classList.remove('sel')});
  if(card)card.classList.add('sel');
  document.getElementById('form').style.display='block';
- // Template lists follow the lead's brand, approved only.
+ // Info list follows the lead's brand, approved only.
  var titles=(Q.templatesByBrand&&
    Q.templatesByBrand[it['Brand']])||Q.templateKeys||[];
- fill('templateKey',titles);
- fill('info',[''].concat(titles));
- var ctas=(Q.ctasByBrand&&Q.ctasByBrand[it['Brand']])||[];
- fill('ctaTitle',['None'].concat(ctas));}
-function startInfoPoll(){
- if(infoPolling)return; infoPolling=true;
- // Watch the dashboard Info to be sent cell (Luke, Dec 25):
- // picking a template there opens this sidebar's email
- // editor loaded with that template and lead — no menu
- // click, no toast instruction.
- setInterval(function(){
-  google.script.run.withSuccessHandler(function(sel){
-   if(!sel||!sel.info||sel.info===lastInfo)return;
-   lastInfo=sel.info;
-   if(!Q||!Q.items||!Q.items.length)return;
-   var it=null;
-   Q.items.forEach(function(x){
-    if(sel.customerNumber&&
-       x['Customer Number']===sel.customerNumber)it=x;});
-   if(!it)it=Q.items[0];
-   selectLead(it,null);
-   var tk=document.getElementById('templateKey');
-   for(var i=0;i<tk.options.length;i++){
-    if(tk.options[i].value===sel.info)tk.selectedIndex=i;}
-   document.getElementById('info').value=sel.info;
-   document.getElementById('msg').textContent=
-    sel.info+' selected — email editor loaded below.';
-   prepare();
-  }).withFailureHandler(function(){}).apiInfoSelection();
- },1500);}
+ fill('info',[''].concat(titles));}
 function record(){var r=Object.assign({},current);
  r['Status']=document.getElementById('status').value;
  r['New Status']=document.getElementById('newStatus').value;
@@ -108,30 +73,5 @@ function save(){
  }).apiSaveOutcome({record:record(),
    notes:document.getElementById('notes').value,
    dashboardRow:current.dashboardRow});
-}
-document.getElementById('templateKey')
- .addEventListener('change',function(){if(current)prepare();});
-function prepare(){
- google.script.run.withSuccessHandler(function(d){
-  var p=document.getElementById('preview');p.style.display='block';
-  p.innerHTML='<b>To:</b> '+d.to+'<br><b>From:</b> '+d.from+
-   '<br><b>Subject:</b> '+d.subject+'<hr>'+d.htmlBody;
- }).withFailureHandler(function(e){
-  document.getElementById('msg').textContent=(e&&e.message?e.message:JSON.stringify(e));
- }).apiPrepareEmail(current['Brand'],
-   document.getElementById('templateKey').value,current,
-   {ctaTitle:document.getElementById('ctaTitle').value});
-}
-function send(){
- var token=current['Customer Number']+'|'+
-   document.getElementById('templateKey').value+'|'+Date.now();
- google.script.run.withSuccessHandler(function(r){
-  document.getElementById('msg').textContent=r.ok?
-   'Sent to '+r.to+' from '+r.from:r.message;
- }).withFailureHandler(function(e){
-  document.getElementById('msg').textContent=(e&&e.message?e.message:JSON.stringify(e));
- }).apiSendEmail(current['Brand'],
-   document.getElementById('templateKey').value,current,token,
-   {ctaTitle:document.getElementById('ctaTitle').value});
 }
 </script></body></html>

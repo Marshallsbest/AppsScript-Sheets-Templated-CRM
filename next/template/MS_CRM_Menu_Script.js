@@ -575,11 +575,12 @@ function _dialog_(file, title, width, height, vars) {
 function openSetup() { _dialog_('SetupDialogue', 'Set up MS-CRM', 560, 640); }
 /**
  * @function openEmailDialogue
- * @description Menu opener: Send email dialogue — the pre-designed template loads and everything is adjustable on the fly for this send (template, subject, message, email text, call to action, extra image; footer already attached), one preview, temporary adjustments only, nothing saved. Building/editing templates, footer and call to actions lives in the Build or edit email templates submenu (Luke, Dec 24).
+ * @description Menu opener: Send email opens the SAME wide designer editor as template building (Luke, Dec 25 — the sidebar is too narrow for the two content halves), preloaded with the dashboard Info to be sent template (approved only) and the queued lead, Send button sticky at the bottom with the recipient shown. Everything is adjustable for this send only (WYSIWYG text, added line, image, subject, call to action; footer already attached); nothing saves back to the template.
  * @returns {void}
  */
 function openEmailDialogue() {
-  _dialog_('EmailDialogue', 'Send email', 920, 720);
+  _dialog_('TemplateDesigner', 'Send email', 920, 760,
+    { mode: 'send' });
 }
 /**
  * @function openAddFeeder
@@ -1057,7 +1058,7 @@ function apiSaveTemplateEdits(brand, key, subject, editedText,
 }
 /**
  * @function apiInfoSelection
- * @description Sidebar poll pass-through: dashboard Info to be sent selection + loaded brand/customer, so the sidebar opens its email editor when a template is picked on the dashboard.
+ * @description Pass-through: dashboard Info to be sent selection + loaded brand/customer, read when Send email preloads the wide designer editor.
  * @returns {InfoSelection} library getInfoSelection result
  */
 function apiInfoSelection() {
@@ -1070,6 +1071,14 @@ function apiInfoSelection() {
  */
 function apiEmailDialogueState() {
   return MSCRM.getEmailDialogueState(_ssId_());
+}
+/**
+ * @function apiSendEditorState
+ * @description Dialogue pass-through: Send email opening state — approved titles, queued lead, dashboard Info pick, raw subject and saved layout for the wide designer editor.
+ * @returns {SendEditorState} library getSendEditorState result
+ */
+function apiSendEditorState() {
+  return MSCRM.getSendEditorState(_ssId_());
 }
 /**
  * @function apiTemplateDesignerState
@@ -1219,7 +1228,8 @@ function menuLogCallTime() {
  * @returns {void}
  */
 function menuTemplates() {
-  _dialog_('TemplateDesigner', 'Build or edit email templates — Templates', 920, 760);
+  _dialog_('TemplateDesigner', 'Build or edit email templates — Templates', 920, 760,
+    { mode: 'design' });
 }
 /**
  * @function menuCallToActions
