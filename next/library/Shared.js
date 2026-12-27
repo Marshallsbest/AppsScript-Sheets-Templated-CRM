@@ -101,12 +101,15 @@ function _ensureHeaders_(sheet, names) {
  * @function _rows_
  * @description Reads every data row (from row 2) of a sheet as a 2-D values array.
  * @param {GoogleAppsScript.Spreadsheet.Sheet} sheet  the sheet to read
+ * @param {number} [maxCols]  optional column cap (narrow reads)
  * @returns {SheetRow[]} row values, empty when the sheet has no data rows
  */
-function _rows_(sheet) {
+function _rows_(sheet, maxCols) {
   if (!sheet || sheet.getLastRow() < 2) return [];
+  var cols = Math.max(sheet.getLastColumn(), 1);
+  if (maxCols) cols = Math.min(cols, maxCols);
   return sheet.getRange(2, 1, sheet.getLastRow() - 1,
-    Math.max(sheet.getLastColumn(), 1)).getValues();
+    cols).getValues();
 }
 /**
  * @function _idFromUrl_
@@ -152,13 +155,23 @@ var LIST_START_COL = 5; // E
  */
 function ensureSettings(ss) {
   var sh = _ensureSheet_(ss, SETTINGS_SHEET);
-  if (_norm_(sh.getRange('A1').getValue()) !== 'Setting') {
+  // One header-row read for every table check below (was ~15
+  // single-cell getValue calls; behaviour identical).
+  var headerRow = sh.getRange(1, 1, 1,
+    Math.max(sh.getMaxColumns(), 41)).getValues()[0];
+  /**
+   * @param {number} col  1-based column
+   * @returns {string} normalised header text
+   */
+  var hdr = function (col) { return _norm_(headerRow[col - 1]); };
+  if (hdr(1) !== 'Setting') {
     sh.getRange(1, 1, 1, 3).setValues([['Setting', 'Value', 'Copy?']])
       .setFontWeight('bold');
   }
   /** @type {Object.<string, number>} */
   var existing = {};
-  _rows_(sh).forEach(function (r, i) {
+  var settingRows = _rows_(sh, 2);
+  settingRows.forEach(function (r, i) {
     if (_norm_(r[0])) existing[_norm_(r[0])] = i + 2;
   });
   var nextRow = Math.max(sh.getLastRow(), 1) + 1;
@@ -174,19 +187,19 @@ function ensureSettings(ss) {
   var listNames = Object.keys(SEED_LISTS);
   listNames.forEach(function (name, i) {
     var col = LIST_START_COL + i;
-    if (_norm_(sh.getRange(1, col).getValue()) === name) return;
+    if (hdr(col) === name) return;
     sh.getRange(1, col).setValue(name).setFontWeight('bold');
     var vals = SEED_LISTS[name].map(function (v) { return [v]; });
     if (vals.length) sh.getRange(2, col, vals.length, 1).setValues(vals);
   });
   // Working hours N:R (col 14), call length T:U (col 20).
-  if (_norm_(sh.getRange(1, 14).getValue()) !== 'Day') {
+  if (hdr(14) !== 'Day') {
     sh.getRange(1, 14, 1, 5).setValues([['Day', 'Start of Day',
       'Lunch Start', 'Lunch Stop', 'End of Day']]).setFontWeight('bold');
     sh.getRange(2, 14, WORKING_HOURS_DEFAULTS.length, 5)
       .setValues(WORKING_HOURS_DEFAULTS);
   }
-  if (_norm_(sh.getRange(1, 20).getValue()) !== 'Call time') {
+  if (hdr(20) !== 'Call time') {
     sh.getRange(1, 20, 1, 2).setValues([['Call time', 'Reserved']])
       .setFontWeight('bold');
     sh.getRange(2, 20, CALL_LENGTH_DEFAULTS.length, 2)
@@ -198,12 +211,12 @@ function ensureSettings(ss) {
   // Subject | Approved (AA, Luke Dec 25 — the ready-to-go
   // stamp; only approved templates are offered or sent).
   // Feeder URLs AB:AC (col 28).
-  if (_norm_(sh.getRange(1, 23).getValue()) !== 'Brand') {
+  if (hdr(23) !== 'Brand') {
     sh.getRange(1, 23, 1, 5)
       .setValues([['Brand', 'Key', 'Link', 'Subject',
         'Approved']])
       .setFontWeight('bold');
-  } else if (_norm_(sh.getRange(1, 27).getValue()) !==
+  } else if (hdr(27) !==
       'Approved') {
     sh.getRange(1, 27).setValue('Approved')
       .setFontWeight('bold');
@@ -213,21 +226,21 @@ function ensureSettings(ss) {
   // Dashboard form. Seeded once; edits win.
   var roleRow = existing['SHEET_ROLE'];
   var sheetRole = roleRow
-    ? _norm_(sh.getRange(roleRow, 2).getValue()).toLowerCase()
+    ? _norm_((settingRows[roleRow - 2] || [])[1]).toLowerCase()
     : '';
   if (sheetRole === 'working' && sh.getMaxColumns() < 32) {
     sh.insertColumnsAfter(sh.getMaxColumns(),
       32 - sh.getMaxColumns());
   }
   if (sheetRole === 'working' &&
-      _norm_(sh.getRange(1, 30).getValue()) !== 'Dashboard Headers') {
+      hdr(30) !== 'Dashboard Headers') {
     sh.getRange(1, 30, 1, 3).setValues(
       [['Dashboard Headers', 'Location', 'Field Position']])
       .setFontWeight('bold');
     sh.getRange(2, 30, DASHBOARD_HEADER_LOCATION.length, 3)
       .setValues(DASHBOARD_HEADER_LOCATION);
   }
-  if (_norm_(sh.getRange(1, 28).getValue()) !== 'Feeder Brand') {
+  if (hdr(28) !== 'Feeder Brand') {
     sh.getRange(1, 28, 1, 2)
       .setValues([['Feeder Brand', 'Feeder URL']]).setFontWeight('bold');
   }
@@ -238,7 +251,7 @@ function ensureSettings(ss) {
     sh.insertColumnsAfter(sh.getMaxColumns(),
       35 - sh.getMaxColumns());
   }
-  if (_norm_(sh.getRange(1, 34).getValue()) !== 'Excluded Brand') {
+  if (hdr(34) !== 'Excluded Brand') {
     sh.getRange(1, 34, 1, 2)
       .setValues([['Excluded Brand', 'Excluded Industry']])
       .setFontWeight('bold');
@@ -252,7 +265,7 @@ function ensureSettings(ss) {
     sh.insertColumnsAfter(sh.getMaxColumns(),
       41 - sh.getMaxColumns());
   }
-  if (_norm_(sh.getRange(1, 37).getValue()) !== 'CTA Brand') {
+  if (hdr(37) !== 'CTA Brand') {
     sh.getRange(1, 37, 1, 5)
       .setValues([['CTA Brand', 'CTA Title', 'Button Text',
         'Link', 'Colour']]).setFontWeight('bold');
@@ -275,7 +288,7 @@ function getSettings(spreadsheetId) {
   /** @type {SettingsMap} */
   var out = {};
   if (!sh) return out;
-  _rows_(sh).forEach(function (r) {
+  _rows_(sh, 2).forEach(function (r) {
     if (_norm_(r[0])) out[_norm_(r[0])] = _norm_(r[1]);
   });
   return out;
@@ -301,7 +314,7 @@ function getSetting(spreadsheetId, key) {
 function setSetting(spreadsheetId, key, value) {
   var ss = _ss_(spreadsheetId);
   var sh = _sheet_(ss, SETTINGS_SHEET) || ensureSettings(ss);
-  var rows = _rows_(sh);
+  var rows = _rows_(sh, 2);
   for (var i = 0; i < rows.length; i++) {
     if (_norm_(rows[i][0]) === key) {
       sh.getRange(i + 2, 2).setValue(value);
@@ -1323,10 +1336,11 @@ function ensureWelcomeSheet(spreadsheetId, visible, activate) {
        '(Templates\u2026, Footers\u2026, Call to actions\u2026) ' +
        '\u2014 titles you create there join the Send email ' +
        'dropdowns. Picking Info to be sent on the dashboard ' +
-       'opens the editor preview-only; if it does not pop ' +
-       'up, right-click the Open email editor button on the ' +
-       'dashboard once, Assign script, openEmailDialogue, ' +
-       'then click it after picking.'],
+       'opens the editor preview-only (CRM Menu \u2192 Send ' +
+       'email\u2026 always opens it too). The editor is the ' +
+       'regular template editor: Save template and send keeps ' +
+       'your edits in the template, Send without saving ' +
+       'applies them to that send only.'],
       ['Where are my settings? The Settings sheet: brands, ' +
        'working hours, call length, dropdown lists, template ' +
        'links and exclusions — checkboxes and dropdowns, ' +

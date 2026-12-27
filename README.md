@@ -475,4 +475,4 @@ under a separator, verified by readback) and Sheet1 deleted. Getting Started was
 the rename happens in place so content and Settings-guide
 links survive.
 
-- Info to be sent pick opens the send editor preview-only (onEdit attempt, LAST_EDITOR_OPEN_RESULT diagnostic, dashboard Open email editor button fallback — assign script `openEmailDialogue` once).
+- Info to be sent pick opens the send editor preview-only (onEdit attempt, LAST_EDITOR_OPEN_RESULT diagnostic; CRM Menu → Send email… always opens it — no dashboard button, removed Dec 27). Send editor is the regular template editor identical (main header image, title, content rows, CTA, footer, colours); bottom buttons Save template and send (saves back, Approved stamp preserved) and Send without saving.

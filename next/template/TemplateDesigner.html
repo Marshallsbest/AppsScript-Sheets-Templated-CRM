@@ -106,7 +106,7 @@ follows the grid while you build.</p>
  style="width:auto"> Brand-colour lines between sections</label>
 <p><b>Section 1</b></p>
 <label><input type="checkbox" id="heroEnabled" checked
- style="width:auto"> Hero banner image</label>
+ style="width:auto"> Main header image (hero banner)</label>
 <input id="heroImage" placeholder="Hero image URL or Google Drive file link (blank = placeholder)">
 <label><input type="checkbox" id="titleEnabled" checked
  style="width:auto"> Custom title text below the hero</label>
@@ -202,11 +202,15 @@ this lead's brand — pick one and it loads straight away)</span></label>
 <div id="sendEditToggle" style="display:none;margin:14px 0">
 <button class="ghost" id="editToggleBtn"
  onclick="toggleSendEdit()">I want to edit this</button>
-<span class="hint">Preview only until you ask — edits apply
-to this send only, the template never changes.</span></div>
+<span class="hint">Preview only until you ask. Editing opens
+the regular template editor, exactly as in Templates… — then
+Save template and send keeps your edits, or Send without
+saving applies them to this send only.</span></div>
 <div id="sendFields" style="display:none">
-<label>Subject <span class="hint">(this send only)</span></label>
+<label>Subject</label>
 <input id="sendSubject">
+</div>
+<div id="sendExtras" style="display:none">
 <label>Add a line after the header
 <span class="hint">(optional, this send only)</span></label>
 <textarea id="sendAdded" rows="2"></textarea>
@@ -226,13 +230,16 @@ to this send only, the template never changes.</span></div>
 </div>
 <div id="msg"></div>
 <div id="sendBar"><span class="to" id="sendTo"></span>
-<button class="primary" id="sendBtn" onclick="sendNow()">
-Send email</button></div>
+<span style="display:flex;gap:10px;flex-wrap:wrap">
+<button class="ghost" id="sendNoSaveBtn"
+ onclick="sendNow(false)">Send without saving</button>
+<button class="primary" id="sendBtn" onclick="sendNow(true)">
+Save template and send</button></span></div>
 <script>
 var MODE='<?= mode ?>';
 var state=null, view='edit', previewTimer=null;
 var sendLead=null, sendEditing=false, sendLayoutLoaded=false;
-var sendBaselineText='', sendToken='';
+var sendBaselineText='', sendToken='', sendBaselineLayout='';
 var baselineSubject='', baselineText='', baselineApproved=false;
 var saveArmed=false, saveArmTimer=null;
 function val(id){return document.getElementById(id).value;}
@@ -644,11 +651,22 @@ function collectLayout(){
   ctaText:val('ctaText'),ctaLink:val('ctaLink'),
   footerType:val('footerType'),footerImage:val('footerImage'),
   footerText:val('footerText')};}
+function gridChanged(){
+ return JSON.stringify(collectLayout())!==sendBaselineLayout;}
+function setSendDisabled(disabled){
+ document.getElementById('sendBtn').disabled=disabled;
+ document.getElementById('sendNoSaveBtn').disabled=disabled;}
 function sendOpts(){
  var opts={subject:val('sendSubject'),
   addedText:val('sendAdded'),imageUrl:val('sendImage'),
   ctaTitle:val('sendCta')};
- if(sendLayoutLoaded)opts.layout=collectLayout();
+ // The regular editor grid is always present in send mode
+ // (Luke, Dec 27 — identical editor, main header image
+ // included). A saved-layout template sends from the grid;
+ // a legacy template only switches to the grid once the
+ // user actually changes something in it, so an untouched
+ // legacy send stays byte-for-byte the saved template.
+ if(sendLayoutLoaded||gridChanged())opts.layout=collectLayout();
  else if(val('sendEdited')!==sendBaselineText)
   opts.editedText=val('sendEdited');
  return opts;}
@@ -659,7 +677,7 @@ function sendPreview(){
    '<p>No approved template for '+esc(val('brand'))+
    ' yet. Approve one in Build or edit email templates '+
    '▸ Templates… first.</p>';
-  document.getElementById('sendBtn').disabled=true;return;}
+  setSendDisabled(true);return;}
  google.script.run.withSuccessHandler(function(d){
   document.getElementById('preview').innerHTML=
    '<b>To:</b> '+esc(d.to||'(lead has no email)')+
@@ -671,8 +689,7 @@ function sendPreview(){
   document.getElementById('sendTo').textContent=
    'To: '+(d.to||'(lead has no email)')+' — '+
    val('brand')+' — '+val('key');
-  document.getElementById('sendBtn').disabled=
-   !d.to||(d.htmlBytes>102400);
+  setSendDisabled(!d.to||(d.htmlBytes>102400));
  }).withFailureHandler(fail)
   .apiPrepareEmail(val('brand'),val('key'),sendLead||{},
    sendOpts());}
@@ -683,8 +700,14 @@ function toggleSendEdit(){
  sendEditing=!sendEditing;
  document.getElementById('sendFields').style.display=
   sendEditing?'block':'none';
+ document.getElementById('sendExtras').style.display=
+  sendEditing?'block':'none';
+ // Identical regular editor (Luke, Dec 27): the full grid —
+ // main header image, title, content rows, call to action,
+ // footer, colours — shows for every template, layout or
+ // legacy, nothing different and nothing missing.
  document.getElementById('createView').style.display=
-  sendEditing&&sendLayoutLoaded?'block':'none';
+  sendEditing?'block':'none';
  document.getElementById('editToggleBtn').textContent=
   sendEditing?'Done editing — back to preview'
              :'I want to edit this';
@@ -699,6 +722,7 @@ function resetSendEdits(){
  document.getElementById('sendAdded').value='';
  document.getElementById('sendImage').value='';
  document.getElementById('sendFields').style.display='none';
+ document.getElementById('sendExtras').style.display='none';
  document.getElementById('createView').style.display='none';
  document.getElementById('editToggleBtn').textContent=
   'I want to edit this';}
@@ -721,10 +745,16 @@ function loadSendTemplate(){
   document.getElementById('sendEdited').value=d.editableText;
   sendLayoutLoaded=!!d.layout;
   if(d.layout)applyLayout(d.layout,d.key);
-  document.getElementById('sendTextWrap').style.display=
-   sendLayoutLoaded?'none':'block';
+  else applyLayout({heroEnabled:true,heroImage:'',
+   titleEnabled:true,titleText:d.key,
+   rows:[{left:{type:'text',content:d.editableText||''},
+          right:{type:'image',content:''}}],
+   ctaEnabled:true,ctaText:'Book a call',
+   ctaLink:'[BOOKING_LINK]',footerType:'designed'},d.key);
+  sendBaselineLayout=JSON.stringify(collectLayout());
+  document.getElementById('sendTextWrap').style.display='none';
   document.getElementById('createView').style.display=
-   sendEditing&&sendLayoutLoaded?'block':'none';
+   sendEditing?'block':'none';
   var ctas=(state.ctasByBrand&&
     state.ctasByBrand[val('brand')])||[];
   fillSelect('sendCta',['None'].concat(ctas),'None');
@@ -733,23 +763,59 @@ function loadSendTemplate(){
   sendPreview();
  }).withFailureHandler(failTop)
   .apiTemplateForEdit(val('brand'),val('key'));}
-function sendNow(){
- var btn=document.getElementById('sendBtn');
- btn.disabled=true;
- document.getElementById('msg').textContent='Sending…';
+function sendNow(saveFirst){
+ setSendDisabled(true);
+ document.getElementById('msg').textContent=saveFirst
+  ? 'Saving the template, then sending…' : 'Sending…';
  if(!sendToken)sendToken=(sendLead&&
    sendLead['Customer Number']||'')+'|'+val('key')+'|'+
    Date.now();
- google.script.run.withSuccessHandler(function(r){
-  document.getElementById('msg').textContent=r.ok
-   ? '✓ Sent to '+r.to+' from '+r.from+'.'
-   : '⚠ '+(r.message||'Not sent.');
-  btn.disabled=!!r.ok;
-  if(!r.ok&&!r.duplicate)sendToken='';
- }).withFailureHandler(function(e){
-  btn.disabled=false;sendToken='';fail(e);
- }).apiSendEmail(val('brand'),val('key'),sendLead||{},
-   sendToken,sendOpts());}
+ var opts=sendOpts();
+ /**
+  * @param {string} savedNote  note prefix when saved first
+  */
+ function doSend(savedNote){
+  google.script.run.withSuccessHandler(function(r){
+   document.getElementById('msg').textContent=r.ok
+    ? '✓ '+(savedNote||'')+'Sent to '+r.to+' from '+r.from+'.'
+    : '⚠ '+(r.message||'Not sent.');
+   setSendDisabled(!!r.ok);
+   if(!r.ok&&!r.duplicate)sendToken='';
+  }).withFailureHandler(function(e){
+   setSendDisabled(false);sendToken='';fail(e);
+  }).apiSendEmail(val('brand'),val('key'),sendLead||{},
+    sendToken,opts);}
+ if(!saveFirst){doSend('');return;}
+ // Save template and send (Luke, Dec 27): edits save back
+ // into the template file/registry first, Approved stamp
+ // preserved, then the email sends from the saved template.
+ function saveFailed(message){
+  setSendDisabled(false);sendToken='';
+  document.getElementById('msg').textContent=
+   '⚠ Template not saved, nothing sent: '+message;}
+ if(sendLayoutLoaded||gridChanged()){
+  var layout=collectLayout();
+  layout.subject=val('sendSubject');
+  layout.approved=true;
+  google.script.run.withSuccessHandler(function(r){
+   if(!r.ok){saveFailed(r.message||'save refused');return;}
+   delete opts.layout;
+   sendLayoutLoaded=true;
+   sendBaselineLayout=JSON.stringify(collectLayout());
+   doSend('Template saved. ');
+  }).withFailureHandler(function(e){
+   saveFailed(e&&e.message?e.message:JSON.stringify(e));
+  }).apiCreateTemplateFromLayout(val('brand'),val('key'),layout);
+ }else{
+  google.script.run.withSuccessHandler(function(r){
+   if(!r.ok){saveFailed(r.message||'save refused');return;}
+   delete opts.editedText;
+   doSend('Template saved. ');
+  }).withFailureHandler(function(e){
+   saveFailed(e&&e.message?e.message:JSON.stringify(e));
+  }).apiSaveTemplateEdits(val('brand'),val('key'),
+   val('sendSubject'),sendBaselineText,sendLead||{},true);
+ }}
 function colourHex(){
  document.getElementById('brandColorHex').textContent=
   'Selected: '+val('brandColor')+
@@ -893,8 +959,9 @@ if(MODE==='send'){
  // edits retained. Send stays sticky at the bottom.
  document.getElementById('pageTitle').textContent='Send email';
  document.querySelector('#which .hint').textContent=
-  'Approved templates only. Edits here apply to this send '+
-  'only — the saved template never changes.';
+  'Approved templates only. This is the regular template '+
+  'editor — Save template and send keeps your edits, Send '+
+  'without saving applies them to this send only.';
  document.querySelector('.ex').style.display='none';
  document.getElementById('brand').closest('.row')
   .style.display='none';
@@ -910,6 +977,21 @@ if(MODE==='send'){
  var sendRow=document.getElementById('sendTemplateRow');
  document.getElementById('which')
   .insertAdjacentElement('afterend',sendRow);
+ // Fields above the preview, in regular-editor order:
+ // subject, then the full grid (main header image first),
+ // then the optional send additions and Drive picker.
+ var toggleRow=document.getElementById('sendEditToggle');
+ toggleRow.insertAdjacentElement('afterend',
+  document.getElementById('sendFields'));
+ document.getElementById('sendFields')
+  .insertAdjacentElement('afterend',
+   document.getElementById('createView'));
+ document.getElementById('createView')
+  .insertAdjacentElement('afterend',
+   document.getElementById('sendExtras'));
+ document.getElementById('sendExtras')
+  .insertAdjacentElement('afterend',
+   document.getElementById('picker'));
  setLoading(true,'Loading your email…');
  google.script.run.withSuccessHandler(function(st){
   state=st;sendLead=st.lead;

@@ -1153,7 +1153,22 @@ test('Send email: same wide designer editor, preview-only + edit toggle', () => 
       dir + ' selector above preview');
     assert.ok(html.includes('sendOpts') &&
       html.includes('opts.layout=collectLayout()'),
-      dir + ' edits send via layout, nothing saves back');
+      dir + ' edits send via layout');
+    // Luke, Dec 27: identical regular editor in send mode —
+    // main header image field present, full grid shown for
+    // every template on edit, two bottom buttons.
+    assert.ok(html.includes('Main header image (hero banner)') &&
+      html.includes('id="heroImage"') &&
+      html.includes("sendEditing?'block':'none'") &&
+      !html.includes('sendEditing&&sendLayoutLoaded'),
+      dir + ' identical editor, hero field, grid always on edit');
+    assert.ok(html.includes('Save template and send') &&
+      html.includes('Send without saving') &&
+      html.includes('sendNow(true)') &&
+      html.includes('sendNow(false)') &&
+      html.includes('apiCreateTemplateFromLayout') &&
+      html.includes('layout.approved=true'),
+      dir + ' save-and-send + send-without-saving buttons');
     const stub = fs.readFileSync(
       path.join(ROOT, dir, 'EmailDialogue.html'), 'utf8');
     assert.ok(stub.includes('CRM Menu → Send email') &&

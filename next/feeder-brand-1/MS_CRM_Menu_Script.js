@@ -525,7 +525,7 @@ function onEditInstallable(e) {
       // LAST_EDITOR_OPEN_RESULT user property for diagnosis;
       // if Google blocks dialogue UI from this trigger
       // context, fall back to a toast naming the menu path
-      // (and the dashboard Open email editor button).
+      // (no dashboard button — Luke removed it Dec 27).
       if (dashRes && dashRes.infoSelected) {
         try {
           openEmailDialogue();
@@ -543,9 +543,8 @@ function onEditInstallable(e) {
               new Date().toISOString() + ' blocked: ' + why);
           } catch (e3) {}
           SpreadsheetApp.getActiveSpreadsheet().toast(
-            dashRes.infoSelected + ' selected. Click the Open ' +
-            'email editor button on the dashboard, or CRM ' +
-            'Menu \u2192 Send email\u2026, for the email editor.',
+            dashRes.infoSelected + ' selected. Open CRM ' +
+            'Menu \u2192 Send email\u2026 for the email editor.',
             'MS-CRM', 10);
         }
       }

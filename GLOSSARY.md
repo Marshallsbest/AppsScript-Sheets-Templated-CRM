@@ -545,4 +545,4 @@ project. See `docs/adr/0002-never-pin-library-development-mode.md`.
 - **Email size guard**: 90KB warning / 102KB block on generated
   email HTML (Gmail clipping limit).
 
-- **Open email editor button** — dashboard button beside Info to be sent; owner assigns script `openEmailDialogue` once.
+- **Save template and send / Send without saving** — the two bottom buttons in Send email (Luke, Dec 27): the first saves editor edits back into the template (Approved stamp preserved) then sends; the second sends with edits applied to that send only. The send editor is the regular template editor, identical — no dashboard button.

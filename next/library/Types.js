@@ -416,6 +416,7 @@
  * @property {string} [brandColor] brand colour for dividers/CTA
  * @property {boolean} [dividers] brand-colour lines between sections
  * @property {boolean} [approved] Approved for send stamp to write on save (Settings AA)
+ * @property {string} [subject] subject line to save with the template (Save template and send, Luke Dec 27); absent leaves the saved subject
  */
 /**
  * One Drive image offered by the template image picker.

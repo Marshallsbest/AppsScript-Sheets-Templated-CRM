@@ -1166,6 +1166,21 @@ test('createTemplateFromLayout/_templateFile_/getTemplateImages/removeTemplateIm
       Email: 'ada@example.com' }));
   assert.equal(draft.hasTemplate, true);
   assert.match(draft.htmlBody, /Hello/);
+  // Save template and send (Luke, Dec 27): re-saving the grid
+  // writes the subject and preserves the Approved stamp.
+  lib.createTemplateFromLayout('work1', 'Brand 1',
+    'Introduction', { heroEnabled: true,
+      heroImage: 'https://x.example/hero2.jpg',
+      titleEnabled: true, titleText: 'Hello again',
+      footerType: 'text', footerColor: '#eeeeee',
+      subject: 'New subject [SALON_NAME]', approved: true });
+  const row = lib.templateRowFor('work1', 'Brand 1',
+    'Introduction');
+  assert.equal(row.subject, 'New subject [SALON_NAME]');
+  assert.equal(row.approved, true);
+  assert.deepEqual(plain(lib.getTemplateImages(
+    'work1', 'Brand 1', 'Introduction')),
+    ['https://x.example/hero2.jpg']);
 });
 
 test('_inlineDriveImages_ embeds Drive images as cid, leaves web URLs', () => {
@@ -1815,31 +1830,19 @@ test('_sanitizeRichHtml_/_richTextHtml_ email-safe inline HTML', () => {
     'no style blocks in generated email');
 });
 
-test('_ensureEditorButton_ places button once, silent on failure', () => {
+test('_removeEditorButton_ removes only the v67 button image', () => {
+  // Luke, Dec 27: giant dashboard button not needed — removed
+  // on open by alt-text title, owner's own images untouched.
   const lib = loadLibrary(createEnv());
-  const images = [];
-  const dash = {
-    getImages: () => images,
-    insertImage: (blob, col, row) => {
-      const img = {
-        col, row, title: '',
-        setWidth() { return this; },
-        setHeight() { return this; },
-        setAltTextTitle(t) { this.title = t; },
-        setAltTextDescription() {},
-        getAltTextTitle() { return this.title; },
-      };
-      images.push(img);
-      return img;
-    },
-  };
-  const cells = { 'Info to be sent': { row: 5, col: 2 } };
-  assert.equal(lib._ensureEditorButton_(dash, cells), true);
-  assert.equal(images.length, 1);
-  assert.equal(images[0].title, 'Open email editor');
-  assert.equal(lib._ensureEditorButton_(dash, cells), true);
-  assert.equal(images.length, 1, 'not duplicated');
-  assert.equal(lib._ensureEditorButton_({}, cells), false);
-  assert.equal(lib._ensureEditorButton_(
-    { getImages: () => [] }, {}), false);
+  const mk = (title) => ({ title, removed: false,
+    getAltTextTitle() { return this.title; },
+    remove() { this.removed = true; } });
+  const btn = mk('Open email editor');
+  const own = mk('Team photo');
+  const dash = { getImages: () => [btn, own] };
+  assert.equal(lib._removeEditorButton_(dash), 1);
+  assert.equal(btn.removed, true);
+  assert.equal(own.removed, false);
+  assert.equal(lib._removeEditorButton_({}), 0);
+  assert.equal(lib._removeEditorButton_(null), 0);
 });
