@@ -724,14 +724,25 @@ function apiSaveSettingsDialogue(payload) {
 }
 /**
  * @function apiOpenCallToActionsForBrand
- * @description Settings brand-card pass-through: opens the Call to actions designer preset to that brand (everything brand-specific lives on the card, Luke Dec 28).
+ * @description Settings brand-card pass-through: opens the Call to actions designer preset to that brand (everything brand-specific lives on the card, Luke Dec 28). The Settings dialogue saves itself first (validated; a refusal never reaches here), and returnTo 'settings' gives the designer a Back to Settings button that reopens Settings with the saved state (Luke, Dec 28 — jumping out must never lose unsaved work).
  * @param {string} brand  brand name
+ * @param {string} [returnTo]  'settings' when opened from Settings
  * @returns {boolean} true when opened
  */
-function apiOpenCallToActionsForBrand(brand) {
+function apiOpenCallToActionsForBrand(brand, returnTo) {
   _dialog_('CtaDesigner',
     'Build or edit email templates — Call to actions',
-    720, 700, { brand: String(brand || '') });
+    720, 700, { brand: String(brand || ''),
+      returnTo: String(returnTo || '') });
+  return true;
+}
+/**
+ * @function apiReturnToSettings
+ * @description Dialogue pass-through: reopens the Settings dialogue (saved state) from a designer opened via a Settings brand card, replacing the designer modal — dialogue chaining, the same mechanism as the setup chain.
+ * @returns {boolean} true when opened
+ */
+function apiReturnToSettings() {
+  openSettings();
   return true;
 }
 /**
@@ -1372,7 +1383,7 @@ function menuTemplates() {
  */
 function menuCallToActions() {
   _dialog_('CtaDesigner', 'Build or edit email templates — Call to actions', 720, 700,
-    { brand: '' });
+    { brand: '', returnTo: '' });
 }
 /**
  * @function menuDesignFooter

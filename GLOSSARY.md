@@ -569,3 +569,6 @@ project. See `docs/adr/0002-never-pin-library-development-mode.md`.
   historical column data untouched.
 - **Mobile stacking** — email halves (class mscrm-stack) stack
   full-width under 620px; desktop/Outlook two columns.
+- **Save before jump** — Settings auto-saves (validated) before
+  opening Call to actions from a brand card; Back to Settings
+  returns to the saved state (v73).

@@ -500,4 +500,7 @@ links survive.
   page + dashboard day to day. New Status retired: not seeded,
   not offered, existing column data untouched. Email content-row
   halves stack full-width under 620px (mobile); desktop/Outlook
-  keep two columns.
+  keep two columns. Jumping from a brand card to Call to actions
+  saves Settings first (validated; refusal stays in Settings) and
+  the designer offers Back to Settings (v73, Dec 28); Close with
+  unsaved changes asks twice.

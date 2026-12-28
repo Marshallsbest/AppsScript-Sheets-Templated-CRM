@@ -124,11 +124,11 @@ opening the Settings sheet. The system maintains these.</p>
 
 </fieldset>
 <div id="saveBar"><span class="hint" id="dirtyNote"></span>
-<span><button class="ghost" onclick="google.script.host.close()">Close</button>
+<span><button class="ghost" id="closeBtn" onclick="closeSettings()">Close</button>
 <button class="primary" id="saveBtn" onclick="save()" disabled>Save settings</button></span></div>
 <div id="msg"></div>
 <script>
-var S=null, dirty=false, pickerBrand=-1, ctaArmed=-1;
+var S=null, dirty=false, pickerBrand=-1, closeArmed=false;
 function $(id){return document.getElementById(id);}
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;')
  .replace(/</g,'&lt;').replace(/>/g,'&gt;')
@@ -138,8 +138,15 @@ function setLoading(on,text,error){
  box.className=error?'error':'';
  if(on)box.innerHTML=(error?'':'<span class="spin"></span>')+
   esc(text||'Loading…');}
-function markDirty(){dirty=true;ctaArmed=-1;
+function markDirty(){dirty=true;closeArmed=false;
+ var cb=$('closeBtn');if(cb)cb.textContent='Close';
  $('dirtyNote').textContent='Unsaved changes';}
+function closeSettings(){
+ if(dirty&&!closeArmed){closeArmed=true;
+  $('closeBtn').textContent=
+   'Unsaved changes — click again to close without saving';
+  return;}
+ google.script.host.close();}
 document.addEventListener('input',markDirty);
 function logoSrc(url){
  var m=String(url||'').match(/\/file\/d\/([-\w]+)/);
@@ -245,15 +252,37 @@ function openCtas(i){
  collectBrands();
  var brand=S.brands[i].name;
  if(!brand){$('msg').textContent=
-  'Give the brand a name and save first.';return;}
- if(dirty&&ctaArmed!==i){ctaArmed=i;
-  $('ctaBtn'+i).textContent=
-   'Unsaved changes — click again to leave without saving';
-  return;}
- google.script.run.withFailureHandler(function(e){
-  $('msg').textContent='Could not open Call to actions: '+
-   (e&&e.message?e.message:JSON.stringify(e));
- }).apiOpenCallToActionsForBrand(brand);}
+  'Give the brand a name first — Settings saves before '+
+  'Call to actions opens, so nothing is lost.';return;}
+ /* Save first, always (Luke, Dec 28): jumping to the Call to
+    actions designer replaces this dialogue, so unsaved Settings
+    changes must land before the jump. A refused save stays here
+    with the plain reason and nothing opens. */
+ $('fields').disabled=true;$('saveBtn').disabled=true;
+ setLoading(true,'Saving your settings first…');
+ google.script.run.withSuccessHandler(function(r){
+  if(!r||!r.ok){
+   setLoading(true,(r&&r.message)||
+    'Settings could not save, so Call to actions was not '+
+    'opened. Fix this and try again.',true);
+   $('fields').disabled=false;$('saveBtn').disabled=false;
+   return;}
+  dirty=false;$('dirtyNote').textContent='';
+  setLoading(true,'Settings saved — opening Call to actions…');
+  google.script.run.withFailureHandler(function(e){
+   setLoading(true,'Settings saved, but Call to actions '+
+    'could not open: '+
+    (e&&e.message?e.message:JSON.stringify(e))+
+    ' — reopen Settings… or use CRM Menu → Build or edit '+
+    'email templates → Call to actions…',true);
+   $('fields').disabled=false;$('saveBtn').disabled=false;
+  }).apiOpenCallToActionsForBrand(brand,'settings');
+ }).withFailureHandler(function(e){
+  setLoading(true,'Saving hit a problem, so Call to actions '+
+   'was not opened: '+
+   (e&&e.message?e.message:JSON.stringify(e)),true);
+  $('fields').disabled=false;$('saveBtn').disabled=false;
+ }).apiSaveSettingsDialogue(payload());}
 function collectBrands(){
  if(!S)return;
  S.brands=S.brands.map(function(b,i){

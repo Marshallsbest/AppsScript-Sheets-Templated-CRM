@@ -1542,7 +1542,7 @@ test('onEditInstallable Info pick opens send editor, records result', () => {
   }
 });
 
-test('v71 Settings menu: openSettings menuWatchTutorial apiSettingsDialogueState apiSaveSettingsDialogue apiOpenCallToActionsForBrand _themeCss_ _themedHtml_', () => {
+test('v71 Settings menu: openSettings menuWatchTutorial apiSettingsDialogueState apiSaveSettingsDialogue apiOpenCallToActionsForBrand apiReturnToSettings _themeCss_ _themedHtml_', () => {
   const { env, ctx } = setup({
     getSettingsDialogueState: { brands: [] },
     saveSettingsDialogue: { ok: true, message: 'Settings saved.' },
@@ -1554,6 +1554,12 @@ test('v71 Settings menu: openSettings menuWatchTutorial apiSettingsDialogueState
   assert.equal(ctx.apiSaveSettingsDialogue({}).ok, true);
   assert.equal(ctx.apiOpenCallToActionsForBrand('Brand 1'), true);
   assert.equal(env.dialogs.at(-1).html.file, 'CtaDesigner');
+  assert.equal(
+    ctx.apiOpenCallToActionsForBrand('Brand 1', 'settings'),
+    true);
+  assert.equal(env.dialogs.at(-1).html.file, 'CtaDesigner');
+  assert.equal(ctx.apiReturnToSettings(), true);
+  assert.equal(env.dialogs.at(-1).html.file, 'SettingsDialogue');
   // No tutorial link yet: plain alert, no dialogue.
   const before = env.dialogs.length;
   ctx.menuWatchTutorial();
@@ -1573,6 +1579,17 @@ test('v71 Settings menu: openSettings menuWatchTutorial apiSettingsDialogueState
     assert.ok(html.includes('Primary colour'), dir);
     assert.ok(html.includes('Feeder spreadsheet'), dir);
     assert.ok(!html.includes('New status'), dir);
+    // v73: Settings saves before jumping to Call to actions;
+    // a refused save stays put; Close guards unsaved changes.
+    assert.ok(html.includes('Saving your settings first'), dir);
+    assert.ok(html.includes(
+      "apiOpenCallToActionsForBrand(brand,'settings')"), dir);
+    assert.ok(!html.includes('leave without saving'), dir);
+    assert.ok(html.includes('close without saving'), dir);
+    const cta = fs.readFileSync(
+      path.join(ROOT, dir, 'CtaDesigner.html'), 'utf8');
+    assert.ok(cta.includes('Back to Settings'), dir);
+    assert.ok(cta.includes('apiReturnToSettings'), dir);
   }
   const designer = fs.readFileSync(path.join(
     ROOT, 'next/template', 'TemplateDesigner.html'), 'utf8');

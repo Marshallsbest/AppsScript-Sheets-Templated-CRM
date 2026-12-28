@@ -60,6 +60,8 @@ the footer</span></p>
 </div>
 
 <div class="btns">
+<button class="ghost" id="backBtn" onclick="backToSettings()"
+style="display:none;margin-right:auto">← Back to Settings</button>
 <button class="ghost" id="deleteBtn" onclick="deleteCta()">
 Delete</button>
 <button class="primary" id="saveBtn" onclick="saveCta()">
@@ -68,6 +70,7 @@ Save call to action</button>
 <div id="msg"></div>
 <script>
 var PRESET_BRAND='<?= brand ?>';
+var RETURN_TO='<?= returnTo ?>';
 var ctas=[], originalTitle='', brandColor='#4a5568';
 var deleteArmed=false, deleteTimer=null;
 function val(id){return document.getElementById(id).value;}
@@ -205,6 +208,14 @@ function deleteCta(){
  }).withFailureHandler(function(e){
   btn.disabled=false;fail(e);
  }).apiDeleteCallToAction(val('brand'),originalTitle);}
+function backToSettings(){
+ document.getElementById('msg').textContent=
+  'Returning to Settings…';
+ google.script.run.withFailureHandler(function(e){
+  fail(e);
+ }).apiReturnToSettings();}
+if(RETURN_TO==='settings')
+ document.getElementById('backBtn').style.display='';
 load(PRESET_BRAND||'');
 preview();
 </script></body></html>

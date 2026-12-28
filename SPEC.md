@@ -283,3 +283,7 @@ Deployment and live-testing remain Luke's gate.
 - New Status retired (not seeded/offered; data untouched).
 - Email halves stack full-width under 620px; desktop/Outlook
   unchanged.
+- Settings jump-outs save first (v73): brand-card Call to
+  actions auto-saves Settings (refusal stays, plain reason),
+  designer Back to Settings reopens saved state; Close with
+  unsaved changes is two-tap.
