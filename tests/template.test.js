@@ -1578,4 +1578,13 @@ test('v71 Settings menu: openSettings menuWatchTutorial apiSettingsDialogueState
     ROOT, 'next/template', 'TemplateDesigner.html'), 'utf8');
   assert.ok(designer.includes('mscrm-stack'),
     'preview halves carry stacking class');
+  for (const dir of ['next/template', 'next/feeder-brand-1']) {
+    const d = fs.readFileSync(
+      path.join(ROOT, dir, 'TemplateDesigner.html'), 'utf8');
+    assert.ok(d.includes('Row layout'), dir);
+    assert.ok(d.includes('Two halves'), dir);
+    assert.ok(d.includes('Full width'), dir);
+    assert.ok(d.includes('Full-width block'), dir);
+    assert.ok(d.includes("r.mode==='full'"), dir);
+  }
 });

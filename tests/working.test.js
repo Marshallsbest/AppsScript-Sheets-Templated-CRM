@@ -1699,6 +1699,33 @@ test('_layoutRows_/parseTemplateLayout repeatable rows, legacy fallback', () => 
   assert.equal(lib.parseTemplateLayout('<html>old</html>'), null);
   assert.equal(lib.parseTemplateLayout(
     '<!--MSCRM_LAYOUT:not%20json-->'), null);
+  // Full-width rows (Luke, Dec 28): one block across the inset,
+  // text or image; halves rows and legacy layouts unchanged.
+  const fw = lib.buildTemplateHtml('Brand 1', 'Promo', {
+    rows: [
+      { mode: 'full',
+        full: { type: 'text', content: 'WideWords' },
+        left: { type: 'text', content: 'HiddenLeft' },
+        right: { type: 'text', content: 'HiddenRight' } },
+      { mode: 'full',
+        full: { type: 'image',
+          content: 'https://x.example/wide.jpg' },
+        left: { type: 'text', content: 'L' },
+        right: { type: 'text', content: 'R' } },
+      row('HalvesStillWork')],
+    footerType: 'text', footerText: 'F',
+  });
+  assert.match(fw, /width="100%"[^>]*max-width:100%;[\s\S]*?>WideWords</);
+  assert.match(fw, /wide\.jpg" alt="" width="568"/);
+  assert.ok(!fw.includes('>HiddenLeft<'));
+  assert.match(fw, /HalvesStillWork/);
+  assert.match(fw, /@media only screen and \(max-width:620px\)/);
+  assert.match(fw, /<!--\[if mso\]>/);
+  const fwRestored = plain(lib.parseTemplateLayout(fw));
+  assert.equal(fwRestored.rows[0].mode, 'full');
+  assert.equal(fwRestored.rows[0].full.content, 'WideWords');
+  assert.equal(fwRestored.rows[2].mode, undefined,
+    'halves rows carry no mode — old layouts unchanged');
 });
 
 test('_emailHtmlBytes_/_emailSizeGuard_ MSO wrapper, inline-only, size block', () => {

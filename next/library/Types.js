@@ -475,8 +475,10 @@
  * @property {string} content text, or image URL
  */
 /**
- * A two-half layout row (repeatable; originally Sections 2 and 3).
+ * A content layout row (repeatable; originally Sections 2 and 3).
  * @typedef {Object} TemplateSection
+ * @property {string} [mode] 'full' for one full-width block (Luke, Dec 28); absent/'halves' is the original two halves, so saved layouts open unchanged
+ * @property {TemplateHalf} [full] full-width block (text or image) when mode is 'full'
  * @property {TemplateHalf} left left half
  * @property {TemplateHalf} right right half
  */
@@ -488,7 +490,7 @@
  * @property {string} [heroImage] hero banner image URL
  * @property {boolean} [titleEnabled] Section 1 title text on
  * @property {string} [titleText] custom title below the hero
- * @property {TemplateSection[]} [rows] repeatable two-half rows in order, as many as added (Luke, Dec 25)
+ * @property {TemplateSection[]} [rows] repeatable content rows in order, as many as added (Luke, Dec 25; full-width rows Dec 28)
  * @property {TemplateSection} [section2] legacy first two-half row
  * @property {TemplateSection} [section3] legacy second two-half row
  * @property {boolean} [ctaEnabled] Section 4 CTA button on

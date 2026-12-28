@@ -1359,25 +1359,30 @@ function _richTextHtml_(content) {
 /**
  * @function _layoutHalf_
  * @description One half of a two-half section (Luke, Dec 24): the image fills its half and the text fills the other, both bound to that half — text never wider than the image half — inside the section's standard 36px edge margin (the same inset the title, call to action and footer use, so it reads as standard formatting on any device), with a 24px gutter between the halves. Table-cell layout only, email-client safe. Each half carries class mscrm-stack so narrow screens stack image full-width over text full-width (Luke, Dec 28); desktop and Outlook keep two columns.
- * @param {TemplateHalf} half  { type: 'text'|'image', content }
- * @param {string} [side]  'left' or 'right' — gutter goes on the inner edge
+ * @param {TemplateHalf} [half]  { type: 'text'|'image', content }; absent renders an empty text block
+ * @param {string} [side]  'left', 'right' or 'full' — gutter goes on the inner edge; 'full' spans the whole inset width (Luke, Dec 28)
  * @returns {string} table cell HTML
  */
 function _layoutHalf_(half, side) {
   half = half || { type: 'text', content: '' };
-  var gutter = side === 'right'
-    ? 'padding:24px 0 24px 12px;'
+  var full = side === 'full';
+  var gutter = full ? 'padding:24px 0;'
+    : side === 'right' ? 'padding:24px 0 24px 12px;'
     : 'padding:24px 12px 24px 0;';
+  var width = full ? '100%' : '50%';
   if (half.type === 'image') {
-    return '<td class="mscrm-stack" width="50%" valign="top" ' +
-      'style="' + gutter + 'max-width:50%;">' +
+    return '<td class="mscrm-stack" width="' + width +
+      '" valign="top" style="' + gutter + 'max-width:' +
+      width + ';">' +
       '<img src="' + _escapeHtml_(_norm_(half.content)) +
-      '" alt="" width="284" style="display:block;width:100%;' +
+      '" alt="" width="' + (full ? '568' : '284') +
+      '" style="display:block;width:100%;' +
       'max-width:100%;height:auto;">' +
       '</td>';
   }
-  return '<td class="mscrm-stack" width="50%" valign="top" ' +
-    'style="' + gutter + 'max-width:50%;font-family:Arial,' +
+  return '<td class="mscrm-stack" width="' + width +
+    '" valign="top" style="' + gutter + 'max-width:' + width +
+    ';font-family:Arial,' +
     'Helvetica,sans-serif;color:#1c1b1f;font-size:15px;' +
     'line-height:1.6;overflow-wrap:break-word;' +
     'word-wrap:break-word;">' +
@@ -1422,7 +1427,7 @@ function _emailSizeGuard_(html) {
 
 /**
  * @function _layoutRows_
- * @description Normalizes the repeatable two-half rows of a layout (Luke, Dec 25): layout.rows when present (as many as the salesperson added, in order), otherwise the legacy section2/section3 pair, so existing two-section templates keep building identically. Each half stays selectable text-or-image; nothing is hard-coded.
+ * @description Normalizes the repeatable content rows of a layout (Luke, Dec 25; full-width option Dec 28 — mode 'full' renders one block, absent mode is the original two halves, so existing layouts open unchanged): layout.rows when present (as many as the salesperson added, in order), otherwise the legacy section2/section3 pair, so existing two-section templates keep building identically. Each half stays selectable text-or-image; nothing is hard-coded.
  * @param {TemplateLayout} layout  section choices and content
  * @returns {TemplateSection[]} rows in render order (at least the legacy pair filtered)
  */
@@ -1455,7 +1460,7 @@ function parseTemplateLayout(html) {
 
 /**
  * @function buildTemplateHtml
- * @description Builds a complete email template from the section layout grid (Luke, Dec 23; mobile stacking Dec 28 — halves stack full-width under 620px, desktop/Outlook two columns): Section 1 hero banner image and/or custom title text below it; repeatable two-half rows between Section 1 and the call to action (as many as added, each half selectable text-or-image inside the standard edge margin; legacy section2/section3 still accepted); Section 4 optional full-width centre call-to-action button; Section 5 footer signature as image URL or text (toggle), on a selectable footer background colour; brand-colour horizontal divider lines between sections when enabled. Consistent spacing throughout; placeholders stay live for send-time filling.
+ * @description Builds a complete email template from the section layout grid (Luke, Dec 23; mobile stacking Dec 28 — halves stack full-width under 620px, desktop/Outlook two columns): Section 1 hero banner image and/or custom title text below it; repeatable content rows between Section 1 and the call to action (as many as added; each row two halves or one full-width block, text-or-image selectable inside the standard edge margin; legacy section2/section3 still accepted); Section 4 optional full-width centre call-to-action button; Section 5 footer signature as image URL or text (toggle), on a selectable footer background colour; brand-colour horizontal divider lines between sections when enabled. Consistent spacing throughout; placeholders stay live for send-time filling.
  * @param {string} brand  brand name
  * @param {string} title  template title/category
  * @param {TemplateLayout} layout  section choices and content
@@ -1497,8 +1502,10 @@ function buildTemplateHtml(brand, title, layout) {
       '<table role="presentation" width="100%" cellpadding="0" ' +
       'cellspacing="0" border="0" ' +
       'style="mso-table-lspace:0pt;mso-table-rspace:0pt;"><tr>' +
-      _layoutHalf_(sec.left, 'left') +
-      _layoutHalf_(sec.right, 'right') +
+      (sec.mode === 'full'
+        ? _layoutHalf_(sec.full, 'full')
+        : _layoutHalf_(sec.left, 'left') +
+          _layoutHalf_(sec.right, 'right')) +
       '</tr></table></td></tr>');
   });
   if (layout.ctaEnabled) {

@@ -549,8 +549,10 @@ means deploying a new version and bumping the pin on each bound
 project. See `docs/adr/0002-never-pin-library-development-mode.md`.
 
 
-- **Layout row**: one repeatable two-half row in the template
-  grid editor (add/remove/reorder; each half text or image).
+- **Layout row**: one repeatable content row in the template
+  grid editor (add/remove/reorder). Row layout is Two halves
+  (each half text or image) or Full width (one text-or-image
+  block across the email; Luke, Dec 28).
 - **Email size guard**: 90KB warning / 102KB block on generated
   email HTML (Gmail clipping limit).
 

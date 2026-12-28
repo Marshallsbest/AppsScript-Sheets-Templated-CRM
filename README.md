@@ -75,11 +75,14 @@ page per brand in the settings list.
   email-safe inline-styled HTML, placeholders preserved,
   plain-text templates still load. New/create template opens a section
   layout grid first (Luke, Dec 23): Section 1 hero banner
-  and/or title text checkboxes; repeatable two-half rows
+  and/or title text checkboxes; repeatable content rows
   between the title and the button — add as many as wanted,
-  remove (minimum one) and reorder up/down, each half
-  selectable text-or-image, both inset by the standard 36px
-  edge margin, text bound to its half (Luke, Dec 24-25);
+  remove (minimum one) and reorder up/down; each row is
+  Two halves (each half selectable text-or-image, text bound
+  to its half) or Full width (one text-or-image block across
+  the email), all inset by the standard 36px edge margin
+  (Luke, Dec 24-25, 28); saved layouts without a row mode
+  open as two halves, unchanged;
   Section 4
   optional centre CTA button; Section 5 footer signature
   image/text toggle on a selectable footer background colour;

@@ -145,14 +145,15 @@ padding:8px;margin:8px 0;background:var(--mscrm-card,#fff)">
 <button type="button" class="ghost" title="Add link"
  onmousedown="event.preventDefault();richLink()">Link</button>
 </div>
-<p class="hint">Select text in the title or a text half, then
+<p class="hint">Select text in the title or a text block, then
 use the toolbar. Formatting saves as email-safe inline styles.</p>
 <div id="titleText" class="rich" contenteditable="true" data-placeholder="Title text"></div>
 <p><b>Content rows</b> <span class="hint">(Sections 2 and 3
-are content rows. You control each half of a row — put text on
-one side and an image on the other, or mix them however you
-like, for a modern, magazine-style layout. Add as many rows as
-you need, and remove or reorder them any time.)</span></p>
+are content rows. Each row can be two halves — text on one
+side and an image on the other, or mix them however you like,
+for a modern, magazine-style layout — or one full-width block
+across the whole email. Add as many rows as you need, and
+remove or reorder them any time.)</span></p>
 <div id="rows"></div>
 <div class="btns" style="justify-content:flex-start">
 <button class="ghost" onclick="addRow()">+ Add row</button></div>
@@ -458,7 +459,7 @@ function richColorPreview(){
 function richLink(){
  var url=prompt('Link address (https://… or [BOOKING_LINK])');
  if(url)richCmd('createLink',url);}
-function makeRow(lt,lc,rt,rc){
+function makeRow(lt,lc,rt,rc,mode,ft,fc){
  var div=document.createElement('div');
  div.className='layout-row';
  div.innerHTML=
@@ -468,8 +469,17 @@ function makeRow(lt,lc,rt,rc){
   '<button class="ghost rowDown" onclick="moveRow(this,1)"'+
   ' title="Move row down">↓</button> '+
   '<button class="ghost rowRemove" onclick="removeRow(this)">'+
-  'Remove row</button></p>'+
-  '<div class="row">'+
+  'Remove row</button> '+
+  '<label style="display:inline">Row layout '+
+  '<select class="rmode" onchange="rowMode(this)">'+
+  '<option value="halves">Two halves</option>'+
+  '<option value="full">Full width</option></select></label></p>'+
+  '<div class="fullBlock" style="display:none">'+
+  '<label>Full-width block</label><select class="ft">'+
+  '<option value="text">Text</option>'+
+  '<option value="image">Image</option></select>'+
+  '<div class="fc rich" contenteditable="true"></div></div>'+
+  '<div class="row halvesBlock">'+
   '<div><label>Left half</label><select class="lt">'+
   '<option value="text">Text</option>'+
   '<option value="image">Image</option></select>'+
@@ -482,7 +492,21 @@ function makeRow(lt,lc,rt,rc){
  setHalf(div.querySelector('.lc'),lt,lc);
  div.querySelector('.rt').value=rt||'image';
  setHalf(div.querySelector('.rc'),rt,rc);
+ div.querySelector('.rmode').value=mode==='full'?'full':'halves';
+ div.querySelector('.ft').value=ft||lt||'text';
+ setHalf(div.querySelector('.fc'),ft||lt,
+  fc!==undefined&&fc!==null?fc:(lc||''));
+ applyRowMode(div);
  return div;}
+function applyRowMode(row){
+ var full=row.querySelector('.rmode').value==='full';
+ row.querySelector('.fullBlock').style.display=
+  full?'':'none';
+ row.querySelector('.halvesBlock').style.display=
+  full?'none':'';}
+function rowMode(sel){
+ applyRowMode(sel.closest('.layout-row'));
+ gridPreview();}
 function renumberRows(){
  var rows=document.querySelectorAll('.layout-row');
  rows.forEach(function(row,i){
@@ -490,9 +514,9 @@ function renumberRows(){
   row.querySelector('.rowUp').disabled=i===0;
   row.querySelector('.rowDown').disabled=i===rows.length-1;
   row.querySelector('.rowRemove').disabled=rows.length<=1;});}
-function addRow(lt,lc,rt,rc){
+function addRow(lt,lc,rt,rc,mode,ft,fc){
  document.getElementById('rows')
-  .appendChild(makeRow(lt,lc,rt,rc));
+  .appendChild(makeRow(lt,lc,rt,rc,mode,ft,fc));
  renumberRows();gridPreview();}
 function removeRow(btn){
  if(document.querySelectorAll('.layout-row').length<=1)return;
@@ -509,13 +533,19 @@ function moveRow(btn,dir){
 function collectRows(){
  var out=[];
  document.querySelectorAll('.layout-row').forEach(function(row){
-  out.push({
+  var mode=row.querySelector('.rmode').value;
+  var item={
    left:{type:row.querySelector('.lt').value,
          content:getHalf(row.querySelector('.lc'),
           row.querySelector('.lt').value)},
    right:{type:row.querySelector('.rt').value,
           content:getHalf(row.querySelector('.rc'),
-           row.querySelector('.rt').value)}});});
+           row.querySelector('.rt').value)},
+   full:{type:row.querySelector('.ft').value,
+         content:getHalf(row.querySelector('.fc'),
+          row.querySelector('.ft').value)}};
+  if(mode==='full')item.mode='full';
+  out.push(item);});
  return out;}
 function setRows(rows){
  document.getElementById('rows').innerHTML='';
@@ -523,7 +553,10 @@ function setRows(rows){
   document.getElementById('rows').appendChild(makeRow(
    r&&r.left?r.left.type:'text',r&&r.left?r.left.content:'',
    r&&r.right?r.right.type:'image',
-   r&&r.right?r.right.content:''));});
+   r&&r.right?r.right.content:'',
+   r?r.mode:null,
+   r&&r.full?r.full.type:null,
+   r&&r.full?r.full.content:null));});
  renumberRows();}
 function applyLayout(layout,title){
  if(!layout)return;
@@ -854,21 +887,24 @@ function colourHex(){
  document.getElementById('footerColorHex').textContent=
   'Selected: '+val('footerColor')+' — see preview.';}
 function gridHalf(half,side){
- var gutter=side==='right'
+ var full=side==='full';
+ var gutter=full?'padding:24px 0;':side==='right'
   ? 'padding:24px 0 24px 12px;'
   : 'padding:24px 12px 24px 0;';
+ var width=full?'100%':'50%';
  if(half.type==='image'){
-  return '<td class="mscrm-stack" width="50%" valign="top" style="'+gutter+
-   'max-width:50%;">'+
+  return '<td class="mscrm-stack" width="'+width+'" valign="top" style="'+gutter+
+   'max-width:'+width+';">'+
    (half.content
     ? '<img src="'+esc(half.content)+'" alt="" '+
       'style="display:block;width:100%;max-width:100%;'+
       'height:auto;">'
     : '<div style="background:#eee;padding:36px 0;'+
-      'text-align:center;color:#5f5a52;">Image half</div>')+
+      'text-align:center;color:#5f5a52;">'+
+      (full?'Full-width image':'Image half')+'</div>')+
    '</td>';}
- return '<td class="mscrm-stack" width="50%" valign="top" style="'+gutter+
-  'max-width:50%;font-family:Arial,Helvetica,sans-serif;'+
+ return '<td class="mscrm-stack" width="'+width+'" valign="top" style="'+gutter+
+  'max-width:'+width+';font-family:Arial,Helvetica,sans-serif;'+
   'font-size:15px;line-height:1.6;'+
   'overflow-wrap:break-word;word-wrap:break-word;">'+
   richPreview(half.content)+'</td>';}
@@ -902,7 +938,8 @@ function gridPreview(){
    rows+=divider+'<tr><td style="padding:0 36px;">'+
     '<table role="presentation" width="100%" cellpadding="0" '+
     'cellspacing="0" border="0"><tr>'+
-    gridHalf(r.left,'left')+gridHalf(r.right,'right')+
+    (r.mode==='full'?gridHalf(r.full,'full')
+     :gridHalf(r.left,'left')+gridHalf(r.right,'right'))+
     '</tr></table></td></tr>';});
  if(document.getElementById('ctaEnabled').checked){
   rows+=divider+'<tr><td align="center" '+
