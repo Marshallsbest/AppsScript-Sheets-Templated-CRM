@@ -13,7 +13,7 @@ const path = require('node:path');
 const { ROOT } = require('./helpers/harness');
 
 const MODULES = [
-  ['next/library/Shared.js', 'tests/shared.test.js', 57],
+  ['next/library/Shared.js', 'tests/shared.test.js', 58],
   ['next/library/Feeder.js', 'tests/feeder.test.js', 17],
   ['next/library/Working.js', 'tests/working.test.js', 86],
   ['next/template/MS_CRM_Menu_Script.js', 'tests/template.test.js', 85],

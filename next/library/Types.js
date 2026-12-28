@@ -94,6 +94,11 @@
  * @typedef {[string, string, boolean]} SettingsSeedRow
  */
 /**
+ * One placeholder reference row:
+ * [token, what it fills with, field/setting it comes from].
+ * @typedef {[string, string, string]} PlaceholderReferenceRow
+ */
+/**
  * One working-hours seed row:
  * [day, start of day, lunch start, lunch stop, end of day],
  * times as HH:MM text, blank when the day is not worked.

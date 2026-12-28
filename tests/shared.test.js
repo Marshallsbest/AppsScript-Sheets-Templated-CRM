@@ -156,6 +156,39 @@ test('ensureSettings seeds Dashboard Header Location only when working', () => {
   assert.equal(env.cell('ss1', 'Settings', [65, 30]), 'google_id');
 });
 
+test('_refreshPlaceholderReference_ writes AQ:AS, refreshes, spares neighbours', () => {
+  const { env, lib, ss } = setup();
+  lib.ensureSettings(ss);
+  // Neighbouring columns outside AQ:AS are user territory.
+  const sh = env.sheet('ss1', 'Settings');
+  sh.getRange(1, 42).setValue('keep AP');
+  sh.getRange(2, 46).setValue('keep AT');
+  assert.equal(lib._refreshPlaceholderReference_(ss), true);
+  assert.equal(env.cell('ss1', 'Settings', [1, 43]), 'Placeholder');
+  assert.equal(env.cell('ss1', 'Settings', [1, 44]), 'Fills with');
+  assert.equal(env.cell('ss1', 'Settings', [1, 45]), 'Comes from');
+  const grid = env.grid('ss1', 'Settings');
+  const tokens = grid.slice(1, 14).map((r) => r[42]);
+  assert.deepEqual(tokens, [
+    '[BRAND]', '[FIRST_NAME]', '[SALON_NAME]', '[CUSTOMER_NAME]',
+    '[BOOKING_LINK]', '[WEBSITE]', '[TAGLINE]', '[SENDER_NAME]',
+    '[SENDER_PHONE]', '[SENDER_EMAIL]', '[COMPANY_NAME]',
+    '[COMPANY_ADDRESS]', '[COMPANY_PHONE]']);
+  const salon = grid.find((r) => r[42] === '[SALON_NAME]');
+  assert.match(salon[44], /Company Name/);
+  const booking = grid.find((r) => r[42] === '[BOOKING_LINK]');
+  assert.match(booking[44], /BOOKING_LINK/);
+  assert.equal(env.cell('ss1', 'Settings', [1, 42]), 'keep AP');
+  assert.equal(env.cell('ss1', 'Settings', [2, 46]), 'keep AT');
+  // Idempotent: current table is not rewritten.
+  assert.equal(lib._refreshPlaceholderReference_(ss), false);
+  // Refresh repairs a tampered/stale cell on next load.
+  sh.getRange(4, 44).setValue('stale');
+  assert.equal(lib._refreshPlaceholderReference_(ss), true);
+  assert.notEqual(env.cell('ss1', 'Settings', [4, 44]), 'stale');
+  assert.equal(env.cell('ss1', 'Settings', [1, 42]), 'keep AP');
+});
+
 test('getSettings / getSetting read the key-value table', () => {
   const { env, lib } = setup();
   assert.deepEqual(plain(lib.getSettings('ss1')), {});
@@ -461,6 +494,11 @@ test('runSetup working: role, brands, tabs, template links, stamps', () => {
   // 2 brands x 15 template keys seeded.
   assert.equal(lib.templateRowFor('ss1', 'Brand 2', 'Pricing').key,
     'Pricing');
+  // Placeholder reference table seeded at setup (AQ:AS).
+  assert.equal(env.cell('ss1', 'Settings', [1, 43]),
+    'Placeholder');
+  assert.equal(env.cell('ss1', 'Settings', [14, 43]),
+    '[COMPANY_PHONE]');
 });
 
 test('runSetup feeder: feeder brand becomes the brand list', () => {

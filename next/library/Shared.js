@@ -277,6 +277,35 @@ function ensureSettings(ss) {
 }
 
 /**
+ * @function _refreshPlaceholderReference_
+ * @description Refreshes the placeholder reference table on Settings (AQ:AS — Placeholder | Fills with | Comes from; AP and AT stay blank separators beside the Call to Actions table AK:AO): every token _placeholderValues_ fills, beside the lead field or Settings key it comes from (Luke, Dec 28 — the names must be listed on Settings alongside the field each is appropriate to). Runs on every dashboard load (prepareWorking) and at setup (runSetup) so it can never drift from the code; writes only when the table differs, and only inside AQ:AS rows 1 to header-plus-tokens, so nothing outside its columns is touched.
+ * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
+ * @returns {boolean} true when the table was rewritten, false when already current
+ */
+function _refreshPlaceholderReference_(ss) {
+  var sh = _ensureSheet_(ss, SETTINGS_SHEET);
+  // AQ:AS (cols 43-45): first free table slot after Call to
+  // Actions AK:AO, with AP as a blank separator column.
+  if (sh.getMaxColumns() < 45) {
+    sh.insertColumnsAfter(sh.getMaxColumns(),
+      45 - sh.getMaxColumns());
+  }
+  var expected = [['Placeholder', 'Fills with', 'Comes from']]
+    .concat(PLACEHOLDER_REFERENCE);
+  var current = sh.getRange(1, 43, expected.length, 3)
+    .getValues();
+  var same = expected.every(function (row, i) {
+    return row.every(function (cell, j) {
+      return _norm_(current[i][j]) === cell;
+    });
+  });
+  if (same) return false;
+  sh.getRange(1, 43, expected.length, 3).setValues(expected);
+  sh.getRange(1, 43, 1, 3).setFontWeight('bold');
+  return true;
+}
+
+/**
  * @function getSettings
  * @description Reads the Settings key/value table into an object.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
@@ -1681,6 +1710,9 @@ function runSetup(spreadsheetId, role, opts) {
     // Dec 22) so a new owner has emails to send immediately.
     try { createEmailTemplateFiles(spreadsheetId); } catch (e) {}
   }
+  // Placeholder reference on Settings from day one (Luke,
+  // Dec 28); prepareWorking refreshes it on every load.
+  _refreshPlaceholderReference_(ss);
   setSetting(spreadsheetId, 'SETUP_COMPLETE', 'TRUE');
   setSetting(spreadsheetId, 'BLUEPRINT_VERSION', BLUEPRINT_VERSION);
   return { ok: true, role: role, url: ss.getUrl() };

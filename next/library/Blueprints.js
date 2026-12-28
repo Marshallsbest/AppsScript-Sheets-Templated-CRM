@@ -131,6 +131,43 @@ var SETTINGS_SEED = [
   ['WORKING_SHEET_URL', '', false]
 ];
 
+// Placeholder reference (Luke, Dec 28): every token
+// _placeholderValues_ fills, what it fills with, and the
+// field/setting it comes from. Refreshed into Settings
+// AQ:AS on every dashboard load and at setup, so the sheet
+// can never drift from the code. Keep in step with
+// _placeholderValues_ in Working.js.
+/** @type {PlaceholderReferenceRow[]} */
+var PLACEHOLDER_REFERENCE = [
+  ['[BRAND]', 'The brand this email is for',
+    "Lead's Brand field"],
+  ['[FIRST_NAME]', "Lead's first name",
+    'Lead First Name field (else first word of ' +
+    'Customer Name / Contact Name)'],
+  ['[SALON_NAME]', 'Business name being emailed',
+    'Lead Company Name field (else Customer Name)'],
+  ['[CUSTOMER_NAME]', "Lead's full name",
+    'Lead Customer Name field'],
+  ['[BOOKING_LINK]', 'Your calendar booking link',
+    'Settings BOOKING_LINK'],
+  ['[WEBSITE]', 'Your website address',
+    'Settings USER_WEBSITE'],
+  ['[TAGLINE]', 'Your tagline', 'Settings TAGLINE'],
+  ['[SENDER_NAME]', 'Your name',
+    'Settings USER_FULLNAME (Your details)'],
+  ['[SENDER_PHONE]', 'Your mobile number',
+    'Settings USER_MOBILE (Your details)'],
+  ['[SENDER_EMAIL]', 'Address the email sends from',
+    'Brand sender alias (SENDER_<BRAND> setting) ' +
+    'else your account address'],
+  ['[COMPANY_NAME]', 'Your company name',
+    'Settings USER_COMPANY (Your details)'],
+  ['[COMPANY_ADDRESS]', 'Your company address',
+    'Settings USER_COMPANY_ADDRESS (Your details)'],
+  ['[COMPANY_PHONE]', 'Your company phone',
+    'Settings USER_COMP_PHONE (Your details)']
+];
+
 // Plain-English help for every setting, shown as a section per
 // setting on the Getting Started sheet; each Settings name cell links to
 // its section. Keep in step with SETTINGS_SEED.

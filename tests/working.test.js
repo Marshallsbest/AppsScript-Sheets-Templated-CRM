@@ -609,6 +609,13 @@ test('prepareEmail editedText rebuilds body, subject override wins', () => {
     'work1', 'Brand 1', 'Pricing', lead,
     { editedText: 'Completely new wording.', subject: 'Custom subject' }));
   assert.equal(edited.subject, 'Custom subject');
+  // Editor-passed subject fills placeholders like the stored
+  // subject (Luke, Dec 28: [SALON_NAME] sent literally).
+  const filled = plain(lib.prepareEmail(
+    'work1', 'Brand 1', 'Pricing', lead,
+    { subject: 'Pricing for [SALON_NAME] from [BRAND]' }));
+  assert.equal(filled.subject, 'Pricing for Salon A from Brand 1');
+  assert.ok(!filled.subject.includes('[SALON_NAME]'));
   assert.ok(edited.htmlBody.includes('Completely new wording.'));
   assert.ok(!edited.htmlBody.includes('Following up on'));
   // Unchanged editable text sends the template exactly.
@@ -688,6 +695,17 @@ test('prepareWorking seeds working tabs and template links', () => {
   assert.ok(env.sheet('work1', 'Action Dashboard'));
   assert.ok(env.sheet('work1', 'Brand 1'));
   assert.ok(lib.templateRowFor('work1', 'Brand 1', 'Introduction'));
+  // Placeholder reference refreshed on dashboard load (AQ:AS).
+  assert.equal(env.cell('work1', 'Settings', [1, 43]),
+    'Placeholder');
+  assert.equal(env.cell('work1', 'Settings', [4, 43]),
+    '[SALON_NAME]');
+  // Tampering is repaired by the next dashboard load.
+  env.sheet('work1', 'Settings').getRange(4, 45)
+    .setValue('wrong field');
+  lib.prepareWorking('work1');
+  assert.match(env.cell('work1', 'Settings', [4, 45]),
+    /Company Name/);
 });
 
 test('_parseA1_ parses cell references', () => {

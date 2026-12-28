@@ -330,7 +330,8 @@ system does not know it.
 **Settings** — The sheet in every copy holding configuration: the
 key/value table (with a Copy? flag per setting), dropdown lists,
 working-hours and call-length tables, Template Links, feeder URLs,
-Brand Industry Exclusions, and — working spreadsheet only — the Dashboard
+Brand Industry Exclusions, Call to Actions, the placeholder
+reference (AQ:AS), and — working spreadsheet only — the Dashboard
 Header Location table. Settings is where owner-specific facts live;
 code holds none of them. Not a data sheet: no leads live here.
 
@@ -479,9 +480,17 @@ template — only the Templates designer writes to it.
 
 **Placeholder** — A bracketed token in a template (`[BRAND]`,
 `[FIRST_NAME]`, `[BOOKING_LINK]`, …) filled from the lead and
-Settings at send time. Placeholders are the only parts of template
-wording that vary per send; the rest of the wording is reproduced
-exactly as supplied.
+Settings at send time, in the subject line exactly as in the
+body. Placeholders are the only parts of template wording that
+vary per send; the rest of the wording is reproduced exactly
+as supplied.
+
+**Placeholder reference** — The Settings table (AQ:AS —
+Placeholder | Fills with | Comes from) listing every placeholder
+token beside the lead field or Settings key it fills from.
+Refreshed on every dashboard load and at setup, so it can never
+drift from what the code actually fills; it is reference only,
+editing it changes nothing (the next load rewrites it).
 
 **Proof point** — A fresh, concrete reason to re-contact a lead,
 inserted at send time into a template's `[New proof point]`

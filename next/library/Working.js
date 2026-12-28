@@ -2410,8 +2410,15 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
   return {
     to: /** @type {string} */ (lead['Email'] || ''),
     from: values.SENDER_EMAIL,
-    subject: _norm_(opts.subject) ||
-      _fillPlaceholders_(row.subject, values),
+    // Editor-passed subject fills placeholders exactly like
+    // the stored subject (Luke, Dec 28: [SALON_NAME] went
+    // out literally when the editor subject bypassed the
+    // fill). Preview and send share this path, so what the
+    // preview shows is what sends; the saved template keeps
+    // its placeholders (Save template and send stores the
+    // raw subject, this fills only the outgoing copy).
+    subject: _fillPlaceholders_(
+      _norm_(opts.subject) || row.subject, values),
     htmlBody: finalHtml,
     textBody: _htmlToText_(finalHtml),
     editableText: editableText,
@@ -2901,7 +2908,7 @@ function _removeEditorButton_(dash) {
 
 /**
  * @function prepareWorking
- * @description Bound-callable working-sheet preparation on open: seeds working spreadsheets/Settings and Template Links, migrates/trims the call queue to A:G with full records on hidden Queue Data, and loads the first queued lead into the form viewport.
+ * @description Bound-callable working-sheet preparation on open: seeds working spreadsheets/Settings and Template Links, refreshes the Settings placeholder reference table (AQ:AS, Luke Dec 28 — every dashboard load, so it never drifts from the code), migrates/trims the call queue to A:G with full records on hidden Queue Data, and loads the first queued lead into the form viewport.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @returns {OkResult} { ok }
  */
@@ -2909,6 +2916,7 @@ function prepareWorking(spreadsheetId) {
   var ss = _ss_(spreadsheetId);
   setupWorkingTabs(ss);
   seedTemplateLinks(ss);
+  _refreshPlaceholderReference_(ss);
   _ensureInfoDropdown_(ss);
   // Migrate/trim the queue and load the first queued lead into
   // the form viewport on open (Luke, Dec 22).

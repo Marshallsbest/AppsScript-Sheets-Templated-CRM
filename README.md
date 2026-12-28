@@ -281,7 +281,13 @@ name (the editor rejects it) — hence the `_Script` suffixes.
   `[SENDER_NAME]`, `[SENDER_PHONE]`, `[SENDER_EMAIL]`,
   `[COMPANY_NAME]`, `[COMPANY_ADDRESS]`, `[COMPANY_PHONE]`,
   `[WEBSITE]`, `[TAGLINE]` — filled from the lead and Settings
-  at send time (full table in `email-templates/README.md`).
+  at send time, in the subject line exactly as in the body
+  (editor-passed subjects included; the saved template keeps
+  its placeholders). The Settings sheet lists every token
+  beside the field it comes from in the placeholder reference
+  table (AQ:AS — Placeholder | Fills with | Comes from),
+  refreshed on every dashboard load and at setup so it never
+  drifts from the code.
 - **Sender per brand** via Gmail "Send mail as" aliases: a
   `SENDER_<BRAND>` setting naming a verified alias; the code
   picks the alias by the lead's Brand and falls back to the
