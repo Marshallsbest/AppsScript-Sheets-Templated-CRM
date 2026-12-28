@@ -2,21 +2,21 @@
 <html><head><base target="_top"><style>
 body{font-family:'Segoe UI',system-ui,-apple-system,Arial,sans-serif;color:#1c1b1f;margin:0;padding:22px;font-size:14px;line-height:1.55}
 h2{margin:0 0 8px;font-size:17px}p{margin:0 0 12px}
-.ex{background:#f3f0ea;border-radius:9px;padding:10px 13px;font-size:13px;margin:0 0 14px}
+.ex{background:var(--mscrm-bg,#f3f0ea);border-radius:9px;padding:10px 13px;font-size:13px;margin:0 0 14px}
 .ex b{color:#4a5568}label{display:block;font-weight:600;margin:12px 0 5px}
 .hint{font-weight:400;color:#5f5a52;font-size:12.5px}
-input,select{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid #c9c4bb;border-radius:8px;font-size:14px;font-family:inherit}
+input,select{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid var(--mscrm-border,#c9c4bb);border-radius:8px;font-size:14px;font-family:inherit}
 input[type=color]{height:44px;padding:4px}
 .row{display:flex;gap:12px}.row>div{flex:1}
 .btns{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
 button{border:0;border-radius:8px;padding:10px 20px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
-.primary{background:#4a5568;color:#fff}.ghost{background:#fff;border:1.5px solid #c9c4bb}
+.primary{background:#4a5568;color:#fff}.ghost{background:var(--mscrm-card,#fff);border:1.5px solid var(--mscrm-border,#c9c4bb)}
 button:disabled{opacity:.45;cursor:default}
 #loadMsg{display:none;background:#fff3d6;border:1.5px solid #d9a400;border-radius:10px;padding:12px 14px;margin:0 0 14px;font-weight:600}
 #loadMsg.error{background:#fde8e8;border-color:#c0392b;color:#7b1d12}
 #msg{margin-top:12px;font-size:13px;white-space:pre-wrap}
 #previewWrap{margin-top:18px}
-#preview{border:1.5px solid #ddd6ca;border-radius:10px;padding:18px;background:#fff;text-align:center}
+#preview{border:1.5px solid var(--mscrm-border,#ddd6ca);border-radius:10px;padding:18px;background:#fff;text-align:center}
 .step{color:#4a5568;font-weight:700}
 </style></head><body>
 <h2>Build or edit email templates — Call to actions</h2>
@@ -67,7 +67,8 @@ Save call to action</button>
 </div>
 <div id="msg"></div>
 <script>
-var ctas=[], originalTitle='';
+var PRESET_BRAND='<?= brand ?>';
+var ctas=[], originalTitle='', brandColor='#4a5568';
 var deleteArmed=false, deleteTimer=null;
 function val(id){return document.getElementById(id).value;}
 function esc(s){return String(s||'').replace(/&/g,'&amp;')
@@ -132,7 +133,7 @@ function newCta(){
  document.getElementById('title').value='';
  document.getElementById('text').value='';
  document.getElementById('link').value='';
- document.getElementById('color').value='#4a5568';
+ document.getElementById('color').value=brandColor;
  disarmDelete();preview();
  document.getElementById('msg').textContent=
   'New call to action for '+val('brand')+
@@ -148,6 +149,7 @@ function load(brand){
    var o=document.createElement('option');
    o.value=b;o.textContent=b;sel.appendChild(o);});
   sel.value=st.brand;
+  brandColor=st.brandColor||'#4a5568';
   ctas=st.ctas||[];
   fillExisting(ctas.length?ctas[0].title:'');
   if(ctas.length)pick(ctas[0].title);else newCta();
@@ -203,6 +205,6 @@ function deleteCta(){
  }).withFailureHandler(function(e){
   btn.disabled=false;fail(e);
  }).apiDeleteCallToAction(val('brand'),originalTitle);}
-load('');
+load(PRESET_BRAND||'');
 preview();
 </script></body></html>

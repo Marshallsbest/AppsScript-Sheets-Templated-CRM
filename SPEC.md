@@ -267,3 +267,19 @@ Deployment and live-testing remain Luke's gate.
   conditional fixed-640px wrapper, role=presentation,
   cellpadding/cellspacing/border 0, alt text + width attributes.
   Warn over 90KB, block save/send over 102KB (Gmail clipping).
+
+## Settings interface + brand cards (Dec 28, v71)
+
+- CRM Menu → Settings… is the one interface for every editable
+  setting; daily work is leads page + Action Dashboard only.
+  Brand cards hold all brand-specific information (name, Industry
+  dropdown inherited by new feeder leads, logo, primary/secondary
+  colours, brand page/affiliate links, feeder link/state, CTAs);
+  add/rename brands there (rename migrates records, refusal saves
+  nothing). [BRAND_LINK]/[AFFILIATE_LINK]/[BRAND_LOGO] placeholders.
+- Appearance colours theme dashboard + all dialogues/cards.
+- Tutorial video link in Settings Help; Watch the tutorial menu
+  item + Getting Started.
+- New Status retired (not seeded/offered; data untouched).
+- Email halves stack full-width under 620px; desktop/Outlook
+  unchanged.

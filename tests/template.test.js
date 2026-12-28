@@ -157,7 +157,8 @@ test('buildMenu_ claimed working, no feeder: feeder-only menu', () => {
   ctx.buildMenu_({ SHEET_ROLE: 'working', SETUP_COMPLETE: 'TRUE' });
   const menu = env.menus.find((m) => m.added);
   assert.deepEqual(menu.handlers(),
-    ['openAddFeeder', 'openYourDetails', 'openWelcome']);
+    ['openAddFeeder', 'openYourDetails', 'openSettings',
+     'menuWatchTutorial', 'openWelcome']);
   // Remembering a feeder (UserProperties) unlocks full menu
   // even when Settings AB:AC has no record yet.
   ctx._rememberFeeder_('Brand 1', 'feederId1234567890abcd');
@@ -257,7 +258,8 @@ test('buildMenu_ first run offers only setup, whatever the role', () => {
         i.menu.name === 'Maintenance'), 'Maintenance submenu back');
     } else {
       assert.deepEqual(rebuilt.handlers(),
-        ['openAddFeeder', 'openYourDetails', 'openWelcome'],
+        ['openAddFeeder', 'openYourDetails', 'openSettings',
+     'menuWatchTutorial', 'openWelcome'],
         'working claimed, no feeder: feeder-only menu');
     }
   }
@@ -1538,4 +1540,42 @@ test('onEditInstallable Info pick opens send editor, records result', () => {
     assert.ok(html.includes('execCommand'),
       dir + ' toolbar formatting commands wired');
   }
+});
+
+test('v71 Settings menu: openSettings menuWatchTutorial apiSettingsDialogueState apiSaveSettingsDialogue apiOpenCallToActionsForBrand _themeCss_ _themedHtml_', () => {
+  const { env, ctx } = setup({
+    getSettingsDialogueState: { brands: [] },
+    saveSettingsDialogue: { ok: true, message: 'Settings saved.' },
+  }, SETTINGS('working', 'TRUE'));
+  ctx.openSettings();
+  assert.equal(env.dialogs.at(-1).html.file, 'SettingsDialogue');
+  assert.deepEqual(plain(ctx.apiSettingsDialogueState()),
+    { brands: [] });
+  assert.equal(ctx.apiSaveSettingsDialogue({}).ok, true);
+  assert.equal(ctx.apiOpenCallToActionsForBrand('Brand 1'), true);
+  assert.equal(env.dialogs.at(-1).html.file, 'CtaDesigner');
+  // No tutorial link yet: plain alert, no dialogue.
+  const before = env.dialogs.length;
+  ctx.menuWatchTutorial();
+  assert.equal(env.dialogs.length, before);
+  // Appearance theming helpers.
+  assert.match(ctx._themeCss_(), /--mscrm-bg:/);
+  const themed = ctx._themedHtml_(
+    { getContent: () => '<html><head><style>:root{}</style></head></html>',
+      setWidth() { return this; }, setHeight() { return this; } });
+  assert.ok(themed);
+  // Settings dialogue file carries Help/tutorial + brand cards.
+  for (const dir of ['next/template', 'next/feeder-brand-1']) {
+    const html = fs.readFileSync(
+      path.join(ROOT, dir, 'SettingsDialogue.html'), 'utf8');
+    assert.ok(html.includes('Tutorial video link'), dir);
+    assert.ok(html.includes('Add another brand'), dir);
+    assert.ok(html.includes('Primary colour'), dir);
+    assert.ok(html.includes('Feeder spreadsheet'), dir);
+    assert.ok(!html.includes('New status'), dir);
+  }
+  const designer = fs.readFileSync(path.join(
+    ROOT, 'next/template', 'TemplateDesigner.html'), 'utf8');
+  assert.ok(designer.includes('mscrm-stack'),
+    'preview halves carry stacking class');
 });

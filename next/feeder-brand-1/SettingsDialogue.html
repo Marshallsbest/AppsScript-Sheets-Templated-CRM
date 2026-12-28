@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html><head><base target="_top"><style>
+:root{--mscrm-bg:#ededed;--mscrm-card:#ffffff;--mscrm-border:#a6a6a6}
+body{font-family:'Segoe UI',system-ui,-apple-system,Arial,sans-serif;color:#1c1b1f;margin:0;padding:22px;font-size:14px;line-height:1.55;background:var(--mscrm-bg)}
+h2{margin:0 0 8px;font-size:18px}h3{margin:0 0 4px;font-size:16px}
+p{margin:0 0 12px}.hint{font-weight:400;color:#5f5a52;font-size:12.5px}
+.card{background:var(--mscrm-card);border:1.5px solid var(--mscrm-border);border-radius:14px;padding:16px;margin:0 0 14px}
+.brand{border:1.5px solid var(--mscrm-border);border-radius:12px;padding:14px;margin:0 0 12px;background:var(--mscrm-bg)}
+label{display:block;font-weight:600;margin:12px 0 5px}
+input,select,textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid var(--mscrm-border);border-radius:8px;font-size:14px;font-family:inherit;background:var(--mscrm-card);color:#1c1b1f}
+input[type=color]{height:44px;padding:4px}
+.row{display:flex;gap:12px}.row>div{flex:1}
+.btns{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+button{border:0;border-radius:8px;padding:10px 20px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
+.primary{background:#4a5568;color:#fff}.ghost{background:var(--mscrm-card);border:1.5px solid var(--mscrm-border);color:#1c1b1f}
+button:disabled{opacity:.45;cursor:default}
+#loadMsg{display:none;background:#fff3d6;border:1.5px solid #d9a400;border-radius:10px;padding:12px 14px;margin:0 0 14px;font-weight:600}
+#loadMsg.error{background:#fde8e8;border-color:#c0392b;color:#7b1d12}
+#msg{margin-top:12px;font-size:13px;white-space:pre-wrap}
+#saveBar{position:sticky;bottom:0;background:var(--mscrm-bg);border-top:1.5px solid var(--mscrm-border);padding:12px 0;margin-top:16px;display:flex;gap:12px;align-items:center;justify-content:space-between}
+.swatch{display:inline-block;width:22px;height:22px;border-radius:6px;border:1.5px solid var(--mscrm-border);vertical-align:-6px;margin-right:8px}
+.logoPrev{width:84px;height:84px;border:1.5px dashed var(--mscrm-border);border-radius:10px;display:flex;align-items:center;justify-content:center;color:#5f5a52;font-size:11px;text-align:center;overflow:hidden;background:var(--mscrm-card);flex:none}
+.logoPrev img{max-width:100%;max-height:100%}
+table{border-collapse:collapse;width:100%;font-size:13px}
+td,th{border:1px solid var(--mscrm-border);padding:6px 8px;text-align:left;vertical-align:top}
+.hours{display:grid;grid-template-columns:86px 1fr 1fr 1fr 1fr;gap:8px;align-items:end}
+.hours label{margin:0}
+fieldset{border:0;margin:0;padding:0}fieldset:disabled{opacity:.6}
+.spin{display:inline-block;width:14px;height:14px;border:2.5px solid #e8ddcf;border-top-color:#4a5568;border-radius:50%;vertical-align:-3px;margin-right:8px;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style></head><body>
+<h2>Settings</h2>
+<div id="loadMsg">Loading your settings…</div>
+<p>Everything in one place — you should only need your leads
+page and the Action Dashboard day to day. Change anything
+here and press <b>Save settings</b>; it writes the Settings
+sheet behind the scenes for you.</p>
+<fieldset id="fields" disabled>
+
+<div class="card"><h3>Your details</h3>
+<p class="hint">Used in email footers, sign-offs and placeholders.</p>
+<div class="row"><div><label>Full name</label><input id="d_fullName"></div>
+<div><label>Mobile phone</label><input id="d_mobile"></div></div>
+<div class="row"><div><label>Email</label><input id="d_email"></div>
+<div><label>Company</label><input id="d_company"></div></div>
+<div class="row"><div><label>Company address</label><input id="d_companyAddress"></div>
+<div><label>Company phone</label><input id="d_companyPhone"></div></div>
+<label>Website</label><input id="d_website"></div>
+
+<div class="card"><h3>Brands &amp; colours</h3>
+<p class="hint">Everything brand-specific lives on its card:
+name, industry (the type of business it serves — new leads
+inherit it), logo, colours, links, its feeder spreadsheet and
+its call to actions. Renaming a brand carries its templates,
+feeder, call to actions and footer with it.</p>
+<div id="brands"></div>
+<button class="ghost" onclick="addBrand()">+ Add another brand</button>
+<div id="picker" style="display:none;margin-top:12px">
+<p class="hint">Pick a logo from your Drive — it fills the
+brand card you clicked Pick from Drive on.</p>
+<div id="pickerGrid" style="display:flex;flex-wrap:wrap;gap:10px"></div></div>
+</div>
+
+<div class="card"><h3>Working hours</h3>
+<p class="hint">Follow-ups book themselves inside these hours,
+skipping lunch. Leave a day blank for a day off.</p>
+<div id="hours"></div>
+<label>Call length (minutes)</label>
+<input id="callLength" type="number" min="1" max="480" style="max-width:140px"></div>
+
+<div class="card"><h3>Email defaults</h3>
+<label>Booking link <span class="hint">[BOOKING_LINK] — your
+calendar booking page</span></label><input id="d_bookingLink">
+<label>Tagline <span class="hint">[TAGLINE] — short line under
+your name in emails</span></label><input id="d_tagline"></div>
+
+<div class="card"><h3>Appearance</h3>
+<p class="hint">These three colours theme the Action Dashboard
+and every interface dialogue and card. Pick one and watch this
+page re-skin as you choose.</p>
+<div class="row">
+<div><label>Background colour</label>
+<input type="color" id="a_bg" oninput="colourPreview()">
+<span class="hint" id="a_bgHex"></span></div>
+<div><label>Card / field colour</label>
+<input type="color" id="a_card" oninput="colourPreview()">
+<span class="hint" id="a_cardHex"></span></div>
+<div><label>Border colour</label>
+<input type="color" id="a_border" oninput="colourPreview()">
+<span class="hint" id="a_borderHex"></span></div></div>
+<label>Menu name</label><input id="a_menu"></div>
+
+<div class="card"><h3>Dropdown lists</h3>
+<p class="hint">One entry per line. These feed the dashboard
+and calling dropdowns.</p>
+<div class="row"><div><label>Status options</label>
+<textarea id="l_status" rows="5"></textarea></div>
+<div><label>Industries</label>
+<textarea id="l_industries" rows="5"></textarea></div></div>
+<label>Follow-up options
+<span class="hint">(label | hours until follow-up; blank hours
+= none/custom)</span></label>
+<textarea id="l_followUp" rows="6"></textarea>
+<label>Checkbox fields
+<span class="hint">(dashboard tick-box fields)</span></label>
+<textarea id="l_checkbox" rows="4"></textarea></div>
+
+<div class="card"><h3>Help</h3>
+<label>Tutorial video link <span class="hint">CRM Menu →
+Watch the tutorial and Getting Started open this. Paste the
+full address (YouTube, Drive…).</span></label>
+<input id="d_tutorialVideoUrl"></div>
+
+<div class="card"><h3>Placeholder reference</h3>
+<p class="hint">Type these into templates, subjects and call
+to action links — they fill from the lead and these settings
+at send time. Read-only; refreshed automatically.</p>
+<div id="placeholders"></div></div>
+
+<div class="card"><h3>System</h3>
+<p class="hint">Read-only — shown so you can check them without
+opening the Settings sheet. The system maintains these.</p>
+<div id="system"></div></div>
+
+</fieldset>
+<div id="saveBar"><span class="hint" id="dirtyNote"></span>
+<span><button class="ghost" onclick="google.script.host.close()">Close</button>
+<button class="primary" id="saveBtn" onclick="save()" disabled>Save settings</button></span></div>
+<div id="msg"></div>
+<script>
+var S=null, dirty=false, pickerBrand=-1, ctaArmed=-1;
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;')
+ .replace(/</g,'&lt;').replace(/>/g,'&gt;')
+ .replace(/"/g,'&quot;');}
+function setLoading(on,text,error){
+ var box=$('loadMsg');box.style.display=on?'block':'none';
+ box.className=error?'error':'';
+ if(on)box.innerHTML=(error?'':'<span class="spin"></span>')+
+  esc(text||'Loading…');}
+function markDirty(){dirty=true;ctaArmed=-1;
+ $('dirtyNote').textContent='Unsaved changes';}
+document.addEventListener('input',markDirty);
+function logoSrc(url){
+ var m=String(url||'').match(/\/file\/d\/([-\w]+)/);
+ if(m)return 'https://drive.google.com/thumbnail?id='+m[1]+'&sz=w200';
+ return /^https?:\/\//.test(url||'')?url:'';}
+function colourLine(id,label,value){
+ return '<div><label>'+label+'</label>'+
+ '<input type="color" id="'+id+'" value="'+esc(value)+'" '+
+ 'oninput="brandColourPreview(this)">'+
+ '<span class="hint"><span class="swatch" style="background:'+
+ esc(value)+'"></span>Selected: <b>'+esc(value)+'</b></span></div>';}
+function brandColourPreview(input){
+ var hint=input.parentNode.querySelector('.hint');
+ hint.innerHTML='<span class="swatch" style="background:'+
+  input.value+'"></span>Selected: <b>'+input.value+'</b>';}
+function renderBrands(){
+ var box=$('brands');box.innerHTML='';
+ S.brands.forEach(function(b,i){
+  var div=document.createElement('div');div.className='brand';
+  var industryOptions=[''].concat(S.industries);
+  if(b.industry&&industryOptions.indexOf(b.industry)<0)
+   industryOptions.push(b.industry);
+  var ctas=(b.ctas||[]).map(function(c){
+   return '<li><b>'+esc(c.title)+'</b> — “'+esc(c.text)+'” → '+
+    esc(c.link)+'</li>';}).join('');
+  div.innerHTML=
+  '<div class="row"><div class="logoPrev" id="logoPrev'+i+'">'+
+   (logoSrc(b.logo)?'<img src="'+esc(logoSrc(b.logo))+'" alt="">'
+    :'LOGO<br>preview')+'</div>'+
+  '<div style="flex:2"><label>Brand name</label>'+
+   '<input id="b_name'+i+'" value="'+esc(b.name)+'">'+
+   '<label>Industry <span class="hint">(type of business this '+
+   'brand serves; new leads inherit it)</span></label>'+
+   '<select id="b_industry'+i+'">'+industryOptions.map(function(o){
+     return '<option value="'+esc(o)+'"'+
+      (o===b.industry?' selected':'')+'>'+
+      esc(o||'— pick an industry —')+'</option>';}).join('')+
+   '</select></div></div>'+
+  '<label>Logo <span class="hint">(web URL or Google Drive '+
+  'file link; fills [BRAND_LOGO] and footer/designer defaults)</span></label>'+
+  '<div class="row"><div style="flex:3"><input id="b_logo'+i+
+   '" value="'+esc(b.logo)+'" oninput="logoPreview('+i+')"></div>'+
+  '<div><button class="ghost" onclick="pickLogo('+i+')">'+
+   'Pick from Drive</button></div></div>'+
+  '<div class="row">'+
+   colourLine('b_primary'+i,'Primary colour',b.primaryColor)+
+   colourLine('b_secondary'+i,'Secondary colour',b.secondaryColor)+
+  '</div>'+
+  '<div class="row"><div><label>Brand page link '+
+   '<span class="hint">[BRAND_LINK] — homepage / brand page</span></label>'+
+   '<input id="b_link'+i+'" value="'+esc(b.link)+'"></div>'+
+  '<div><label>Affiliate link <span class="hint">[AFFILIATE_LINK]</span></label>'+
+   '<input id="b_affiliate'+i+'" value="'+esc(b.affiliateLink)+'"></div></div>'+
+  '<label>Feeder spreadsheet</label><p>'+
+   (b.connected&&b.feederUrl
+    ?'Connected: <a href="'+esc(b.feederUrl)+'" target="_blank">'+
+     esc(b.feederUrl)+'</a> <span class="hint">(check this is '+
+     'the right spreadsheet; disconnect lives in Maintenance)</span>'
+    :'<span class="hint">Not connected — add one with CRM Menu '+
+     '→ Maintenance → Add a feeder spreadsheet…</span>')+'</p>'+
+  '<label>Call to actions</label>'+
+   (ctas?'<ul style="margin:4px 0">'+ctas+'</ul>'
+    :'<p class="hint">None saved yet.</p>')+
+  '<button class="ghost" id="ctaBtn'+i+'" onclick="openCtas('+i+')">'+
+   'Open Call to actions for this brand…</button>';
+  box.appendChild(div);
+ });
+}
+function logoPreview(i){
+ var src=logoSrc($('b_logo'+i).value);
+ $('logoPrev'+i).innerHTML=src
+  ?'<img src="'+esc(src)+'" alt="">':'LOGO<br>preview';}
+function addBrand(){
+ collectBrands();
+ S.brands.push({originalName:'',name:'',industry:'',logo:'',
+  primaryColor:'#4a5568',secondaryColor:'#f3f0ea',link:'',
+  affiliateLink:'',feederUrl:'',connected:false,ctas:[]});
+ renderBrands();markDirty();
+ $('b_name'+(S.brands.length-1)).focus();}
+function pickLogo(i){
+ pickerBrand=i;var grid=$('pickerGrid');
+ $('picker').style.display='block';
+ grid.innerHTML='<span class="spin"></span>Loading your Drive images…';
+ google.script.run.withSuccessHandler(function(images){
+  grid.innerHTML='';
+  if(!images||!images.length){
+   grid.textContent='No images found in Drive.';return;}
+  images.forEach(function(img){
+   var el=document.createElement('img');
+   el.src=img.thumbnail;el.title=img.name;el.alt=img.name;
+   el.style.cssText='width:90px;height:auto;border:1.5px solid '+
+    'var(--mscrm-border);border-radius:8px;cursor:pointer';
+   el.onclick=function(){
+    $('b_logo'+pickerBrand).value=img.url;
+    logoPreview(pickerBrand);markDirty();
+    $('picker').style.display='none';};
+   grid.appendChild(el);});
+ }).withFailureHandler(function(e){
+  grid.textContent='Drive picker failed: '+
+   (e&&e.message?e.message:JSON.stringify(e));
+ }).apiListDriveImages();}
+function openCtas(i){
+ collectBrands();
+ var brand=S.brands[i].name;
+ if(!brand){$('msg').textContent=
+  'Give the brand a name and save first.';return;}
+ if(dirty&&ctaArmed!==i){ctaArmed=i;
+  $('ctaBtn'+i).textContent=
+   'Unsaved changes — click again to leave without saving';
+  return;}
+ google.script.run.withFailureHandler(function(e){
+  $('msg').textContent='Could not open Call to actions: '+
+   (e&&e.message?e.message:JSON.stringify(e));
+ }).apiOpenCallToActionsForBrand(brand);}
+function collectBrands(){
+ if(!S)return;
+ S.brands=S.brands.map(function(b,i){
+  if(!$('b_name'+i))return b;
+  return {originalName:b.originalName,
+   name:$('b_name'+i).value.trim(),
+   industry:$('b_industry'+i).value,
+   logo:$('b_logo'+i).value.trim(),
+   primaryColor:$('b_primary'+i).value,
+   secondaryColor:$('b_secondary'+i).value,
+   link:$('b_link'+i).value.trim(),
+   affiliateLink:$('b_affiliate'+i).value.trim(),
+   feederUrl:b.feederUrl,connected:b.connected,ctas:b.ctas};});}
+function colourPreview(){
+ var root=document.documentElement.style;
+ root.setProperty('--mscrm-bg',$('a_bg').value);
+ root.setProperty('--mscrm-card',$('a_card').value);
+ root.setProperty('--mscrm-border',$('a_border').value);
+ $('a_bgHex').innerHTML='<span class="swatch" style="background:'+
+  $('a_bg').value+'"></span>Selected: <b>'+$('a_bg').value+'</b>';
+ $('a_cardHex').innerHTML='<span class="swatch" style="background:'+
+  $('a_card').value+'"></span>Selected: <b>'+$('a_card').value+'</b>';
+ $('a_borderHex').innerHTML='<span class="swatch" style="background:'+
+  $('a_border').value+'"></span>Selected: <b>'+$('a_border').value+'</b>';}
+function lines(id){return $(id).value.split('\n')
+ .map(function(s){return s.trim();}).filter(Boolean);}
+function render(state){
+ S=state;var d=S.details||{};
+ ['fullName','mobile','email','company','companyAddress',
+  'companyPhone','website','bookingLink','tagline',
+  'tutorialVideoUrl']
+  .forEach(function(k){$('d_'+k).value=d[k]||'';});
+ renderBrands();
+ $('hours').innerHTML=S.hours.map(function(h,i){
+  function t(field,label){
+   return '<div><label>'+label+'</label><input type="time" id="h_'+
+    field+i+'" value="'+esc(h[field])+'"></div>';}
+  return '<div class="hours"><div><b>'+esc(h.day)+'</b></div>'+
+   t('start','Start')+t('lunchStart','Lunch start')+
+   t('lunchStop','Lunch stop')+t('end','End')+'</div>';}).join('');
+ $('callLength').value=S.callLengthMinutes;
+ $('a_bg').value=S.appearance.bgColor;
+ $('a_card').value=S.appearance.cardColor;
+ $('a_border').value=S.appearance.borderColor;
+ $('a_menu').value=S.appearance.menuName;
+ colourPreview();
+ $('l_status').value=S.lists.status.join('\n');
+ $('l_industries').value=S.industries.join('\n');
+ $('l_followUp').value=S.lists.followUp.map(function(f){
+  return f.label+(f.hours?' | '+f.hours:'');}).join('\n');
+ $('l_checkbox').value=S.lists.checkboxFields.join('\n');
+ $('placeholders').innerHTML='<table><tr><th>Placeholder</th>'+
+  '<th>Fills with</th><th>Comes from</th></tr>'+
+  S.placeholders.map(function(r){
+   return '<tr><td><b>'+esc(r[0])+'</b></td><td>'+esc(r[1])+
+    '</td><td>'+esc(r[2])+'</td></tr>';}).join('')+'</table>';
+ $('system').innerHTML='<table>'+
+  Object.keys(S.system).map(function(k){
+   return '<tr><td><b>'+esc(k)+'</b></td><td>'+
+    esc(S.system[k]||'—')+'</td></tr>';}).join('')+'</table>';
+ $('fields').disabled=false;$('saveBtn').disabled=false;
+ dirty=false;$('dirtyNote').textContent='';}
+function payload(){
+ collectBrands();
+ return {
+  details:{fullName:$('d_fullName').value.trim(),
+   mobile:$('d_mobile').value.trim(),
+   email:$('d_email').value.trim(),
+   company:$('d_company').value.trim(),
+   companyAddress:$('d_companyAddress').value.trim(),
+   companyPhone:$('d_companyPhone').value.trim(),
+   website:$('d_website').value.trim(),
+   bookingLink:$('d_bookingLink').value.trim(),
+   tagline:$('d_tagline').value.trim(),
+   tutorialVideoUrl:$('d_tutorialVideoUrl').value.trim()},
+  brands:S.brands,
+  industries:lines('l_industries'),
+  lists:{status:lines('l_status'),
+   followUp:lines('l_followUp').map(function(line){
+    var parts=line.split('|');
+    return {label:(parts[0]||'').trim(),
+     hours:(parts[1]||'').trim()};}),
+   checkboxFields:lines('l_checkbox')},
+  hours:S.hours.map(function(h,i){
+   return {day:h.day,start:$('h_start'+i).value,
+    lunchStart:$('h_lunchStart'+i).value,
+    lunchStop:$('h_lunchStop'+i).value,
+    end:$('h_end'+i).value};}),
+  callLengthMinutes:Number($('callLength').value),
+  appearance:{bgColor:$('a_bg').value,
+   cardColor:$('a_card').value,
+   borderColor:$('a_border').value,
+   menuName:$('a_menu').value.trim()}};}
+function save(){
+ $('saveBtn').disabled=true;$('fields').disabled=true;
+ setLoading(true,'Saving your settings…');
+ google.script.run.withSuccessHandler(function(r){
+  setLoading(false);
+  $('fields').disabled=false;$('saveBtn').disabled=false;
+  if(r&&r.ok){
+   dirty=false;$('dirtyNote').textContent='';
+   $('msg').textContent=r.message+
+    ((r.warnings||[]).length?'\n'+r.warnings.join('\n'):'');
+   load();
+  }else{
+   setLoading(true,(r&&r.message)||'Could not save settings.',true);
+  }
+ }).withFailureHandler(function(e){
+  setLoading(true,'Saving hit a problem: '+
+   (e&&e.message?e.message:JSON.stringify(e)),true);
+  $('fields').disabled=false;$('saveBtn').disabled=false;
+ }).apiSaveSettingsDialogue(payload());}
+function load(){
+ setLoading(true,'Loading your settings…');
+ google.script.run.withSuccessHandler(function(state){
+  setLoading(false);render(state);
+ }).withFailureHandler(function(e){
+  setLoading(true,'Settings could not load: '+
+   (e&&e.message?e.message:JSON.stringify(e))+
+   ' — close and reopen Settings… to retry.',true);
+ }).apiSettingsDialogueState();}
+load();
+</script></body></html>

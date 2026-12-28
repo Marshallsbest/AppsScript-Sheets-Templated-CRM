@@ -555,3 +555,15 @@ project. See `docs/adr/0002-never-pin-library-development-mode.md`.
   email HTML (Gmail clipping limit).
 
 - **Save template and send / Send without saving** — the two bottom buttons in Send email (Luke, Dec 27): the first saves editor edits back into the template (Approved stamp preserved) then sends; the second sends with edits applied to that send only. The send editor is the regular template editor, identical — no dashboard button.
+
+- **Settings dialogue / brand card** — CRM Menu → Settings… (v71):
+  every editable setting in one interface; each brand card holds
+  all brand-specific information (industry, logo, colours, links,
+  feeder, CTAs) persisted as BRAND_<KEY>_* Settings values.
+- **Appearance theme** — SHEET_BG_COLOR / FORM_CELL_COLOR /
+  BORDER_COLOR theming dashboard, Settings cards and every
+  interface dialogue.
+- **New Status (retired)** — removed Dec 28; never seeded/offered,
+  historical column data untouched.
+- **Mobile stacking** — email halves (class mscrm-stack) stack
+  full-width under 620px; desktop/Outlook two columns.

@@ -2,13 +2,13 @@
 <html><head><base target="_top"><style>
 body{font-family:'Segoe UI',system-ui,-apple-system,Arial,sans-serif;color:#1c1b1f;margin:0;padding:22px;font-size:14px;line-height:1.55}
 p{margin:0 0 12px}
-.ex{background:#f3f0ea;border-radius:9px;padding:10px 13px;font-size:13px;margin:0 0 14px}
+.ex{background:var(--mscrm-bg,#f3f0ea);border-radius:9px;padding:10px 13px;font-size:13px;margin:0 0 14px}
 .ex b{color:#4a5568}label{display:block;font-weight:600;margin:12px 0 5px}
-input{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid #c9c4bb;border-radius:8px;font-size:14px;font-family:inherit}
+input{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid var(--mscrm-border,#c9c4bb);border-radius:8px;font-size:14px;font-family:inherit}
 .btns{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
 button{border:0;border-radius:8px;padding:10px 20px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
 button:disabled{opacity:.55;cursor:default}
-.primary{background:#4a5568;color:#fff}.ghost{background:#fff;border:1.5px solid #c9c4bb}
+.primary{background:#4a5568;color:#fff}.ghost{background:var(--mscrm-card,#fff);border:1.5px solid var(--mscrm-border,#c9c4bb)}
 #msg{margin-top:12px;font-size:13px;white-space:pre-wrap}
 .spin{display:inline-block;width:14px;height:14px;border:2.5px solid #e8ddcf;border-top-color:#4a5568;border-radius:50%;vertical-align:-3px;margin-right:8px;animation:sp 0.8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}

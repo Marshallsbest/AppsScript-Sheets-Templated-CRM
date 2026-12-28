@@ -2,30 +2,30 @@
 <html><head><base target="_top"><style>
 body{font-family:'Segoe UI',system-ui,-apple-system,Arial,sans-serif;color:#1c1b1f;margin:0;padding:22px;font-size:14px;line-height:1.55}
 h2{margin:0 0 8px;font-size:17px}p{margin:0 0 12px}
-.ex{background:#f3f0ea;border-radius:9px;padding:10px 13px;font-size:13px;margin:0 0 14px}
+.ex{background:var(--mscrm-bg,#f3f0ea);border-radius:9px;padding:10px 13px;font-size:13px;margin:0 0 14px}
 .ex b{color:#4a5568}label{display:block;font-weight:600;margin:12px 0 5px}
 .hint{font-weight:400;color:#5f5a52;font-size:12.5px}
-input,textarea,select{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid #c9c4bb;border-radius:8px;font-size:14px;font-family:inherit}
+input,textarea,select{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid var(--mscrm-border,#c9c4bb);border-radius:8px;font-size:14px;font-family:inherit}
 textarea{line-height:1.55;resize:vertical}
 .row{display:flex;gap:12px}.row>div{flex:1}
 .btns{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
 button{border:0;border-radius:8px;padding:10px 20px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
-.primary{background:#4a5568;color:#fff}.ghost{background:#fff;border:1.5px solid #c9c4bb}
+.primary{background:#4a5568;color:#fff}.ghost{background:var(--mscrm-card,#fff);border:1.5px solid var(--mscrm-border,#c9c4bb)}
 button:disabled{opacity:.45;cursor:default}
 .tab.on{background:#4a5568;color:#fff;border:1.5px solid #4a5568}
 #loadMsg{display:none;background:#fff3d6;border:1.5px solid #d9a400;border-radius:10px;padding:12px 14px;margin:0 0 14px;font-weight:600}
 #loadMsg.error{background:#fde8e8;border-color:#c0392b;color:#7b1d12}
 #msg{margin-top:12px;font-size:13px;white-space:pre-wrap}
-#which{background:#f3f0ea;border:1.5px solid #ddd6ca;border-radius:10px;padding:12px 14px;margin:0 0 14px}
+#which{background:var(--mscrm-bg,#f3f0ea);border:1.5px solid var(--mscrm-border,#ddd6ca);border-radius:10px;padding:12px 14px;margin:0 0 14px}
 #dirty{color:#9a5b00;font-weight:600;font-size:13px;margin-top:10px;display:none}
 #previewWrap{margin-top:18px}
-#preview{border:1.5px solid #ddd6ca;border-radius:10px;padding:18px;background:#fff;overflow:auto}
+#preview{border:1.5px solid var(--mscrm-border,#ddd6ca);border-radius:10px;padding:18px;background:#fff;overflow:auto}
 .step{color:#4a5568;font-weight:700}
-.rich{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid #c9c4bb;border-radius:8px;font-size:14px;font-family:inherit;line-height:1.55;min-height:64px;background:#fff}
+.rich{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid var(--mscrm-border,#c9c4bb);border-radius:8px;font-size:14px;font-family:inherit;line-height:1.55;min-height:64px;background:#fff}
 .rich:focus{outline:2px solid #4a5568}
 #richBar button{padding:6px 10px}
 #sendBar{display:none;position:sticky;bottom:0;background:#fff;
-border-top:1.5px solid #ddd6ca;padding:12px 0;margin-top:16px;
+border-top:1.5px solid var(--mscrm-border,#ddd6ca);padding:12px 0;margin-top:16px;
 align-items:center;gap:12px;justify-content:space-between}
 #sendBar .to{font-size:13px;color:#4a5568}
 </style></head><body>
@@ -95,9 +95,12 @@ Email Templates / brand folder. The single preview below
 follows the grid while you build.</p>
 
 <div class="row">
-<div><label>Brand colour (dividers + button)</label>
+<div><label>Brand primary colour (dividers + button)</label>
 <input type="color" id="brandColor" value="#4a5568">
 <span class="hint" id="brandColorHex"></span></div>
+<div><label>Brand secondary colour</label>
+<input type="color" id="secondaryColor" value="#f3f0ea">
+<span class="hint" id="secondaryColorHex"></span></div>
 <div><label>Footer background colour</label>
 <input type="color" id="footerColor" value="#f3f0ea">
 <span class="hint" id="footerColorHex"></span></div>
@@ -111,8 +114,8 @@ follows the grid while you build.</p>
 <label><input type="checkbox" id="titleEnabled" checked
  style="width:auto"> Custom title text below the hero</label>
 <div id="richBar" style="display:flex;gap:6px;flex-wrap:wrap;
-align-items:center;border:1.5px solid #c9c4bb;border-radius:8px;
-padding:8px;margin:8px 0;background:#fff">
+align-items:center;border:1.5px solid var(--mscrm-border,#c9c4bb);border-radius:8px;
+padding:8px;margin:8px 0;background:var(--mscrm-card,#fff)">
 <button type="button" class="ghost" title="Bold"
  onmousedown="event.preventDefault();richCmd('bold')"><b>B</b></button>
 <button type="button" class="ghost" title="Italic"
@@ -289,6 +292,24 @@ function showEdit(){
  document.getElementById('tabCreate').className='ghost tab';
  document.getElementById('picker').style.display='none';
  updateWhich();editPreview();}
+function applyBrandDefaults(){
+ // Brand card colours/logo feed new templates (Luke, Dec 28):
+ // primary -> dividers/button, secondary -> footer background,
+ // logo -> main header image when blank. Saved layouts keep
+ // their own colours (applyLayout runs after this).
+ var profile=state&&state.brandProfiles&&
+  state.brandProfiles[val('brand')];
+ if(!profile)return;
+ if(profile.primaryColor)
+  document.getElementById('brandColor').value=profile.primaryColor;
+ if(profile.secondaryColor){
+  document.getElementById('secondaryColor').value=
+   profile.secondaryColor;
+  document.getElementById('footerColor').value=
+   profile.secondaryColor;}
+ if(profile.logo&&!val('heroImage'))
+  document.getElementById('heroImage').value=profile.logo;
+ colourHex();}
 function showCreate(){
  view='create';
  document.getElementById('editView').style.display='none';
@@ -296,6 +317,7 @@ function showCreate(){
  document.getElementById('tabCreate').className='ghost tab on';
  document.getElementById('tabEdit').className='ghost tab';
  document.getElementById('picker').style.display='none';
+ applyBrandDefaults();
  updateWhich();colourHex();gridPreview();}
 function isDirty(){
  return val('subject')!==baselineSubject ||
@@ -508,6 +530,9 @@ function applyLayout(layout,title){
  document.getElementById('newTitle').value=title||'';
  if(layout.brandColor)
   document.getElementById('brandColor').value=layout.brandColor;
+ if(layout.secondaryColor)
+  document.getElementById('secondaryColor').value=
+   layout.secondaryColor;
  if(layout.footerColor)
   document.getElementById('footerColor').value=
    layout.footerColor;
@@ -545,7 +570,9 @@ function createFromLayout(){
  layout.approved=document.getElementById('approvedCreate')
    .checked;
  if(false){ layout={
-  brandColor:val('brandColor'),footerColor:val('footerColor'),
+  brandColor:val('brandColor'),
+  secondaryColor:val('secondaryColor'),
+  footerColor:val('footerColor'),
   dividers:document.getElementById('dividers').checked,
   heroEnabled:document.getElementById('heroEnabled').checked,
   heroImage:val('heroImage'),
@@ -640,7 +667,9 @@ function togglePicker(){
  }).withFailureHandler(fail).apiListDriveImages();}
 function collectLayout(){
  return {
-  brandColor:val('brandColor'),footerColor:val('footerColor'),
+  brandColor:val('brandColor'),
+  secondaryColor:val('secondaryColor'),
+  footerColor:val('footerColor'),
   dividers:document.getElementById('dividers').checked,
   heroEnabled:document.getElementById('heroEnabled').checked,
   heroImage:val('heroImage'),
@@ -820,6 +849,8 @@ function colourHex(){
  document.getElementById('brandColorHex').textContent=
   'Selected: '+val('brandColor')+
   ' — divider lines and button, see preview.';
+ document.getElementById('secondaryColorHex').textContent=
+  'Selected: '+val('secondaryColor')+' — footer background default.';
  document.getElementById('footerColorHex').textContent=
   'Selected: '+val('footerColor')+' — see preview.';}
 function gridHalf(half,side){
@@ -827,7 +858,7 @@ function gridHalf(half,side){
   ? 'padding:24px 0 24px 12px;'
   : 'padding:24px 12px 24px 0;';
  if(half.type==='image'){
-  return '<td width="50%" valign="top" style="'+gutter+
+  return '<td class="mscrm-stack" width="50%" valign="top" style="'+gutter+
    'max-width:50%;">'+
    (half.content
     ? '<img src="'+esc(half.content)+'" alt="" '+
@@ -836,7 +867,7 @@ function gridHalf(half,side){
     : '<div style="background:#eee;padding:36px 0;'+
       'text-align:center;color:#5f5a52;">Image half</div>')+
    '</td>';}
- return '<td width="50%" valign="top" style="'+gutter+
+ return '<td class="mscrm-stack" width="50%" valign="top" style="'+gutter+
   'max-width:50%;font-family:Arial,Helvetica,sans-serif;'+
   'font-size:15px;line-height:1.6;'+
   'overflow-wrap:break-word;word-wrap:break-word;">'+
@@ -914,7 +945,7 @@ function gridPreview(){
   '<table role="presentation" width="100%" cellpadding="0" '+
   'cellspacing="0" border="0" '+
   'style="background-color:#ffffff;">'+rows+'</table>';}
-['brandColor','footerColor','dividers','heroEnabled','heroImage',
+['brandColor','secondaryColor','footerColor','dividers','heroEnabled','heroImage',
  'titleEnabled','ctaEnabled','ctaText','ctaLink',
  'footerType','footerImage','footerText','newTitle']
  .forEach(function(id){
@@ -939,7 +970,8 @@ document.getElementById('brand')
  .addEventListener('change',function(){
   fillTitles();updateWhich();
   if(MODE==='send'){resetSendEdits();loadSendTemplate();}
-  else if(view==='edit')loadEdit();else gridPreview();});
+  else if(view==='edit')loadEdit();
+  else{applyBrandDefaults();gridPreview();}});
 document.getElementById('key')
  .addEventListener('change',function(){
   if(MODE==='send'){resetSendEdits();loadSendTemplate();}else loadEdit();});
@@ -1000,6 +1032,7 @@ if(MODE==='send'){
   fillTitles(st.selectedKey);
   document.getElementById('sendSubject').value=st.subject||'';
   sendLayoutLoaded=!!st.layout;
+  applyBrandDefaults();
   if(st.layout)applyLayout(st.layout,st.selectedKey);
   loadSendTemplate();
  }).withFailureHandler(failTop).apiSendEditorState();

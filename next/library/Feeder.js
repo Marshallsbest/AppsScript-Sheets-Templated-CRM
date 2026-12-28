@@ -486,7 +486,13 @@ function compileLeads(spreadsheetId) {
       seen[identity] = true;
       rec['Brand'] = brand;
       rec['Lead Source'] = tab;
-      if (!_norm_(rec['Industry'])) rec['Industry'] = 'Unassigned';
+      if (!_norm_(rec['Industry'])) {
+        // Brand card industry inherits to new leads (Luke,
+        // Dec 28); the profile is copied into this feeder's
+        // Settings when the brand card is saved/connected.
+        rec['Industry'] = getBrandProfile(spreadsheetId, brand)
+          .industry || 'Unassigned';
+      }
       rec['Customer Number'] =
         numbering.prefix + '-' + (numbering.next++);
       var outHeaders = _headers_(compiler).filter(Boolean);

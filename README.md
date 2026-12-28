@@ -482,3 +482,19 @@ the rename happens in place so content and Settings-guide
 links survive.
 
 - Info to be sent pick opens the send editor preview-only (onEdit attempt, LAST_EDITOR_OPEN_RESULT diagnostic; CRM Menu → Send email… always opens it — no dashboard button, removed Dec 27). Send editor is the regular template editor identical (main header image, title, content rows, CTA, footer, colours); bottom buttons Save template and send (saves back, Approved stamp preserved) and Send without saving.
+
+- Settings interface (v71, Dec 28): CRM Menu → Settings… edits every
+  setting in one wide dialogue — Your details, brand cards (name,
+  Industry dropdown, logo + Drive picker, primary/secondary colours,
+  brand page + affiliate links, connected feeder link/state, CTA list
+  + designer jump, Add another brand; rename migrates records),
+  working hours/call length, email defaults, Appearance colours
+  (SHEET_BG_COLOR/FORM_CELL_COLOR/BORDER_COLOR theme dashboard +
+  every dialogue/card) + menu name, dropdown lists, Help tutorial
+  video link (CRM Menu → Watch the tutorial; Getting Started),
+  placeholder reference (incl. [BRAND_LINK]/[AFFILIATE_LINK]/
+  [BRAND_LOGO]), read-only system settings. Users need only leads
+  page + dashboard day to day. New Status retired: not seeded,
+  not offered, existing column data untouched. Email content-row
+  halves stack full-width under 620px (mobile); desktop/Outlook
+  keep two columns.

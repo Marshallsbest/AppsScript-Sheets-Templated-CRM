@@ -2,22 +2,21 @@
 <html><head><base target="_top"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
 body{font-family:'Segoe UI',system-ui,-apple-system,Arial,sans-serif;color:#1c1b1f;margin:0;padding:16px;font-size:14px;line-height:1.5;max-width:640px;margin:0 auto}
 h2{margin:0 0 4px;font-size:18px}.sub{color:#5f5a52;font-size:13px;margin-bottom:14px}
-.card{border:1.5px solid #ddd6ca;border-radius:12px;padding:14px;margin:0 0 12px;cursor:pointer;background:#fff}
+.card{border:1.5px solid var(--mscrm-border,#ddd6ca);border-radius:12px;padding:14px;margin:0 0 12px;cursor:pointer;background:var(--mscrm-card,#fff)}
 .card.sel{border-color:#4a5568}.card b{font-size:15px}
 .meta{color:#5f5a52;font-size:13px}
 label{display:block;font-weight:600;margin:12px 0 5px}
-input,select,textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid #c9c4bb;border-radius:8px;font-size:14px;font-family:inherit}
+input,select,textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid var(--mscrm-border,#c9c4bb);border-radius:8px;font-size:14px;font-family:inherit}
 button{border:0;border-radius:8px;padding:11px 20px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;background:#4a5568;color:#fff;margin:14px 8px 0 0}
-button.ghost{background:#fff;border:1.5px solid #c9c4bb;color:#1c1b1f}
+button.ghost{background:var(--mscrm-card,#fff);border:1.5px solid var(--mscrm-border,#c9c4bb);color:#1c1b1f}
 #msg{margin-top:12px;font-size:13px;white-space:pre-wrap}
-#preview{border:1.5px solid #ddd6ca;border-radius:10px;padding:12px;margin-top:12px;display:none}
+#preview{border:1.5px solid var(--mscrm-border,#ddd6ca);border-radius:10px;padding:12px;margin-top:12px;display:none}
 </style></head><body>
 <h2>MS CRM — Calling</h2>
 <div class="sub">Pick a lead from the Action Dashboard, make the call, save the outcome. Follow-ups book themselves inside your working hours.</div>
 <div id="queue">Loading queue…</div>
 <div id="form" style="display:none">
 <label>Status</label><select id="status"></select>
-<label>New status</label><select id="newStatus"></select>
 <label>Follow-up</label><select id="followUp"></select>
 <label>Info to send</label><select id="info"></select>
 <label>Call notes</label><textarea id="notes" rows="4"></textarea>
@@ -36,8 +35,7 @@ var Q=null, current=null;
 function fill(id,vals){var s=document.getElementById(id);s.innerHTML='';
  vals.forEach(function(v){var o=document.createElement('option');o.textContent=v;s.appendChild(o);});}
 google.script.run.withSuccessHandler(function(q){
- Q=q; fill('status',q.lists.status); fill('newStatus',q.lists.newStatus);
- fill('followUp',q.lists.followUp); fill('info',[''].concat(q.lists.info));
+ Q=q; fill('status',q.lists.status); fill('followUp',q.lists.followUp); fill('info',[''].concat(q.lists.info));
  fill('templateKey',q.templateKeys);
  fill('ctaTitle',['None']);
  var box=document.getElementById('queue');
@@ -58,7 +56,6 @@ google.script.run.withSuccessHandler(function(q){
 }).apiGetQueue();
 function record(){var r=Object.assign({},current);
  r['Status']=document.getElementById('status').value;
- r['New Status']=document.getElementById('newStatus').value;
  r['Follow-up']=document.getElementById('followUp').value;
  r['Info Sent']=document.getElementById('info').value;return r;}
 function save(){

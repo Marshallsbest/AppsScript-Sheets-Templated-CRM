@@ -64,4 +64,6 @@ declare const MSCRM: {
   templateTitlesFor: typeof templateTitlesFor;
   getInfoSelection: typeof getInfoSelection;
   getSendEditorState: typeof getSendEditorState;
+  getSettingsDialogueState: typeof getSettingsDialogueState;
+  saveSettingsDialogue: typeof saveSettingsDialogue;
 };

@@ -154,6 +154,85 @@
  * @property {number} minutes slot length in minutes
  */
 
+/**
+ * One brand card from the Settings dialogue: everything
+ * brand-specific in one place (Luke, Dec 28). Persisted as
+ * BRAND_<KEY>_* Settings values; feederUrl/ctas are read-only
+ * views of the feeder record (AB:AC) and CTA library (AK:AO).
+ * @typedef {Object} BrandProfile
+ * @property {string} originalName brand name as loaded ('' for a new brand card)
+ * @property {string} name brand name (editable; rename migrates records)
+ * @property {string} industry type of business, from the Industries list
+ * @property {string} logo logo URL or Drive link
+ * @property {string} primaryColor primary brand colour hex
+ * @property {string} secondaryColor secondary brand colour hex
+ * @property {string} link brand homepage / brand page link
+ * @property {string} affiliateLink affiliate link
+ * @property {string} feederUrl connected feeder spreadsheet URL, '' when none
+ * @property {boolean} connected a feeder is connected for this brand
+ * @property {CallToAction[]} ctas saved call to actions for this brand
+ */
+/**
+ * One follow-up dropdown entry with its duration.
+ * @typedef {Object} FollowUpOption
+ * @property {string} label option label
+ * @property {string} hours hours until follow-up ('' for none/custom)
+ */
+/**
+ * One working-hours row for the Settings dialogue.
+ * @typedef {Object} SettingsHoursRow
+ * @property {string} day day name
+ * @property {string} start start of day HH:MM, '' when not worked
+ * @property {string} lunchStart lunch start HH:MM
+ * @property {string} lunchStop lunch stop HH:MM
+ * @property {string} end end of day HH:MM
+ */
+/**
+ * Appearance colours theming the dashboard and every interface
+ * dialogue (Luke, Dec 28).
+ * @typedef {Object} AppearanceTheme
+ * @property {string} bgColor SHEET_BG_COLOR
+ * @property {string} cardColor FORM_CELL_COLOR
+ * @property {string} borderColor BORDER_COLOR
+ * @property {string} menuName MENU_NAME
+ */
+/**
+ * Settings dialogue opening state: every editable setting in
+ * one lightweight read, so users only need the leads page and
+ * dashboard day to day (Luke, Dec 28).
+ * @typedef {Object} SettingsDialogueState
+ * @property {YourDetails} details Your details + email defaults
+ * @property {BrandProfile[]} brands brand cards
+ * @property {string[]} industries Industries dropdown list
+ * @property {{status: string[], followUp: FollowUpOption[], checkboxFields: string[]}} lists editable dropdown lists
+ * @property {SettingsHoursRow[]} hours working hours rows
+ * @property {number} callLengthMinutes ticked call length
+ * @property {AppearanceTheme} appearance appearance colours + menu name
+ * @property {PlaceholderReferenceRow[]} placeholders placeholder reference (read-only)
+ * @property {Object.<string, string>} system system settings (read-only)
+ */
+/**
+ * Settings dialogue save payload (same shape as the state,
+ * minus read-only feeder/CTA/placeholder/system views).
+ * @typedef {Object} SettingsDialoguePayload
+ * @property {YourDetails} [details] Your details + email defaults
+ * @property {BrandProfile[]} [brands] brand cards
+ * @property {string[]} [industries] Industries list
+ * @property {{status?: string[], followUp?: FollowUpOption[], checkboxFields?: string[]}} [lists] dropdown lists
+ * @property {SettingsHoursRow[]} [hours] working hours rows
+ * @property {number} [callLengthMinutes] call length
+ * @property {AppearanceTheme} [appearance] appearance colours + menu name
+ */
+/**
+ * Result of saveSettingsDialogue.
+ * @typedef {Object} SaveSettingsResult
+ * @property {boolean} ok saved (false when validation refused; nothing written)
+ * @property {string} message plain-words outcome
+ * @property {string[]} [brands] brand list after saving
+ * @property {string[]} [renamed] "Old -> New" brand renames applied
+ * @property {string[]} [warnings] non-fatal notes (e.g. feeder copy failed)
+ */
+
 /* ---- Setup and creation ---- */
 
 /**
@@ -196,6 +275,7 @@
  * @property {string} [website] USER_WEBSITE
  * @property {string} [bookingLink] BOOKING_LINK
  * @property {string} [tagline] TAGLINE
+ * @property {string} [tutorialVideoUrl] TUTORIAL_VIDEO_URL
  */
 /**
  * Result of saveYourDetails.
@@ -418,7 +498,8 @@
  * @property {string} [footerImage] footer signature image URL
  * @property {string} [footerText] footer signature text
  * @property {string} [footerColor] footer background colour
- * @property {string} [brandColor] brand colour for dividers/CTA
+ * @property {string} [brandColor] brand primary colour for dividers/CTA
+ * @property {string} [secondaryColor] brand secondary colour (footer background default)
  * @property {boolean} [dividers] brand-colour lines between sections
  * @property {boolean} [approved] Approved for send stamp to write on save (Settings AA)
  * @property {string} [subject] subject line to save with the template (Save template and send, Luke Dec 27); absent leaves the saved subject
@@ -488,7 +569,6 @@
  * @typedef {Object} QueueLists
  * @property {Array<string|number>} status Status options
  * @property {Array<string|number>} followUp Follow-up options
- * @property {Array<string|number>} newStatus New Status options
  * @property {Array<string|number>} info Info to be sent
  * @property {Array<string|number>} industries Industries
  */
@@ -612,6 +692,7 @@
  * the bottom; edits apply to this send only (Luke, Dec 25).
  * @typedef {Object} SendEditorState
  * @property {string[]} brands owner brands
+ * @property {Object.<string, BrandProfile>} brandProfiles brand cards by brand (colours/logo/links)
  * @property {string} brand loaded lead's brand, selected on open
  * @property {Object.<string, string[]>} templatesByBrand approved template titles per brand
  * @property {string[]} templateKeys approved template titles across brands
@@ -627,6 +708,7 @@
  * Lightweight Templates designer opening state (one Settings read).
  * @typedef {Object} TemplateDesignerState
  * @property {string[]} brands owner brands
+ * @property {Object.<string, BrandProfile>} brandProfiles brand cards by brand (colours/logo/links)
  * @property {string} brand first brand, selected on open
  * @property {Object.<string, string[]>} templatesByBrand template titles per brand (expandable)
  * @property {string[]} templateKeys template titles across brands
@@ -683,6 +765,7 @@
  * @typedef {Object} CallToActionState
  * @property {string[]} brands owner brands
  * @property {string} brand chosen brand
+ * @property {string} brandColor brand primary colour (new CTA default)
  * @property {CallToAction[]} ctas saved call to actions
  */
 /**

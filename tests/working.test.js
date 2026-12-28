@@ -305,7 +305,8 @@ test('getQueue returns queue records, brands, lists, template keys', () => {
   assert.deepEqual(queue.brands, ['Brand 1', 'Brand 2']);
   assert.ok(queue.lists.status.includes('Save to CRM'));
   assert.ok(queue.lists.followUp.includes('Callback tomorrow'));
-  assert.ok(queue.lists.newStatus.includes('Just Arrived'));
+  assert.equal(queue.lists.newStatus, undefined,
+    'New Status retired — not offered');
   assert.ok(queue.lists.industries.includes('Unassigned'));
   assert.equal(queue.templateKeys.length, 0,
     'approved templates only — none stamped yet');
@@ -1724,8 +1725,11 @@ test('_emailHtmlBytes_/_emailSizeGuard_ MSO wrapper, inline-only, size block', (
   assert.match(html, /xmlns:v="urn:schemas-microsoft-com:vml"/);
   assert.match(html, /role="presentation"[^>]*cellpadding="0"[^>]*cellspacing="0"[^>]*border="0"/);
   assert.match(html, /<img[^>]*alt="Brand 1"[^>]*width="640"/);
-  // Inline CSS only: no style block, no flex/grid/positioning.
-  assert.ok(!/<style/i.test(html));
+  // Inline CSS, plus the one mobile-stacking media query
+  // (Luke, Dec 28); no flex/grid/positioning.
+  assert.match(html, /@media only screen and \(max-width:620px\)/);
+  assert.match(html, /class="mscrm-stack"/);
+  assert.equal((html.match(/<style/g)||[]).length, 1);
   assert.ok(!/display:\s*(flex|grid)|position:/i.test(html));
   // Oversized layout blocked at save, nothing written.
   const big = lib.createTemplateFromLayout('work1', 'Brand 1',
@@ -1844,8 +1848,13 @@ test('_sanitizeRichHtml_/_richTextHtml_ email-safe inline HTML', () => {
   });
   assert.match(html, /<b>Bold<\/b> words/);
   assert.match(html, /color:#d45d00">Hello/);
-  assert.ok(!html.includes('<style'),
-    'no style blocks in generated email');
+  // Only style block is the mobile-stacking media query.
+  assert.ok(html.includes('@media only screen and ' +
+    '(max-width:620px)'), 'mobile stacking media query');
+  assert.ok(html.includes('class="mscrm-stack"'),
+    'halves stack full-width on narrow screens');
+  assert.ok(html.includes('<!--[if mso]>'),
+    'Outlook MSO wrapper unchanged');
 });
 
 test('_removeEditorButton_ removes only the v67 button image', () => {

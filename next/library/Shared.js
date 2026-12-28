@@ -183,9 +183,12 @@ function ensureSettings(ss) {
     existing[seed[0]] = nextRow;
     nextRow++;
   });
-  // Dropdown lists, one column each from E.
-  var listNames = Object.keys(SEED_LISTS);
-  listNames.forEach(function (name, i) {
+  // Dropdown lists, one column each from E, in fixed
+  // SETTINGS_LIST_ORDER so columns never shift. The retired
+  // 'New Status options' slot (H) is never seeded or rewritten
+  // (Luke, Dec 28) — existing values there stay untouched.
+  SETTINGS_LIST_ORDER.forEach(function (name, i) {
+    if (name === 'New Status options') return;
     var col = LIST_START_COL + i;
     if (hdr(col) === name) return;
     sh.getRange(1, col).setValue(name).setFontWeight('bold');
@@ -513,6 +516,645 @@ function _roleFromTitle_(title) {
   return /feeder/i.test(String(title || '')) ? 'feeder' : '';
 }
 /**
+ * @function _brandSettingKey_
+ * @description Settings-key fragment for a brand: upper-case, every run of non-alphanumerics collapsed to one underscore, edge underscores trimmed (Brand One -> BRAND_ONE). Per-brand settings are BRAND_<KEY>_*, FOOTER_<KEY>, SENDER_<KEY> and friends.
+ * @param {string} brand  brand name
+ * @returns {string} key fragment, possibly empty for a punctuation-only name
+ */
+function _brandSettingKey_(brand) {
+  return _norm_(brand).toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+}
+/**
+ * @function _validHexColor_
+ * @description Returns the value when it is a #RRGGBB hex colour (normalised lower-case), otherwise the fallback — appearance and brand colours are validated before they reach CSS or sheet backgrounds.
+ * @param {CellValue} value  candidate colour
+ * @param {string} fallback  colour to use when invalid/blank
+ * @returns {string} a valid hex colour
+ */
+function _validHexColor_(value, fallback) {
+  var v = _norm_(value);
+  return /^#[0-9a-fA-F]{6}$/.test(v) ? v.toLowerCase() : fallback;
+}
+/**
+ * @function _brandProfileFromSettings_
+ * @description Builds one brand card (BrandProfile) from a Settings map: industry, logo, primary/secondary colours, brand page and affiliate links from BRAND_<KEY>_* values. A brand with no saved primary colour inherits the legacy USER_BRAND_COLOR (migration, Luke Dec 28), so existing spreadsheets keep their colour until the card is saved. Feeder URL and CTA list are attached by the caller (read-only views).
+ * @param {SettingsMap} settings  Settings key/value map
+ * @param {string} brand  brand name
+ * @param {string} feederUrl  connected feeder URL, '' when none
+ * @param {CallToAction[]} ctas  saved call to actions for the brand
+ * @returns {BrandProfile} the brand card
+ */
+function _brandProfileFromSettings_(settings, brand, feederUrl,
+    ctas) {
+  var key = _brandSettingKey_(brand);
+  var prefix = 'BRAND_' + key + '_';
+  return {
+    originalName: brand,
+    name: brand,
+    industry: settings[prefix + 'INDUSTRY'] || '',
+    logo: settings[prefix + 'LOGO'] || '',
+    primaryColor: _validHexColor_(
+      settings[prefix + 'PRIMARY_COLOR'] ||
+        settings['USER_BRAND_COLOR'], '#4a5568'),
+    secondaryColor: _validHexColor_(
+      settings[prefix + 'SECONDARY_COLOR'], '#f3f0ea'),
+    link: settings[prefix + 'LINK'] || '',
+    affiliateLink: settings[prefix + 'AFFILIATE_LINK'] || '',
+    feederUrl: feederUrl || '',
+    connected: !!_norm_(feederUrl),
+    ctas: ctas || []
+  };
+}
+/**
+ * @function getBrandProfile
+ * @description Reads one brand's card values (industry, logo, colours, links) from Settings, with its connected feeder URL. Used by placeholders, designers, feeder compile (industry inheritance) and the Settings dialogue.
+ * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
+ * @param {string} brand  brand name
+ * @returns {BrandProfile} the brand card (ctas empty here; the Settings state fills them)
+ */
+function getBrandProfile(spreadsheetId, brand) {
+  return _brandProfileFromSettings_(getSettings(spreadsheetId),
+    brand, getFeederUrl(spreadsheetId, brand), []);
+}
+/**
+ * @function _setSettingsBatch_
+ * @description Writes many Settings key/value pairs in one pass: existing keys update in place, new keys append below the table (Copy? unticked, checkbox inserted). One narrow read for the whole batch instead of a read per setting.
+ * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
+ * @param {Object.<string, CellValue>} values  setting key to value
+ * @returns {number} number of settings written
+ */
+function _setSettingsBatch_(ss, values) {
+  var sh = _sheet_(ss, SETTINGS_SHEET) || ensureSettings(ss);
+  /** @type {Object.<string, number>} */
+  var rowsByKey = {};
+  _rows_(sh, 2).forEach(function (r, i) {
+    if (_norm_(r[0])) rowsByKey[_norm_(r[0])] = i + 2;
+  });
+  var nextRow = Math.max(sh.getLastRow(), 1) + 1;
+  var written = 0;
+  Object.keys(values || {}).forEach(function (key) {
+    var row = rowsByKey[key];
+    if (row) {
+      sh.getRange(row, 2).setValue(values[key]);
+    } else {
+      sh.getRange(nextRow, 1, 1, 3)
+        .setValues([[key, values[key], false]]);
+      sh.getRange(nextRow, 3).insertCheckboxes();
+      rowsByKey[key] = nextRow;
+      nextRow++;
+    }
+    written++;
+  });
+  return written;
+}
+/**
+ * @function _settingsListColumn_
+ * @description Finds a dropdown-list column on Settings by its row-1 header text (1-based), or 0 when the list column is absent. Columns are found by header, never assumed, so the retired New Status column can keep its slot without shifting anything.
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} sh  Settings sheet
+ * @param {string} name  list name as it appears in row 1
+ * @returns {number} 1-based column, or 0
+ */
+function _settingsListColumn_(sh, name) {
+  var headers = _headers_(sh);
+  for (var i = 0; i < headers.length; i++) {
+    if (_norm_(headers[i]) === name) return i + 1;
+  }
+  return 0;
+}
+/**
+ * @function _writeSettingsList_
+ * @description Replaces one dropdown list's values under its Settings header, clearing stale entries below the new list. Only that list's column is touched; neighbouring lists (and the retired New Status column) are left exactly as they are.
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} sh  Settings sheet
+ * @param {string} name  list name as it appears in row 1
+ * @param {Array<string|number>} values  new list values in order
+ * @returns {boolean} true when the column was found and written
+ */
+function _writeSettingsList_(sh, name, values) {
+  var col = _settingsListColumn_(sh, name);
+  if (!col) return false;
+  var oldCount = Math.max(sh.getLastRow() - 1, 0);
+  var clearCount = Math.max(oldCount, values.length);
+  if (clearCount > 0) {
+    sh.getRange(2, col, clearCount, 1).clearContent();
+  }
+  if (values.length) {
+    sh.getRange(2, col, values.length, 1)
+      .setValues(values.map(function (v) { return [v]; }));
+  }
+  return true;
+}
+/**
+ * @function getSettingsDialogueState
+ * @description Lightweight opening state for the Settings dialogue (Luke, Dec 28 — users should only need the leads page and dashboard; every setting is edited here, never by hunting the Settings sheet): Your details, brand cards (name, industry dropdown value, logo, primary/secondary colours, brand page + affiliate links, connected feeder link, CTA list), working hours + call length, email defaults, appearance colours + menu name, editable dropdown lists, placeholder reference and read-only system settings — all derived from ONE Settings grid read, no repair, no queue read.
+ * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
+ * @returns {SettingsDialogueState} dialogue opening state
+ */
+function getSettingsDialogueState(spreadsheetId) {
+  var ss = _ss_(spreadsheetId);
+  var grid = _settingsGrid_(ss);
+  /** @type {SettingsMap} */
+  var settings = {};
+  grid.slice(1).forEach(function (r) {
+    if (_norm_(r[0])) settings[_norm_(r[0])] = _norm_(r[1]);
+  });
+  var headers = (grid[0] || []).map(function (h) {
+    return _norm_(h);
+  });
+  /**
+   * @param {string} name  list name in Settings row 1
+   * @returns {string[]} list values or seed fallback
+   */
+  function list(name) {
+    var col = headers.indexOf(name);
+    if (col < 0) {
+      return (SEED_LISTS[name] || []).map(function (v) {
+        return _norm_(v);
+      }).filter(Boolean);
+    }
+    var vals = grid.slice(1).map(function (r) {
+      return _norm_(r[col]);
+    }).filter(Boolean);
+    return vals.length ? vals
+      : (SEED_LISTS[name] || []).map(function (v) {
+          return _norm_(v);
+        }).filter(Boolean);
+  }
+  var followLabels = list('Follow-up options');
+  var followHours = list('Follow-up durations (hours)');
+  /** @type {Object.<string, string>} */
+  var feederByBrand = {};
+  grid.slice(1).forEach(function (r) {
+    if (_norm_(r[27]) && _norm_(r[28])) {
+      feederByBrand[_key_(r[27])] = _norm_(r[28]);
+    }
+  });
+  /** @type {Object.<string, CallToAction[]>} */
+  var ctasByBrand = {};
+  grid.slice(1).forEach(function (r) {
+    var brand = _norm_(r[36]), title = _norm_(r[37]);
+    if (!brand || !title) return;
+    var k = _key_(brand);
+    if (!ctasByBrand[k]) ctasByBrand[k] = [];
+    ctasByBrand[k].push({ title: title, text: _norm_(r[38]),
+      link: _norm_(r[39]),
+      color: _validHexColor_(r[40], '#4a5568') });
+  });
+  var brands = _parseBrands_(settings['USER_BRANDS'] || '')
+    .map(function (brand) {
+      return _brandProfileFromSettings_(settings, brand,
+        feederByBrand[_key_(brand)] || '',
+        ctasByBrand[_key_(brand)] || []);
+    });
+  /** @type {SettingsHoursRow[]} */
+  var hours = WORKING_HOURS_DEFAULTS.map(function (d, i) {
+    var row = grid[i + 1] || [];
+    return {
+      day: _norm_(row[13]) || d[0],
+      start: _norm_(row[14]), lunchStart: _norm_(row[15]),
+      lunchStop: _norm_(row[16]), end: _norm_(row[17])
+    };
+  });
+  var callLength = 30;
+  for (var i = 1; i < grid.length; i++) {
+    if (grid[i][20] === true) {
+      var mins = _parseTime_(grid[i][19]);
+      if (mins) { callLength = mins; break; }
+    }
+  }
+  return {
+    details: {
+      fullName: settings['USER_FULLNAME'] || '',
+      mobile: settings['USER_MOBILE'] || '',
+      email: settings['USER_EMAIL'] || '',
+      company: settings['USER_COMPANY'] || '',
+      companyAddress: settings['USER_COMPANY_ADDRESS'] || '',
+      companyPhone: settings['USER_COMP_PHONE'] || '',
+      website: settings['USER_WEBSITE'] || '',
+      bookingLink: settings['BOOKING_LINK'] || '',
+      tagline: settings['TAGLINE'] || '',
+      tutorialVideoUrl: settings['TUTORIAL_VIDEO_URL'] || ''
+    },
+    brands: brands,
+    industries: list('Industries'),
+    lists: {
+      status: list('Status options'),
+      followUp: followLabels.map(function (label, i) {
+        return { label: label, hours: followHours[i] || '' };
+      }),
+      checkboxFields: list('Checkbox fields')
+    },
+    hours: hours,
+    callLengthMinutes: callLength,
+    appearance: {
+      bgColor: _validHexColor_(settings['SHEET_BG_COLOR'],
+        '#ededed'),
+      cardColor: _validHexColor_(settings['FORM_CELL_COLOR'],
+        '#ffffff'),
+      borderColor: _validHexColor_(settings['BORDER_COLOR'],
+        '#a6a6a6'),
+      menuName: settings['MENU_NAME'] || 'CRM Menu'
+    },
+    placeholders: PLACEHOLDER_REFERENCE,
+    system: {
+      SHEET_ROLE: settings['SHEET_ROLE'] || '',
+      SETUP_COMPLETE: settings['SETUP_COMPLETE'] || '',
+      BLUEPRINT_VERSION: settings['BLUEPRINT_VERSION'] || '',
+      FEEDER_BRAND: settings['FEEDER_BRAND'] || '',
+      WORKING_SHEET_URL: settings['WORKING_SHEET_URL'] || '',
+      WEBAPP_URL: settings['WEBAPP_URL'] || ''
+    }
+  };
+}
+/**
+ * @function _renameBrandRecords_
+ * @description Migrates every brand-bearing record when a brand is renamed in the Settings dialogue: Template Links rows (W), feeder record (AB), Brand Industry Exclusions (AH), Call to Actions (AK), per-brand Settings keys (BRAND_/FOOTER_/FOOTER_DESIGN_/SENDER_<KEY> — values copied to the new key, old key cleared), and the brand page sheet itself. Lead records already saved keep the old brand name as history; the caller refuses the rename up front when the new page name is taken.
+ * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the working spreadsheet
+ * @param {string} oldName  current brand name
+ * @param {string} newName  new brand name
+ * @returns {void}
+ */
+function _renameBrandRecords_(ss, oldName, newName) {
+  var sh = /** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (
+    _sheet_(ss, SETTINGS_SHEET));
+  if (sh && sh.getLastRow() >= 2) {
+    var last = sh.getLastRow();
+    [23, 28, 34, 37].forEach(function (col) {
+      if (sh.getMaxColumns() < col) return;
+      var vals = sh.getRange(2, col, last - 1, 1).getValues();
+      vals.forEach(function (r, i) {
+        if (_key_(r[0]) === _key_(oldName)) {
+          sh.getRange(i + 2, col).setValue(newName);
+        }
+      });
+    });
+    var oldKey = _brandSettingKey_(oldName);
+    var newKey = _brandSettingKey_(newName);
+    if (oldKey && newKey && oldKey !== newKey) {
+      /** @type {Object.<string, CellValue>} */
+      var moved = {};
+      _rows_(sh, 2).forEach(function (r) {
+        var key = _norm_(r[0]);
+        ['BRAND_', 'FOOTER_', 'FOOTER_DESIGN_', 'SENDER_']
+          .forEach(function (prefix) {
+            if (key.indexOf(prefix + oldKey) === 0 &&
+                (prefix === 'BRAND_' ||
+                 key === prefix + oldKey)) {
+              moved[prefix + newKey +
+                key.slice((prefix + oldKey).length)] = r[1];
+              moved[key] = '';
+            }
+          });
+      });
+      if (Object.keys(moved).length) _setSettingsBatch_(ss, moved);
+    }
+  }
+  var page = _sheet_(ss, oldName);
+  if (page && _key_(oldName) !== _key_(newName)) {
+    page.setName(newName);
+  }
+}
+/**
+ * @function _propagateBrandProfile_
+ * @description Copies a brand card's profile values into its connected feeder spreadsheet's Settings (same BRAND_<KEY>_* keys), so feeder compile inherits the brand industry for new leads and the feeder carries the same colours/links. Best-effort: a feeder that cannot be opened returns a plain warning instead of failing the save.
+ * @param {BrandProfile} profile  saved brand card
+ * @param {string} feederUrl  connected feeder URL, '' when none
+ * @returns {string} '' on success/no feeder, else a warning
+ */
+function _propagateBrandProfile_(profile, feederUrl) {
+  if (!_norm_(feederUrl)) return '';
+  try {
+    var feeder = SpreadsheetApp.openById(_idFromUrl_(feederUrl));
+    var prefix = 'BRAND_' + _brandSettingKey_(profile.name) + '_';
+    /** @type {Object.<string, CellValue>} */
+    var values = {};
+    values[prefix + 'INDUSTRY'] = profile.industry;
+    values[prefix + 'LOGO'] = profile.logo;
+    values[prefix + 'PRIMARY_COLOR'] = profile.primaryColor;
+    values[prefix + 'SECONDARY_COLOR'] = profile.secondaryColor;
+    values[prefix + 'LINK'] = profile.link;
+    values[prefix + 'AFFILIATE_LINK'] = profile.affiliateLink;
+    _setSettingsBatch_(feeder, values);
+    return '';
+  } catch (e) {
+    return 'Could not copy ' + profile.name +
+      ' brand details into its feeder spreadsheet (' +
+      (e && /** @type {Error} */ (e).message
+        ? /** @type {Error} */ (e).message : e) +
+      '). New leads there keep their source industry until ' +
+      'the feeder can be opened.';
+  }
+}
+/**
+ * @function saveSettingsDialogue
+ * @description Saves the whole Settings dialogue in one go (Luke, Dec 28): Your details, brand cards (add a brand; rename migrates Template Links/feeder/exclusions/CTAs/per-brand settings/brand page; industry must come from the Industries list and may not be an excluded industry for that brand), working hours + call length, email defaults, appearance colours + menu name, and editable dropdown lists (Status, Follow-up with durations, Industries, Checkbox fields — never New Status, retired). Everything is validated before anything is written, so a refusal saves nothing. Brand profiles are copied into connected feeders (industry inheritance at compile), new brands gain a brand page + Template Links rows, and the dashboard form rebuilds when appearance or lists changed so colours/dropdowns re-skin immediately.
+ * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
+ * @param {SettingsDialoguePayload} payload  dialogue fields
+ * @returns {SaveSettingsResult} { ok, message, brands, renamed, warnings }
+ */
+function saveSettingsDialogue(spreadsheetId, payload) {
+  var p = payload || {};
+  var ss = _ss_(spreadsheetId);
+  var sh = ensureSettings(ss);
+  var current = getSettingsDialogueState(spreadsheetId);
+  /**
+   * @param {string} message  plain refusal reason
+   * @returns {SaveSettingsResult} refusal result
+   */
+  function refuse(message) {
+    return { ok: false, message: message + ' Nothing saved.' };
+  }
+  // ---- Validate everything before writing anything. ----
+  var details = p.details || {};
+  var email = _norm_(details.email);
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return refuse('That email address does not look complete ' +
+      '(it should look like you@example.com).');
+  }
+  var phones = [['mobile', _norm_(details.mobile)],
+    ['company phone', _norm_(details.companyPhone)]];
+  for (var pi = 0; pi < phones.length; pi++) {
+    if (phones[pi][1] &&
+        phones[pi][1].replace(/\D/g, '').length < 7) {
+      return refuse('That ' + phones[pi][0] +
+        ' number looks too short.');
+    }
+  }
+  var tutorialUrl = _norm_(details.tutorialVideoUrl);
+  if (tutorialUrl && !/^https?:\/\//i.test(tutorialUrl)) {
+    return refuse('The tutorial video link should start ' +
+      'with https://.');
+  }
+  var industries = (p.industries || current.industries)
+    .map(_norm_).filter(Boolean);
+  if (!industries.length) {
+    return refuse('The Industries list needs at least one entry.');
+  }
+  var lists = p.lists || {};
+  var statusList = (lists.status || current.lists.status)
+    .map(_norm_).filter(Boolean);
+  if (!statusList.length) {
+    return refuse('The Status list needs at least one entry.');
+  }
+  var followUp = lists.followUp || current.lists.followUp;
+  for (var fi = 0; fi < followUp.length; fi++) {
+    if (!_norm_(followUp[fi].label)) {
+      return refuse('A follow-up option has no label.');
+    }
+    var hrs = _norm_(followUp[fi].hours);
+    if (hrs && !(Number(hrs) >= 0)) {
+      return refuse('Follow-up "' + followUp[fi].label +
+        '" has hours that are not a number.');
+    }
+  }
+  var checkboxFields =
+    (lists.checkboxFields || current.lists.checkboxFields)
+      .map(_norm_).filter(Boolean);
+  var hours = p.hours || current.hours;
+  for (var hi = 0; hi < hours.length; hi++) {
+    var h = hours[hi];
+    var times = [h.start, h.lunchStart, h.lunchStop, h.end]
+      .map(_norm_);
+    var parsed = times.map(function (t) {
+      return t ? _parseTime_(t) : null;
+    });
+    if (times.some(function (t, i) {
+          return !!t && parsed[i] == null;
+        })) {
+      return refuse(h.day + ' has a time that is not HH:MM.');
+    }
+    if ((parsed[0] == null) !== (parsed[3] == null)) {
+      return refuse(h.day + ' needs both a start and an end ' +
+        'of day, or neither (day off).');
+    }
+    if (parsed[0] != null && parsed[3] != null &&
+        parsed[3] <= parsed[0]) {
+      return refuse(h.day + ' ends before it starts.');
+    }
+    if ((parsed[1] == null) !== (parsed[2] == null)) {
+      return refuse(h.day + ' lunch needs both a start and a ' +
+        'stop, or neither.');
+    }
+    if (parsed[1] != null && parsed[2] != null &&
+        (parsed[2] <= parsed[1] ||
+         (parsed[0] != null && parsed[1] < parsed[0]) ||
+         (parsed[3] != null && parsed[2] > parsed[3]))) {
+      return refuse(h.day + ' lunch falls outside the day.');
+    }
+  }
+  var callLength = Number(p.callLengthMinutes ||
+    current.callLengthMinutes);
+  if (!(callLength > 0) || callLength > 480) {
+    return refuse('Call length must be between 1 and 480 minutes.');
+  }
+  var appearance = p.appearance || current.appearance;
+  var bg = _validHexColor_(appearance.bgColor, '');
+  var card = _validHexColor_(appearance.cardColor, '');
+  var border = _validHexColor_(appearance.borderColor, '');
+  if (!bg || !card || !border) {
+    return refuse('Appearance colours must be hex colours ' +
+      'like #EDEDED.');
+  }
+  var menuName = _norm_(appearance.menuName);
+  if (!menuName) return refuse('The menu name cannot be blank.');
+  var cards = (p.brands || current.brands).map(function (b) {
+    return {
+      originalName: _norm_(b.originalName),
+      name: _norm_(b.name),
+      industry: _norm_(b.industry),
+      logo: _norm_(b.logo),
+      primaryColor: _validHexColor_(b.primaryColor, ''),
+      secondaryColor: _validHexColor_(b.secondaryColor, ''),
+      link: _norm_(b.link),
+      affiliateLink: _norm_(b.affiliateLink),
+      feederUrl: '', connected: false, ctas: []
+    };
+  });
+  if (!cards.length) {
+    return refuse('Keep at least one brand card.');
+  }
+  /** @type {Object.<string, boolean>} */
+  var seenBrands = {};
+  /** @type {Object.<string, boolean>} */
+  var seenKeys = {};
+  for (var bi = 0; bi < cards.length; bi++) {
+    var b = cards[bi];
+    if (!b.name) return refuse('A brand card has no brand name.');
+    if (b.name.indexOf(',') >= 0) {
+      return refuse('Brand name "' + b.name +
+        '" cannot contain a comma.');
+    }
+    if (seenBrands[_key_(b.name)]) {
+      return refuse('Two brand cards are both called "' +
+        b.name + '".');
+    }
+    seenBrands[_key_(b.name)] = true;
+    var bKey = _brandSettingKey_(b.name);
+    if (!bKey || seenKeys[bKey]) {
+      return refuse('Brand name "' + b.name +
+        '" clashes with another brand in Settings keys.');
+    }
+    seenKeys[bKey] = true;
+    if (!b.primaryColor || !b.secondaryColor) {
+      return refuse(b.name + ' colours must be hex colours ' +
+        'like #4A5568.');
+    }
+    if (b.industry && industries.indexOf(b.industry) < 0) {
+      return refuse(b.name + ' industry "' + b.industry +
+        '" is not in the Industries list.');
+    }
+    var excluded = getBrandIndustryExclusions(spreadsheetId,
+      b.originalName || b.name);
+    if (b.industry && excluded.some(function (x) {
+          return _key_(x) === _key_(b.industry);
+        })) {
+      return refuse(b.name + ' may not be sold into ' +
+        b.industry + ' (Brand Industry Exclusions). Pick ' +
+        'another industry.');
+    }
+    var links = [['logo', b.logo], ['brand page link', b.link],
+      ['affiliate link', b.affiliateLink]];
+    for (var li = 0; li < links.length; li++) {
+      var url = links[li][1];
+      if (url && !/^(https?:\/\/|drive\.google\.com)/i
+            .test(url)) {
+        return refuse(b.name + ' ' + links[li][0] +
+          ' should start with https:// (or be a Drive link).');
+      }
+    }
+    var isRename = b.originalName &&
+      _key_(b.originalName) !== _key_(b.name);
+    var isNew = !b.originalName;
+    if ((isRename || isNew) && _sheet_(ss, b.name) &&
+        !(isRename && _sheet_(ss, b.originalName) ===
+          _sheet_(ss, b.name))) {
+      return refuse('A sheet called "' + b.name +
+        '" already exists, so that brand name cannot be used.');
+    }
+  }
+  // ---- Write. ----
+  /** @type {Object.<string, CellValue>} */
+  var values = {
+    USER_FULLNAME: _norm_(details.fullName),
+    USER_MOBILE: _norm_(details.mobile),
+    USER_EMAIL: email,
+    USER_COMPANY: _norm_(details.company),
+    USER_COMPANY_ADDRESS: _norm_(details.companyAddress),
+    USER_COMP_PHONE: _norm_(details.companyPhone),
+    USER_WEBSITE: _norm_(details.website),
+    BOOKING_LINK: _norm_(details.bookingLink),
+    TAGLINE: _norm_(details.tagline),
+    TUTORIAL_VIDEO_URL: _norm_(details.tutorialVideoUrl),
+    SHEET_BG_COLOR: bg,
+    FORM_CELL_COLOR: card,
+    BORDER_COLOR: border,
+    MENU_NAME: menuName,
+    USER_BRANDS: cards.map(function (c) {
+      return c.name;
+    }).join(', '),
+    // Legacy single colour follows the first brand's primary.
+    USER_BRAND_COLOR: cards[0].primaryColor
+  };
+  cards.forEach(function (c) {
+    var prefix = 'BRAND_' + _brandSettingKey_(c.name) + '_';
+    values[prefix + 'INDUSTRY'] = c.industry;
+    values[prefix + 'LOGO'] = c.logo;
+    values[prefix + 'PRIMARY_COLOR'] = c.primaryColor;
+    values[prefix + 'SECONDARY_COLOR'] = c.secondaryColor;
+    values[prefix + 'LINK'] = c.link;
+    values[prefix + 'AFFILIATE_LINK'] = c.affiliateLink;
+  });
+  _setSettingsBatch_(ss, values);
+  _syncBrandListColumn_(sh);
+  _writeSettingsList_(sh, 'Status options', statusList);
+  _writeSettingsList_(sh, 'Follow-up options',
+    followUp.map(function (f) { return _norm_(f.label); }));
+  _writeSettingsList_(sh, 'Follow-up durations (hours)',
+    followUp.map(function (f) { return _norm_(f.hours); }));
+  _writeSettingsList_(sh, 'Industries', industries);
+  _writeSettingsList_(sh, 'Checkbox fields', checkboxFields);
+  sh.getRange(2, 14, hours.length, 5).setValues(
+    hours.map(function (row) {
+      return [row.day, _norm_(row.start),
+        _norm_(row.lunchStart), _norm_(row.lunchStop),
+        _norm_(row.end)];
+    }));
+  // Call length: tick exactly the chosen length in T:U,
+  // appending the option when it is new.
+  var lenText = ('0' + Math.floor(callLength / 60)).slice(-2) +
+    ':' + ('0' + (callLength % 60)).slice(-2);
+  var lenRows = sh.getRange(2, 20,
+    Math.max(sh.getLastRow() - 1, 1), 2).getValues();
+  var lenFound = false;
+  lenRows.forEach(function (r, i) {
+    if (_norm_(r[0]) === lenText) {
+      lenFound = true;
+      sh.getRange(i + 2, 21).insertCheckboxes().setValue(true);
+    } else if (_norm_(r[0])) {
+      sh.getRange(i + 2, 21).insertCheckboxes().setValue(false);
+    }
+  });
+  if (!lenFound) {
+    var lenRow = Math.max(sh.getLastRow(), 1) + 1;
+    sh.getRange(lenRow, 20, 1, 2).setValues([[lenText, true]]);
+    sh.getRange(lenRow, 21).insertCheckboxes().setValue(true);
+  }
+  // Brand renames/additions: records follow, pages exist,
+  // Template Links seeded, profile copied into the feeder.
+  /** @type {string[]} */
+  var renamed = [];
+  /** @type {string[]} */
+  var warnings = [];
+  cards.forEach(function (c) {
+    if (c.originalName &&
+        _key_(c.originalName) !== _key_(c.name)) {
+      _renameBrandRecords_(ss, c.originalName, c.name);
+      renamed.push(c.originalName + ' -> ' + c.name);
+    }
+  });
+  cards.forEach(function (c) {
+    ensureBrandPage(ss, c.name);
+  });
+  seedTemplateLinks(ss);
+  cards.forEach(function (c) {
+    var warning = _propagateBrandProfile_(c,
+      getFeederUrl(spreadsheetId, c.name));
+    if (warning) warnings.push(warning);
+  });
+  // Re-skin the dashboard when appearance or lists changed.
+  var appearanceChanged =
+    bg !== current.appearance.bgColor ||
+    card !== current.appearance.cardColor ||
+    border !== current.appearance.borderColor;
+  var listsChanged =
+    JSON.stringify(statusList) !==
+      JSON.stringify(current.lists.status) ||
+    JSON.stringify(checkboxFields) !==
+      JSON.stringify(current.lists.checkboxFields);
+  if ((appearanceChanged || listsChanged) &&
+      _sheet_(ss, 'Action Dashboard')) {
+    try { buildDashboardForm(ss); } catch (e) {
+      warnings.push('Settings saved, but the dashboard form ' +
+        'could not rebuild itself (' +
+        (e && /** @type {Error} */ (e).message
+          ? /** @type {Error} */ (e).message : e) +
+        '). Maintenance -> Rebuild dashboard form retries it.');
+    }
+  }
+  return {
+    ok: true,
+    message: 'Settings saved.' +
+      (renamed.length
+        ? ' Renamed: ' + renamed.join('; ') + '.' : '') +
+      (menuName !== current.appearance.menuName
+        ? ' Refresh the spreadsheet to see the new menu name.'
+        : ''),
+    brands: cards.map(function (c) { return c.name; }),
+    renamed: renamed,
+    warnings: warnings
+  };
+}
+/**
  * @function getRole
  * @description Returns the spreadsheet role from Settings (SHEET_ROLE), lower-cased: working, feeder, or empty before setup. The Settings value is designated at creation and always wins, so renaming the spreadsheet cannot change its role. Only when SHEET_ROLE is missing or invalid does the title act as a backup: a title containing "Feeder" infers feeder and stamps SHEET_ROLE=feeder back into Settings.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
@@ -530,12 +1172,15 @@ function getRole(spreadsheetId) {
 }
 /**
  * @function getList
- * @description Reads a named dropdown list from the Settings list columns, falling back to the seed list when the sheet/column/values are missing.
+ * @description Reads a named dropdown list from the Settings list columns, falling back to the seed list when the sheet/column/values are missing. The retired New Status list always reads empty.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @param {string} name  list name as it appears in Settings row 1
  * @returns {Array<string|number>} the list values (text from the sheet; seed durations are numbers)
  */
 function getList(spreadsheetId, name) {
+  // Retired (Luke, Dec 28): never offered again, even when an
+  // old copy still holds values in that Settings column.
+  if (name === 'New Status options') return [];
   var ss = _ss_(spreadsheetId);
   var sh = _sheet_(ss, SETTINGS_SHEET);
   if (!sh) return (SEED_LISTS[name] || []).slice();
@@ -715,6 +1360,10 @@ function _isPersonalSettingKey_(key) {
     'USER_WEBSITE', 'USER_BRANDS', 'USER_BRAND_COLOR',
     'BOOKING_LINK', 'TAGLINE'];
   if (personal.indexOf(k) >= 0) return true;
+  // Brand cards (logo/links/colours/industry), designed footers
+  // and sender aliases are the owner's brand setup: they clear
+  // on reset/transfer with the rest of the personal settings.
+  if (/^(BRAND_|FOOTER_|SENDER_)/.test(k)) return true;
   return /^(USER_|.*(PASSWORD|PASSWD|CREDENTIAL|SECRET|TOKEN|SIGNATURE|EMAIL|PHONE|MOBILE|FULLNAME|COMPANY|ADDRESS|WEBSITE|BOOKING))/.test(k);
 }
 /**
@@ -1344,6 +1993,10 @@ function ensureWelcomeSheet(spreadsheetId, visible, activate) {
       [''],
       [''],
       ['TUTORIALS & FAQs'],
+      ['Watch the tutorial video: CRM Menu \u2192 Watch the ' +
+       'tutorial opens the video linked in Settings ' +
+       '(TUTORIAL_VIDEO_URL, set in CRM Menu \u2192 ' +
+       'Settings\u2026 \u2192 Help).'],
       ['How do I add leads? Paste them into a feeder source ' +
        'sheet with whatever headers they arrived with, tick ' +
        'Import?, then on that feeder spreadsheet use ' +
@@ -1370,10 +2023,11 @@ function ensureWelcomeSheet(spreadsheetId, visible, activate) {
        'regular template editor: Save template and send keeps ' +
        'your edits in the template, Send without saving ' +
        'applies them to that send only.'],
-      ['Where are my settings? The Settings sheet: brands, ' +
-       'working hours, call length, dropdown lists, template ' +
-       'links and exclusions — checkboxes and dropdowns, ' +
-       'no code.'],
+      ['Where are my settings? CRM Menu \u2192 Settings\u2026 ' +
+       '— your details, brand cards, working hours, colours, ' +
+       'dropdown lists and the tutorial link in one dialogue. ' +
+       'Day to day you only need your leads page and the ' +
+       'Action Dashboard.'],
       ['Can I see this page again? CRM Menu \u2192 Show ' +
        'Getting Started page, any time.'],
       [''],
@@ -1828,6 +2482,9 @@ function createSheetFromTemplate(spreadsheetId, role, name, opts) {
       addBrand(spreadsheetId, opts.feederBrand);
       ensureBrandPage(ss, _norm_(opts.feederBrand));
       seedTemplateLinks(ss);
+      _propagateBrandProfile_(
+        getBrandProfile(spreadsheetId, opts.feederBrand),
+        copySs.getUrl());
     }
   }
   return { ok: true, id: copyId, url: copySs.getUrl(), role: role };

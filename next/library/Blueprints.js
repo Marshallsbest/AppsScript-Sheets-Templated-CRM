@@ -41,6 +41,17 @@ var BLUEPRINTS = {
   }
 };
 
+// Settings dropdown-list columns in fixed order from column E.
+// 'New Status options' keeps its historical column slot (H) so
+// Brands/Industries/Info/Checkbox columns never shift on existing
+// spreadsheets, but it is retired (Luke, Dec 28: "we don't need
+// that new status") — never seeded, never offered; any values an
+// old copy holds in that column are left untouched.
+/** @type {string[]} */
+var SETTINGS_LIST_ORDER = ['Status options', 'Follow-up options',
+  'Follow-up durations (hours)', 'New Status options', 'Brands',
+  'Industries', 'Info to be sent', 'Checkbox fields'];
+
 /** @type {SeedLists} */
 var SEED_LISTS = {
   'Status options': ['-- In Progress --', 'Save to CRM', 'On Hold', 'Dropped'],
@@ -48,8 +59,6 @@ var SEED_LISTS = {
     'Callback tomorrow', 'Callback in 3 days', 'Callback in 1 week',
     'Callback in 2 weeks', 'Follow-up in 30 days', 'Custom date/time'],
   'Follow-up durations (hours)': [0, 2, 24, 72, 168, 336, 720, ''],
-  'New Status options': ['Just Arrived', 'Initial Contact',
-    'Pricing Sent', 'Negotiating', 'Customer', 'On Hold', 'Dropped'],
   // Brand list is NOT seeded: brands live in the USER_BRANDS
   // setting (entered at setup, extended as feeders are added);
   // this column mirrors that list for dropdowns.
@@ -128,7 +137,8 @@ var SETTINGS_SEED = [
   ['BORDER_COLOR', '#A6A6A6', true],
   ['WEBAPP_URL', '', false],
   ['FEEDER_BRAND', '', false],
-  ['WORKING_SHEET_URL', '', false]
+  ['WORKING_SHEET_URL', '', false],
+  ['TUTORIAL_VIDEO_URL', '', true]
 ];
 
 // Placeholder reference (Luke, Dec 28): every token
@@ -165,7 +175,13 @@ var PLACEHOLDER_REFERENCE = [
   ['[COMPANY_ADDRESS]', 'Your company address',
     'Settings USER_COMPANY_ADDRESS (Your details)'],
   ['[COMPANY_PHONE]', 'Your company phone',
-    'Settings USER_COMP_PHONE (Your details)']
+    'Settings USER_COMP_PHONE (Your details)'],
+  ['[BRAND_LINK]', "Brand's homepage / brand page link",
+    'Settings BRAND_<BRAND>_LINK (Settings dialogue brand card)'],
+  ['[AFFILIATE_LINK]', "Brand's affiliate link",
+    'Settings BRAND_<BRAND>_AFFILIATE_LINK (brand card)'],
+  ['[BRAND_LOGO]', "Brand's logo image address",
+    'Settings BRAND_<BRAND>_LOGO (brand card)']
 ];
 
 // Plain-English help for every setting, shown as a section per
@@ -203,26 +219,36 @@ var SETTING_HELP = {
     'list drives brand pages and per-brand templates; creating ' +
     'a feeder for a new brand adds it here automatically. ' +
     'Example: Brand One, Brand Two.',
-  'USER_BRAND_COLOR': 'Header colour for your emails, as a hex ' +
-    'code. Example: #4A5568.',
+  'USER_BRAND_COLOR': 'Legacy single brand colour. Per-brand ' +
+    'primary/secondary colours now live on each brand card in ' +
+    'CRM Menu \u2192 Settings\u2026 (BRAND_<BRAND>_PRIMARY_COLOR / ' +
+    '_SECONDARY_COLOR); this value seeds a brand primary colour ' +
+    'until one is saved there.',
   'MENU_NAME': 'Name of the CRM menu in the menu bar. ' +
     'Example: CRM Menu.',
   'BOOKING_LINK': 'Your calendar booking link, used by the ' +
     '"pick a time" button in emails. Paste the full address.',
   'TAGLINE': 'Short line under your name in emails. ' +
     'Example: Made with care, backed by science.',
-  'SHEET_BG_COLOR': 'Background colour of the calling form, ' +
-    'as a hex code.',
-  'FORM_CELL_COLOR': 'Colour of the calling form input cells, ' +
-    'as a hex code.',
-  'BORDER_COLOR': 'Border colour of the calling form, as a ' +
-    'hex code.',
+  'SHEET_BG_COLOR': 'Background colour of the calling form and every ' +
+    'interface dialogue/card, as a hex code. Pick it in ' +
+    'CRM Menu \u2192 Settings\u2026 \u2192 Appearance.',
+  'FORM_CELL_COLOR': 'Colour of calling-form input cells and interface ' +
+    'cards/fields, as a hex code (Settings dialogue \u2192 ' +
+    'Appearance).',
+  'BORDER_COLOR': 'Border colour of the calling form and interface ' +
+    'cards/fields, as a hex code (Settings dialogue \u2192 ' +
+    'Appearance).',
   'WEBAPP_URL': 'Address of the calling web app for this sheet, ' +
     'filled in when it is deployed. Do not edit by hand.',
   'FEEDER_BRAND': 'Feeder spreadsheets only: the one brand this ' +
     'feeder collects leads for. Stamped onto every compiled lead.',
   'WORKING_SHEET_URL': 'Feeder spreadsheets only: address of your ' +
-    'working spreadsheet, so the two sheets know each other.'
+    'working spreadsheet, so the two sheets know each other.',
+  'TUTORIAL_VIDEO_URL': 'Link to your tutorial video (YouTube, ' +
+    'Drive or wherever it lives). CRM Menu \u2192 Watch the ' +
+    'tutorial and the Getting Started page open it. Paste the ' +
+    'full address in CRM Menu \u2192 Settings\u2026 \u2192 Help.'
 };
 
 /* Dashboard Header Location table: Luke's Action Dashboard

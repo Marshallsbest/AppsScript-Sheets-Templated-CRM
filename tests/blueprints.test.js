@@ -66,7 +66,8 @@ test('Blueprints: SEED_LISTS shape and seed consistency', () => {
   assert.ok(lists['Industries'].includes('Unassigned'));
   assert.ok(lists['Industries'].includes('Healthcare'));
   assert.ok(lists['Status options'].includes('Save to CRM'));
-  assert.ok(lists['New Status options'].includes('Just Arrived'));
+  assert.equal(lists['New Status options'], undefined,
+    'New Status retired (Luke, Dec 28) — never seeded');
   // Checkbox fields named on the dashboard table seed.
   assert.ok(lists['Checkbox fields'].includes('Wants samples'));
 });

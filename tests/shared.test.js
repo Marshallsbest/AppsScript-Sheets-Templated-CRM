@@ -1169,3 +1169,102 @@ test('saveYourDetails saves personal details, light validation', () => {
   assert.equal(plain(lib.saveYourDetails('ss1', {})).ok, true);
   assert.equal(lib.getSetting('ss1', 'USER_FULLNAME'), '');
 });
+
+test('v71 Settings dialogue: _brandSettingKey_ _validHexColor_ _brandProfileFromSettings_ getBrandProfile', () => {
+  const { env, lib, ss } = setup();
+  lib.runSetup('ss1', 'working', { brands: ['Brand 1'] });
+  assert.equal(lib._brandSettingKey_('Brand One!'), 'BRAND_ONE');
+  assert.equal(lib._validHexColor_('#AABBCC', '#000000'), '#aabbcc');
+  assert.equal(lib._validHexColor_('red', '#000000'), '#000000');
+  const profile = plain(lib._brandProfileFromSettings_(
+    { USER_BRAND_COLOR: '#123456',
+      BRAND_BRAND_1_INDUSTRY: 'Healthcare',
+      BRAND_BRAND_1_LINK: 'https://example.com/brand' },
+    'Brand 1', 'https://example.com/feeder', []));
+  assert.equal(profile.primaryColor, '#123456',
+    'legacy colour seeds primary');
+  assert.equal(profile.industry, 'Healthcare');
+  assert.equal(profile.connected, true);
+  assert.equal(plain(lib.getBrandProfile('ss1', 'Brand 1')).name,
+    'Brand 1');
+  assert.ok(ss && env);
+});
+
+test('v71 _setSettingsBatch_ _settingsListColumn_ _writeSettingsList_', () => {
+  const { env, lib, ss } = setup();
+  lib.runSetup('ss1', 'working', { brands: ['Brand 1'] });
+  const sh = ss.getSheetByName('Settings');
+  assert.equal(lib._setSettingsBatch_(ss,
+    { USER_FULLNAME: 'Jane', BRAND_BRAND_1_LOGO: 'https://x/y.png' }), 2);
+  assert.equal(lib.getSetting('ss1', 'USER_FULLNAME'), 'Jane');
+  assert.equal(lib.getSetting('ss1', 'BRAND_BRAND_1_LOGO'),
+    'https://x/y.png');
+  const col = lib._settingsListColumn_(sh, 'Status options');
+  assert.ok(col > 0);
+  assert.equal(lib._settingsListColumn_(sh, 'Nope'), 0);
+  assert.equal(lib._writeSettingsList_(sh, 'Status options',
+    ['New', 'Done']), true);
+  assert.deepEqual(plain(lib.getList('ss1', 'Status options')),
+    ['New', 'Done']);
+  assert.equal(lib._writeSettingsList_(sh, 'Nope', []), false);
+  assert.deepEqual(plain(lib.getList('ss1', 'New Status options')),
+    [], 'retired list reads empty');
+  assert.ok(env);
+});
+
+test('v71 getSettingsDialogueState saveSettingsDialogue _renameBrandRecords_ _propagateBrandProfile_', () => {
+  const { lib } = setup();
+  lib.runSetup('ss1', 'working', { brands: ['Brand 1'] });
+  const state = plain(lib.getSettingsDialogueState('ss1'));
+  assert.equal(state.brands[0].name, 'Brand 1');
+  assert.ok(state.industries.length > 0);
+  assert.ok(state.placeholders.some((r) =>
+    r[0] === '[BRAND_LINK]'));
+  assert.ok('SHEET_ROLE' in state.system);
+  const payload = plain(lib.getSettingsDialogueState('ss1'));
+  payload.details.fullName = 'Jane Smith';
+  payload.details.tutorialVideoUrl = 'https://example.com/video';
+  payload.brands[0].industry = payload.industries
+    .find((i) => i !== 'Unassigned') || payload.industries[0];
+  payload.brands[0].link = 'https://example.com/brand';
+  payload.brands[0].affiliateLink = 'https://example.com/aff';
+  payload.brands.push({ originalName: '', name: 'Brand 2',
+    industry: '', logo: '', primaryColor: '#112233',
+    secondaryColor: '#445566', link: '', affiliateLink: '',
+    feederUrl: '', connected: false, ctas: [] });
+  const saved = plain(lib.saveSettingsDialogue('ss1', payload));
+  assert.equal(saved.ok, true, saved.message);
+  assert.deepEqual(saved.brands, ['Brand 1', 'Brand 2']);
+  assert.equal(lib.getSetting('ss1', 'TUTORIAL_VIDEO_URL'),
+    'https://example.com/video');
+  assert.equal(lib.getSetting('ss1', 'BRAND_BRAND_1_LINK'),
+    'https://example.com/brand');
+  // Rename migrates records.
+  const p2 = plain(lib.getSettingsDialogueState('ss1'));
+  p2.brands[0].name = 'Brand One';
+  const renamed = plain(lib.saveSettingsDialogue('ss1', p2));
+  assert.equal(renamed.ok, true, renamed.message);
+  assert.deepEqual(renamed.renamed, ['Brand 1 -> Brand One']);
+  assert.equal(lib.getSetting('ss1', 'BRAND_BRAND_ONE_LINK'),
+    'https://example.com/brand');
+  // Direct helpers named + exercised.
+  const ss = lib._ss_('ss1');
+  lib._renameBrandRecords_(ss, 'Brand One', 'Brand One');
+  assert.equal(lib._propagateBrandProfile_(
+    { name: 'Brand One', industry: '', logo: '',
+      primaryColor: '#112233', secondaryColor: '#445566',
+      link: '', affiliateLink: '' }, ''), '');
+  assert.match(lib._propagateBrandProfile_(
+    { name: 'Brand One', industry: '', logo: '',
+      primaryColor: '#112233', secondaryColor: '#445566',
+      link: '', affiliateLink: '' },
+    'https://docs.google.com/spreadsheets/d/nope/edit'),
+    /Could not copy/);
+  // Refusal saves nothing.
+  const bad = plain(lib.getSettingsDialogueState('ss1'));
+  bad.details.tutorialVideoUrl = 'not-a-url';
+  assert.equal(plain(lib.saveSettingsDialogue('ss1', bad)).ok,
+    false);
+  assert.equal(lib.getSetting('ss1', 'TUTORIAL_VIDEO_URL'),
+    'https://example.com/video');
+});

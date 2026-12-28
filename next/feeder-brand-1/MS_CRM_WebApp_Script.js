@@ -5,7 +5,8 @@
  * @returns {GoogleAppsScript.HTML.HtmlOutput} the calling form page
  */
 function doGet(e) {
-  return HtmlService.createHtmlOutputFromFile('MS_CRM_WebApp')
+  return _themedHtml_(
+    HtmlService.createHtmlOutputFromFile('MS_CRM_WebApp'))
     .setTitle('MS CRM — Calling')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');

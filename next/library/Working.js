@@ -97,6 +97,10 @@ function connectFeeder(spreadsheetId, brand, feederUrl) {
   var sh = ensureBrandPage(ss, brand);
   writeImportFormula(sh, url);
   seedTemplateLinks(ss);
+  // Brand card travels to the feeder so compile inherits the
+  // brand industry for new leads (Luke, Dec 28).
+  _propagateBrandProfile_(getBrandProfile(spreadsheetId, brand),
+    url);
   return { ok: true, brand: brand, url: url,
     note: 'First time only: click Allow access on the brand page ' +
           'so the import can run.' };
@@ -268,6 +272,14 @@ function _prepareLeadForQueue_(ss, rec) {
   if (['not imported', 'imported', 'duplicate', 'flagged',
        'skipped (no contact)'].indexOf(_key_(rec['Status'])) >= 0) {
     rec['Status'] = '';
+  }
+  if (!_norm_(rec['Industry']) ||
+      _key_(rec['Industry']) === 'unassigned') {
+    // New leads inherit the brand card industry (Luke, Dec 28)
+    // when the source did not name one.
+    var brandIndustry = getBrandProfile(ss.getId(),
+      _norm_(rec['Brand'])).industry;
+    if (brandIndustry) rec['Industry'] = brandIndustry;
   }
   if (!_norm_(rec['Assigned Rep'])) {
     rec['Assigned Rep'] = _norm_(rec['Assigned']) ||
@@ -499,7 +511,6 @@ function _loadDashboardForm_(ss, rec) {
   var dropdowns = {
     'Status': 'Status options',
     'Follow-up': 'Follow-up options',
-    'New Status': 'New Status options'
     // Info to be sent validates from the Settings K QUERY
     // spill (approved titles for the loaded brand), applied
     // by _ensureInfoDropdown_ below — never a fixed list.
@@ -886,7 +897,7 @@ function _emailListsFromGrid_(grid) {
 
 /**
  * @function _listsFromGrid_
- * @description Derives the named dropdown lists (Status/Follow-up/New Status/Info to be sent/Industries) from one Settings grid read, falling back to the seed list when a column or its values are missing — the getList behaviour without a sheet read per list.
+ * @description Derives the named dropdown lists (Status/Follow-up/Info to be sent/Industries; New Status retired Dec 28) from one Settings grid read, falling back to the seed list when a column or its values are missing — the getList behaviour without a sheet read per list.
  * @param {SheetRow[]} grid  Settings grid from _settingsGrid_
  * @returns {QueueLists} dropdown lists for the calling form
  */
@@ -909,7 +920,6 @@ function _listsFromGrid_(grid) {
   return {
     status: list('Status options'),
     followUp: list('Follow-up options'),
-    newStatus: list('New Status options'),
     info: list('Info to be sent'),
     industries: list('Industries')
   };
@@ -940,10 +950,13 @@ function _seedMissingDefaultCtas_(ss, lists) {
       break;
     }
   }
+  var settings = getSettings(ss.getId());
   sh.getRange(rowNum, 37, missing.length, 5).setValues(
     missing.map(function (brand) {
       return [brand, 'Book a call', 'Book a call',
-        '[BOOKING_LINK]', '#4a5568'];
+        '[BOOKING_LINK]',
+        _brandProfileFromSettings_(settings, brand, '', [])
+          .primaryColor];
     }));
   missing.forEach(function (brand) {
     lists.ctasByBrand[brand] = ['Book a call'];
@@ -1345,7 +1358,7 @@ function _richTextHtml_(content) {
 
 /**
  * @function _layoutHalf_
- * @description One half of a two-half section (Luke, Dec 24): the image fills its half and the text fills the other, both bound to that half — text never wider than the image half — inside the section's standard 36px edge margin (the same inset the title, call to action and footer use, so it reads as standard formatting on any device), with a 24px gutter between the halves. Table-cell layout only, email-client safe.
+ * @description One half of a two-half section (Luke, Dec 24): the image fills its half and the text fills the other, both bound to that half — text never wider than the image half — inside the section's standard 36px edge margin (the same inset the title, call to action and footer use, so it reads as standard formatting on any device), with a 24px gutter between the halves. Table-cell layout only, email-client safe. Each half carries class mscrm-stack so narrow screens stack image full-width over text full-width (Luke, Dec 28); desktop and Outlook keep two columns.
  * @param {TemplateHalf} half  { type: 'text'|'image', content }
  * @param {string} [side]  'left' or 'right' — gutter goes on the inner edge
  * @returns {string} table cell HTML
@@ -1356,14 +1369,14 @@ function _layoutHalf_(half, side) {
     ? 'padding:24px 0 24px 12px;'
     : 'padding:24px 12px 24px 0;';
   if (half.type === 'image') {
-    return '<td width="50%" valign="top" style="' + gutter +
-      'max-width:50%;">' +
+    return '<td class="mscrm-stack" width="50%" valign="top" ' +
+      'style="' + gutter + 'max-width:50%;">' +
       '<img src="' + _escapeHtml_(_norm_(half.content)) +
       '" alt="" width="284" style="display:block;width:100%;' +
       'max-width:100%;height:auto;">' +
       '</td>';
   }
-  return '<td width="50%" valign="top" ' +
+  return '<td class="mscrm-stack" width="50%" valign="top" ' +
     'style="' + gutter + 'max-width:50%;font-family:Arial,' +
     'Helvetica,sans-serif;color:#1c1b1f;font-size:15px;' +
     'line-height:1.6;overflow-wrap:break-word;' +
@@ -1442,7 +1455,7 @@ function parseTemplateLayout(html) {
 
 /**
  * @function buildTemplateHtml
- * @description Builds a complete email template from the section layout grid (Luke, Dec 23): Section 1 hero banner image and/or custom title text below it; repeatable two-half rows between Section 1 and the call to action (as many as added, each half selectable text-or-image inside the standard edge margin; legacy section2/section3 still accepted); Section 4 optional full-width centre call-to-action button; Section 5 footer signature as image URL or text (toggle), on a selectable footer background colour; brand-colour horizontal divider lines between sections when enabled. Consistent spacing throughout; placeholders stay live for send-time filling.
+ * @description Builds a complete email template from the section layout grid (Luke, Dec 23; mobile stacking Dec 28 — halves stack full-width under 620px, desktop/Outlook two columns): Section 1 hero banner image and/or custom title text below it; repeatable two-half rows between Section 1 and the call to action (as many as added, each half selectable text-or-image inside the standard edge margin; legacy section2/section3 still accepted); Section 4 optional full-width centre call-to-action button; Section 5 footer signature as image URL or text (toggle), on a selectable footer background colour; brand-colour horizontal divider lines between sections when enabled. Consistent spacing throughout; placeholders stay live for send-time filling.
  * @param {string} brand  brand name
  * @param {string} title  template title/category
  * @param {TemplateLayout} layout  section choices and content
@@ -1451,7 +1464,8 @@ function parseTemplateLayout(html) {
 function buildTemplateHtml(brand, title, layout) {
   layout = layout || {};
   var brandColor = _norm_(layout.brandColor) || '#4a5568';
-  var footerColor = _norm_(layout.footerColor) || '#f3f0ea';
+  var footerColor = _norm_(layout.footerColor) ||
+    _norm_(layout.secondaryColor) || '#f3f0ea';
   var divider = layout.dividers
     ? '<tr><td style="padding:0 36px;"><hr style="border:0;' +
       'border-top:3px solid ' + _escapeHtml_(brandColor) +
@@ -1525,14 +1539,21 @@ function buildTemplateHtml(brand, title, layout) {
     'xmlns:o="urn:schemas-microsoft-com:office:office">\n' +
     '<head>\n<meta charset="utf-8">\n' +
     '<meta name="viewport" content="width=device-width, ' +
-    'initial-scale=1.0">\n<title>' + _escapeHtml_(title) +
+    'initial-scale=1.0">\n<style>@media only screen and ' +
+    '(max-width:620px){.mscrm-email{width:100%!important}' +
+    '.mscrm-stack{display:block!important;width:100%!important;' +
+    'max-width:100%!important;padding-left:0!important;' +
+    'padding-right:0!important;box-sizing:border-box}' +
+    '.mscrm-stack img{width:100%!important;height:auto!important}}' +
+    '</style>\n<title>' + _escapeHtml_(title) +
     ' - ' + _escapeHtml_(brand) + '</title>\n' +
     '<!-- MS-CRM template built from the section layout grid: ' +
     _escapeHtml_(brand) + ' / ' + _escapeHtml_(title) +
     '. Placeholders filled at send time: [SALON_NAME] ' +
     '[FIRST_NAME] [BRAND] [BOOKING_LINK] [SENDER_NAME] ' +
     '[SENDER_PHONE] [SENDER_EMAIL] [COMPANY_NAME] ' +
-    '[COMPANY_PHONE] [COMPANY_ADDRESS] [WEBSITE] [TAGLINE]. ' +
+    '[COMPANY_PHONE] [COMPANY_ADDRESS] [WEBSITE] [TAGLINE] ' +
+    '[BRAND_LINK] [AFFILIATE_LINK] [BRAND_LOGO]. ' +
     '-->\n<!--MSCRM_LAYOUT:' +
     encodeURIComponent(JSON.stringify(layout)) + '-->\n' +
     '</head>\n' +
@@ -1545,9 +1566,9 @@ function buildTemplateHtml(brand, title, layout) {
     'cellspacing="0" border="0" ' +
     'style="mso-table-lspace:0pt;mso-table-rspace:0pt;">' +
     '<tr><td align="center">' +
-    '<table role="presentation" width="640" cellpadding="0" ' +
-    'cellspacing="0" border="0" ' +
-    'style="background-color:#ffffff;' +
+    '<table class="mscrm-email" role="presentation" width="640" ' +
+    'cellpadding="0" cellspacing="0" border="0" ' +
+    'style="background-color:#ffffff;max-width:640px;width:100%;' +
     'mso-table-lspace:0pt;mso-table-rspace:0pt;">' +
     rows.join('') +
     '</table></td></tr></table>' +
@@ -1760,7 +1781,7 @@ function saveFooterDesign(spreadsheetId, brand, design) {
   } else {
     file = folder.createFile(fileName, content, MimeType.HTML);
   }
-  var key = _key_(brand).replace(/[^A-Z0-9]+/g, '_');
+  var key = _brandSettingKey_(brand);
   setSetting(spreadsheetId, 'FOOTER_' + key, file.getUrl());
   setSetting(spreadsheetId, 'FOOTER_DESIGN_' + key,
     JSON.stringify(design));
@@ -1782,8 +1803,15 @@ function getFooterDesign(spreadsheetId, brand) {
   var settings = getSettings(spreadsheetId);
   var brands = _parseBrands_(settings['USER_BRANDS'] || '');
   var chosen = _norm_(brand) || brands[0] || '';
-  var key = _key_(chosen).replace(/[^A-Z0-9]+/g, '_');
-  var saved = settings['FOOTER_DESIGN_' + key] || '';
+  var key = _brandSettingKey_(chosen);
+  // Legacy key (pre-v71 footer keys lower-cased before the
+  // replace, collapsing every letter to '_') still reads, so a
+  // footer designed before v71 is never lost.
+  var legacyKey = _key_(chosen).replace(/[^A-Z0-9]+/g, '_');
+  var saved = settings['FOOTER_DESIGN_' + key] ||
+    settings['FOOTER_DESIGN_' + legacyKey] || '';
+  var profile = _brandProfileFromSettings_(settings, chosen,
+    '', []);
   /** @type {FooterDesign} */
   var design;
   if (saved) {
@@ -1794,13 +1822,16 @@ function getFooterDesign(spreadsheetId, brand) {
       title: '', company: settings['USER_COMPANY'] || '',
       phone: settings['USER_MOBILE'] || '',
       email: settings['USER_EMAIL'] || '',
-      website: '', image: '', layout: 'image-left',
-      backgroundColor: '#f3f0ea', textColor: '#1c1b1f',
-      brandColor: '#4a5568', brandLine: true,
+      website: profile.link || settings['USER_WEBSITE'] || '',
+      image: profile.logo || '', layout: 'image-left',
+      backgroundColor: profile.secondaryColor,
+      textColor: '#1c1b1f',
+      brandColor: profile.primaryColor, brandLine: true,
     };
   }
   return { brands: brands, brand: chosen, design: design,
-           hasFooter: !!settings['FOOTER_' + key] };
+           hasFooter: !!(settings['FOOTER_' + key] ||
+             settings['FOOTER_' + legacyKey]) };
 }
 
 
@@ -1857,12 +1888,14 @@ function listCallToActions(spreadsheetId, brand) {
         break;
       }
     }
+    var primary = getBrandProfile(spreadsheetId, brand)
+      .primaryColor;
     sh.getRange(rowNum, 37, 1, 5).setValues(
       [[brand, 'Book a call', 'Book a call',
-        '[BOOKING_LINK]', '#4a5568']]);
+        '[BOOKING_LINK]', primary]]);
     mine = [{ brand: brand, title: 'Book a call',
               text: 'Book a call', link: '[BOOKING_LINK]',
-              color: '#4a5568', row: rowNum }];
+              color: primary, row: rowNum }];
   }
   return mine.map(function (r) {
     return { title: r.title, text: r.text, link: r.link,
@@ -1987,6 +2020,9 @@ function getCallToActionState(spreadsheetId, brand) {
   var brands = getBrands(spreadsheetId);
   var chosen = _norm_(brand) || brands[0] || '';
   return { brands: brands, brand: chosen,
+           brandColor: chosen
+             ? getBrandProfile(spreadsheetId, chosen)
+                 .primaryColor : '#4a5568',
            ctas: chosen
              ? listCallToActions(spreadsheetId, chosen) : [] };
 }
@@ -2235,7 +2271,12 @@ function _closeOpenEmailTags_(headerHtml) {
  */
 function _placeholderValues_(spreadsheetId, brand, lead, settings) {
   lead = lead || {};
+  var profile = _brandProfileFromSettings_(settings, brand,
+    '', []);
   return {
+    BRAND_LINK: profile.link,
+    AFFILIATE_LINK: profile.affiliateLink,
+    BRAND_LOGO: profile.logo,
     BRAND: brand || '',
     FIRST_NAME: /** @type {string} */ (lead['First Name']) ||
       _norm_(lead['Customer Name'] || lead['Contact Name'])
@@ -2351,8 +2392,15 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
       // Leave a marker so the chosen call to action lands
       // above the footer (Luke, Dec 24).
       var ctaMarker = '<!--MSCRM_CTA_HERE-->';
-      var fkey = _key_(footerBrand).replace(/[^A-Z0-9]+/g, '_');
-      var link = settings['FOOTER_' + fkey] || '';
+      var fkey = _brandSettingKey_(footerBrand);
+      var legacyFkey = _key_(footerBrand)
+        .replace(/[^A-Z0-9]+/g, '_');
+      // Proper key, then legacy key, then the lead brand's
+      // footer (a renamed brand's old marker still finds the
+      // footer migrated under the new name).
+      var link = settings['FOOTER_' + fkey] ||
+        settings['FOOTER_' + legacyFkey] ||
+        settings['FOOTER_' + _brandSettingKey_(brand)] || '';
       var fid = (link.match(/\/file\/d\/([-\w]+)/) || [])[1] ||
         (link.split('/').pop() || '');
       if (!fid) {
@@ -2424,8 +2472,10 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
     editableText: editableText,
     brand: brand, key: key,
     hasTemplate: !!_norm_(row.link),
-    hasFooter: !!settings['FOOTER_' +
-      _key_(brand).replace(/[^A-Z0-9]+/g, '_')],
+    hasFooter: !!(settings['FOOTER_' +
+        _brandSettingKey_(brand)] ||
+      settings['FOOTER_' +
+        _key_(brand).replace(/[^A-Z0-9]+/g, '_')]),
     templateLink: _norm_(row.link),
     htmlBytes: _emailSizeGuard_(finalHtml).bytes,
     sizeWarning: _emailSizeGuard_(finalHtml).level === 'ok'
@@ -2499,9 +2549,11 @@ function saveTemplateEdits(spreadsheetId, brand, key, subject,
   if (marker) {
     // Footer text exactly as prepareEmail rendered it into the
     // editable text: saved footer file, else the default footer.
-    var fkey = _key_(brand).replace(/[^A-Z0-9]+/g, '_');
+    var fkey = _brandSettingKey_(brand);
     var footerHtml = '';
-    var flink = settings['FOOTER_' + fkey] || '';
+    var flink = settings['FOOTER_' + fkey] ||
+      settings['FOOTER_' +
+        _key_(brand).replace(/[^A-Z0-9]+/g, '_')] || '';
     var fid = (flink.match(/\/file\/d\/([-\w]+)/) || [])[1] ||
       (flink.split('/').pop() || '');
     if (fid) {
@@ -2601,9 +2653,21 @@ function getTemplateForEdit(spreadsheetId, brand, key) {
  * @returns {TemplateDesignerState} { brands, brand, templatesByBrand, templateKeys, selectedKey }
  */
 function getTemplateDesignerState(spreadsheetId) {
-  var lists = _emailListsFromGrid_(
-    _settingsGrid_(_ss_(spreadsheetId)));
+  var grid = _settingsGrid_(_ss_(spreadsheetId));
+  var lists = _emailListsFromGrid_(grid);
+  /** @type {SettingsMap} */
+  var settings = {};
+  grid.slice(1).forEach(function (r) {
+    if (_norm_(r[0])) settings[_norm_(r[0])] = _norm_(r[1]);
+  });
+  /** @type {Object.<string, BrandProfile>} */
+  var brandProfiles = {};
+  lists.brands.forEach(function (brand) {
+    brandProfiles[brand] = _brandProfileFromSettings_(
+      settings, brand, '', []);
+  });
   return {
+    brandProfiles: brandProfiles,
     brands: lists.brands,
     brand: lists.brands[0] || '',
     templatesByBrand: lists.templatesByBrand,
@@ -2663,6 +2727,8 @@ function getSendEditorState(spreadsheetId) {
     : null;
   return {
     brands: base.brands,
+    brandProfiles: getTemplateDesignerState(spreadsheetId)
+      .brandProfiles,
     brand: brand,
     templatesByBrand: base.templatesByBrand,
     templateKeys: base.templateKeys,
@@ -3062,14 +3128,23 @@ function buildDashboardForm(ss) {
     Math.max(dash.getLastColumn(), queueHeaders.length))
     .clearContent().clearDataValidations();
   _trimDashboard_(dash);
-  dash.getRange(1, 1, 50, 8).setBackground('#f5f2eb');
+  // Appearance colours theme the dashboard form (Luke, Dec 28):
+  // SHEET_BG_COLOR background, FORM_CELL_COLOR value cells,
+  // BORDER_COLOR borders — same three settings as dialogues.
+  var themeSettings = getSettings(ss.getId());
+  var bgColor = _validHexColor_(
+    themeSettings['SHEET_BG_COLOR'], '#f5f2eb');
+  var cellColor = _validHexColor_(
+    themeSettings['FORM_CELL_COLOR'], '#ffffff');
+  var borderColor = _validHexColor_(
+    themeSettings['BORDER_COLOR'], '#999999');
+  dash.getRange(1, 1, 50, 8).setBackground(bgColor);
   var checkboxFields = getList(ss.getId(), 'Checkbox fields');
   /** @type {Object.<string, string>} */
   /** @type {Object.<string, string>} */
   var dropdowns = {
     'Status': 'Status options',
     'Follow-up': 'Follow-up options',
-    'New Status': 'New Status options',
     'Info to be sent': 'Info to be sent'
   };
   var placed = 0;
@@ -3104,16 +3179,16 @@ function buildDashboardForm(ss) {
     header.setValue(e.field).setFontWeight('bold')
       .setBackground('#d0e0e8')
       .setBorder(true, false, false, false, false, false,
-        '#999999', SpreadsheetApp.BorderStyle.SOLID);
+        borderColor, SpreadsheetApp.BorderStyle.SOLID);
     var vRow = e.pos.row + (e.direction === 'DOWN' ? 1
       : e.direction === 'UP' ? -1 : 0);
     var vCol = e.pos.col + (e.direction === 'RIGHT' ? 1
       : e.direction === 'LEFT' ? -1 : 0);
     if (vRow >= 1 && vCol >= 1) {
       var value = dash.getRange(vRow, vCol);
-      value.setBackground('#ffffff')
+      value.setBackground(cellColor)
         .setBorder(true, true, true, true, false, false,
-          '#999999', SpreadsheetApp.BorderStyle.SOLID);
+          borderColor, SpreadsheetApp.BorderStyle.SOLID);
       if (e.field === 'Call time') {
         value.setNumberFormat('h:mm:ss AM/PM');
       }
@@ -3171,9 +3246,9 @@ function buildDashboardForm(ss) {
       dash.getRange(notesCell.row, notesCell.col, 2,
         8 - notesCell.col).merge()
         .setWrap(true).setVerticalAlignment('top')
-        .setBackground('#ffffff')
+        .setBackground(cellColor)
         .setBorder(true, true, true, true, false, false,
-          '#999999', SpreadsheetApp.BorderStyle.SOLID);
+          borderColor, SpreadsheetApp.BorderStyle.SOLID);
     } catch (e) {}
   }
   // Log call time tick-box below the Call time value.
@@ -3189,7 +3264,7 @@ function buildDashboardForm(ss) {
     .setBackground('#d0e0e8');
   dash.getRange(queueRow, 1, 1, 7)
     .setValues([QUEUE_DISPLAY_HEADERS]).setFontWeight('bold')
-    .setBackground('#f5f2eb');
+    .setBackground(bgColor);
   var visibleRecords = allRecords.slice(0,
     Math.max(50 - queueRow, 0));
   if (visibleRecords.length) {

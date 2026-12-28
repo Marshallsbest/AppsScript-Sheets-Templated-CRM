@@ -334,6 +334,8 @@ function buildMenu_(settings) {
     // first feeder is the only job, so it is the only menu.
     menu.addItem('Add a feeder spreadsheet\u2026', 'openAddFeeder')
       .addItem('Your details\u2026', 'openYourDetails')
+      .addItem('Settings\u2026', 'openSettings')
+      .addItem('Watch the tutorial', 'menuWatchTutorial')
       .addSeparator()
       .addItem('Show Getting Started page', 'openWelcome');
   } else if (role === 'working') {
@@ -347,6 +349,8 @@ function buildMenu_(settings) {
       .addItem('Send email\u2026', 'openEmailDialogue')
       .addSubMenu(emailTemplates)
       .addItem('Your details\u2026', 'openYourDetails')
+      .addItem('Settings\u2026', 'openSettings')
+      .addItem('Watch the tutorial', 'menuWatchTutorial')
       .addSeparator()
       .addItem('Show Getting Started page', 'openWelcome');
     maintenance
@@ -370,6 +374,7 @@ function buildMenu_(settings) {
     menu.addItem('Compile leads', 'menuCompile')
       .addItem('Add a lead sheet\u2026', 'menuAddLeadSheet')
       .addItem('Feeder status', 'menuFeederStatus')
+      .addItem('Watch the tutorial', 'menuWatchTutorial')
       .addSeparator()
       .addItem('Show Getting Started page', 'openWelcome');
     maintenance
@@ -590,7 +595,51 @@ function _dialog_(file, title, width, height, vars) {
     html = HtmlService.createHtmlOutputFromFile(file);
   }
   html.setWidth(width || 520).setHeight(height || 560);
-  SpreadsheetApp.getUi().showModalDialog(html, title);
+  SpreadsheetApp.getUi().showModalDialog(_themedHtml_(html),
+    title);
+}
+/**
+ * @function _themeCss_
+ * @description Appearance theme CSS variables from Settings (SHEET_BG_COLOR / FORM_CELL_COLOR / BORDER_COLOR, Luke Dec 28 — the background settings inform the cards of the Settings menu and every interface menu): validated hex only, defaults when unset/invalid, so a bad Settings value can never inject CSS.
+ * @returns {string} a style block defining --mscrm-bg/card/border and body background
+ */
+function _themeCss_() {
+  /** @type {SettingsMap} */
+  var settings = {};
+  try { settings = _settings_(); } catch (e) {}
+  /**
+   * @param {string} value  candidate colour
+   * @param {string} fallback  default colour
+   * @returns {string} valid hex colour
+   */
+  var hex = function (value, fallback) {
+    return /^#[0-9a-fA-F]{6}$/.test(String(value || '').trim())
+      ? String(value).trim().toLowerCase() : fallback;
+  };
+  return '<style>:root{--mscrm-bg:' +
+    hex(settings['SHEET_BG_COLOR'], '#ededed') +
+    ';--mscrm-card:' +
+    hex(settings['FORM_CELL_COLOR'], '#ffffff') +
+    ';--mscrm-border:' +
+    hex(settings['BORDER_COLOR'], '#a6a6a6') +
+    '}body{background:var(--mscrm-bg)}</style>';
+}
+/**
+ * @function _themedHtml_
+ * @description Injects the appearance theme variables into a dialogue/sidebar/web-app HTML output just before </head>, so every interface surface takes its background, card and border colours from Settings. Failure leaves the HTML exactly as built.
+ * @param {GoogleAppsScript.HTML.HtmlOutput} html  dialogue HTML
+ * @returns {GoogleAppsScript.HTML.HtmlOutput} themed HTML
+ */
+function _themedHtml_(html) {
+  try {
+    var content = html.getContent();
+    var themed = content.indexOf('</head>') >= 0
+      ? content.replace('</head>', _themeCss_() + '</head>')
+      : _themeCss_() + content;
+    return HtmlService.createHtmlOutput(themed)
+      .setWidth(html.getWidth()).setHeight(html.getHeight())
+      .setTitle(html.getTitle());
+  } catch (e) { return html; }
 }
 /**
  * @function openSetup
@@ -624,6 +673,66 @@ function openAddFeeder() {
 function openYourDetails() {
   _dialog_('YourDetailsDialogue', 'Your details', 520, 680,
     { chained: 'no' });
+}
+/**
+ * @function openSettings
+ * @description Menu opener: Settings dialogue — every editable setting in one wide interface (Your details, brand cards with industry/logo/colours/links/feeder/CTAs, working hours, email defaults, appearance colours theming the interface, dropdown lists, placeholder reference, read-only system settings), so users only need the leads page and dashboard day to day (Luke, Dec 28).
+ * @returns {void}
+ */
+function openSettings() {
+  _dialog_('SettingsDialogue', 'Settings', 920, 760);
+}
+/**
+ * @function menuWatchTutorial
+ * @description Menu action: opens the tutorial video linked in Settings (TUTORIAL_VIDEO_URL, set in Settings dialogue Help section, Luke Dec 28) in a new browser tab via a tiny dialogue; a plain message when no link is saved yet.
+ * @returns {void}
+ */
+function menuWatchTutorial() {
+  var url = String((_readSettingsLocal_() || {})
+    ['TUTORIAL_VIDEO_URL'] || '').trim();
+  var ui = SpreadsheetApp.getUi();
+  if (!/^https?:\/\//i.test(url)) {
+    ui.alert('No tutorial video linked yet.\n\n' +
+      'Add the link in CRM Menu \u2192 Settings\u2026 ' +
+      '\u2192 Help \u2192 Tutorial video link, save, ' +
+      'then Watch the tutorial opens it.');
+    return;
+  }
+  var html = HtmlService.createHtmlOutput(
+    '<script>window.open(' + JSON.stringify(url) +
+    ',"_blank");google.script.host.close();</' + 'script>' +
+    '<p>Opening the tutorial\u2026</p>')
+    .setWidth(320).setHeight(90);
+  ui.showModalDialog(html, 'Watch the tutorial');
+}
+/**
+ * @function apiSettingsDialogueState
+ * @description Settings dialogue pass-through: lightweight opening state from one Settings read.
+ * @returns {SettingsDialogueState} library getSettingsDialogueState result
+ */
+function apiSettingsDialogueState() {
+  return MSCRM.getSettingsDialogueState(_ssId_());
+}
+/**
+ * @function apiSaveSettingsDialogue
+ * @description Settings dialogue pass-through: validate and save every section in one go; a refusal saves nothing.
+ * @param {SettingsDialoguePayload} payload  dialogue fields
+ * @returns {SaveSettingsResult} library saveSettingsDialogue result
+ */
+function apiSaveSettingsDialogue(payload) {
+  return MSCRM.saveSettingsDialogue(_ssId_(), payload || {});
+}
+/**
+ * @function apiOpenCallToActionsForBrand
+ * @description Settings brand-card pass-through: opens the Call to actions designer preset to that brand (everything brand-specific lives on the card, Luke Dec 28).
+ * @param {string} brand  brand name
+ * @returns {boolean} true when opened
+ */
+function apiOpenCallToActionsForBrand(brand) {
+  _dialog_('CtaDesigner',
+    'Build or edit email templates — Call to actions',
+    720, 700, { brand: String(brand || '') });
+  return true;
 }
 /**
  * @function apiOpenYourDetailsChained
@@ -1201,7 +1310,7 @@ function openMapHeaders(autoCompile) {
   var tpl = /** @type {any} */ (HtmlService.createTemplateFromFile('MapHeadersDialogue'));
   tpl.autoCompile = autoCompile === true;
   SpreadsheetApp.getUi().showModalDialog(
-    tpl.evaluate().setWidth(560).setHeight(620),
+    _themedHtml_(tpl.evaluate().setWidth(560).setHeight(620)),
     'Map source headers');
 }
 /**
@@ -1262,7 +1371,8 @@ function menuTemplates() {
  * @returns {void}
  */
 function menuCallToActions() {
-  _dialog_('CtaDesigner', 'Build or edit email templates — Call to actions', 720, 700);
+  _dialog_('CtaDesigner', 'Build or edit email templates — Call to actions', 720, 700,
+    { brand: '' });
 }
 /**
  * @function menuDesignFooter
@@ -1272,7 +1382,7 @@ function menuCallToActions() {
 function menuDesignFooter() {
   var html = HtmlService.createTemplateFromFile('FooterDesigner')
     .evaluate().setWidth(720).setHeight(760);
-  SpreadsheetApp.getUi().showModalDialog(html,
+  SpreadsheetApp.getUi().showModalDialog(_themedHtml_(html),
     'Build or edit email templates — Footers');
 }
 /**
