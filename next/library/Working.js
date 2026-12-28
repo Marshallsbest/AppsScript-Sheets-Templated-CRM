@@ -1460,7 +1460,7 @@ function parseTemplateLayout(html) {
 
 /**
  * @function buildTemplateHtml
- * @description Builds a complete email template from the section layout grid (Luke, Dec 23; mobile stacking Dec 28 — halves stack full-width under 620px, desktop/Outlook two columns): Section 1 hero banner image and/or custom title text below it; repeatable content rows between Section 1 and the call to action (as many as added; each row two halves or one full-width block, text-or-image selectable inside the standard edge margin; legacy section2/section3 still accepted); Section 4 optional full-width centre call-to-action button; Section 5 footer signature as image URL or text (toggle), on a selectable footer background colour; brand-colour horizontal divider lines between sections when enabled. Consistent spacing throughout; placeholders stay live for send-time filling.
+ * @description Builds a complete email template from the section layout grid (Luke, Dec 23; mobile stacking Dec 28 — halves stack full-width under 620px, desktop/Outlook two columns; row background colour Dec 28): Section 1 hero banner image and/or custom title text below it; repeatable content rows between Section 1 and the call to action (as many as added; each row two halves or one full-width block, text-or-image selectable inside the standard edge margin, optional background colour across the whole row edge to edge; legacy section2/section3 still accepted); Section 4 optional full-width centre call-to-action button; Section 5 footer signature as image URL or text (toggle), on a selectable footer background colour; brand-colour horizontal divider lines between sections when enabled. Consistent spacing throughout; placeholders stay live for send-time filling.
  * @param {string} brand  brand name
  * @param {string} title  template title/category
  * @param {TemplateLayout} layout  section choices and content
@@ -1498,7 +1498,13 @@ function buildTemplateHtml(brand, title, layout) {
     rows.push(divider);
     // Standard 36px edge margin around the two halves, matching
     // title/CTA/footer inset; halves share the inset width.
-    rows.push('<tr><td style="padding:0 36px;">' +
+    var rowBg = /^#[0-9a-fA-F]{6}$/.test(
+      _norm_(sec.backgroundColor))
+      ? _norm_(sec.backgroundColor) : '';
+    rows.push('<tr><td' +
+      (rowBg ? ' bgcolor="' + rowBg + '"' : '') +
+      ' style="padding:0 36px;' +
+      (rowBg ? 'background-color:' + rowBg + ';' : '') + '">' +
       '<table role="presentation" width="100%" cellpadding="0" ' +
       'cellspacing="0" border="0" ' +
       'style="mso-table-lspace:0pt;mso-table-rspace:0pt;"><tr>' +

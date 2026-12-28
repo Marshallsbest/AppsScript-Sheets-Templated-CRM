@@ -284,6 +284,8 @@ Deployment and live-testing remain Luke's gate.
 - Tutorial video link in Settings Help; Watch the tutorial menu
   item + Getting Started.
 - New Status retired (not seeded/offered; data untouched).
+- Content rows may carry a background colour (whole row,
+  Outlook bgcolor + inline; absent = unchanged).
 - Email halves stack full-width under 620px; desktop/Outlook
   unchanged.
 - Settings jump-outs save first (v73): brand-card Call to

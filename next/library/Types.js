@@ -482,6 +482,7 @@
  * @property {TemplateHalf} [full] full-width block (text or image) when mode is 'full'
  * @property {TemplateHalf} left left half
  * @property {TemplateHalf} right right half
+ * @property {string} [backgroundColor] row background colour hex (Luke, Dec 28); absent = no background, so saved layouts open unchanged
  */
 /**
  * Section layout grid choices for building a template

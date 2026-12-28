@@ -23,6 +23,7 @@ button:disabled{opacity:.45;cursor:default}
 .step{color:#4a5568;font-weight:700}
 .rich{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid var(--mscrm-border,#c9c4bb);border-radius:8px;font-size:14px;font-family:inherit;line-height:1.55;min-height:64px;background:#fff}
 .rich:focus{outline:2px solid #4a5568}
+.layout-row{border-radius:10px;padding:2px 10px 10px;margin-bottom:8px}
 #richBar button{padding:6px 10px}
 #sendBar{display:none;position:sticky;bottom:0;background:#fff;
 border-top:1.5px solid var(--mscrm-border,#ddd6ca);padding:12px 0;margin-top:16px;
@@ -153,7 +154,8 @@ are content rows. Each row can be two halves — text on one
 side and an image on the other, or mix them however you like,
 for a modern, magazine-style layout — or one full-width block
 across the whole email. Add as many rows as you need, and
-remove or reorder them any time.)</span></p>
+remove or reorder them any time. Each row can also have
+its own background colour.)</span></p>
 <div id="rows"></div>
 <div class="btns" style="justify-content:flex-start">
 <button class="ghost" onclick="addRow()">+ Add row</button></div>
@@ -459,7 +461,7 @@ function richColorPreview(){
 function richLink(){
  var url=prompt('Link address (https://… or [BOOKING_LINK])');
  if(url)richCmd('createLink',url);}
-function makeRow(lt,lc,rt,rc,mode,ft,fc){
+function makeRow(lt,lc,rt,rc,mode,ft,fc,bg){
  var div=document.createElement('div');
  div.className='layout-row';
  div.innerHTML=
@@ -473,7 +475,14 @@ function makeRow(lt,lc,rt,rc,mode,ft,fc){
   '<label style="display:inline">Row layout '+
   '<select class="rmode" onchange="rowMode(this)">'+
   '<option value="halves">Two halves</option>'+
-  '<option value="full">Full width</option></select></label></p>'+
+  '<option value="full">Full width</option></select></label> '+
+  '<label style="display:inline"><input type="checkbox" '+
+  'class="rbgOn" style="width:auto" '+
+  'onchange="rowBgPreview(this)"> Background colour</label> '+
+  '<input type="color" class="rbg" value="#f3f0ea" '+
+  'style="width:44px;padding:2px;vertical-align:middle" '+
+  'oninput="rowBgPreview(this)"> '+
+  '<span class="hint rbgHex">No background</span></p>'+
   '<div class="fullBlock" style="display:none">'+
   '<label>Full-width block</label><select class="ft">'+
   '<option value="text">Text</option>'+
@@ -496,6 +505,10 @@ function makeRow(lt,lc,rt,rc,mode,ft,fc){
  div.querySelector('.ft').value=ft||lt||'text';
  setHalf(div.querySelector('.fc'),ft||lt,
   fc!==undefined&&fc!==null?fc:(lc||''));
+ if(bg&&/^#[0-9a-fA-F]{6}$/.test(bg)){
+  div.querySelector('.rbgOn').checked=true;
+  div.querySelector('.rbg').value=bg;}
+ rowBgPreview(div.querySelector('.rbg'));
  applyRowMode(div);
  return div;}
 function applyRowMode(row){
@@ -507,6 +520,14 @@ function applyRowMode(row){
 function rowMode(sel){
  applyRowMode(sel.closest('.layout-row'));
  gridPreview();}
+function rowBgPreview(el){
+ var row=el.closest('.layout-row');
+ var on=row.querySelector('.rbgOn').checked;
+ var c=row.querySelector('.rbg').value;
+ row.querySelector('.rbgHex').textContent=
+  on?'Selected: '+c:'No background';
+ row.querySelector('.rbgHex').style.color=on?c:'';
+ row.style.background=on?c:'';}
 function renumberRows(){
  var rows=document.querySelectorAll('.layout-row');
  rows.forEach(function(row,i){
@@ -514,9 +535,9 @@ function renumberRows(){
   row.querySelector('.rowUp').disabled=i===0;
   row.querySelector('.rowDown').disabled=i===rows.length-1;
   row.querySelector('.rowRemove').disabled=rows.length<=1;});}
-function addRow(lt,lc,rt,rc,mode,ft,fc){
+function addRow(lt,lc,rt,rc,mode,ft,fc,bg){
  document.getElementById('rows')
-  .appendChild(makeRow(lt,lc,rt,rc,mode,ft,fc));
+  .appendChild(makeRow(lt,lc,rt,rc,mode,ft,fc,bg));
  renumberRows();gridPreview();}
 function removeRow(btn){
  if(document.querySelectorAll('.layout-row').length<=1)return;
@@ -545,6 +566,8 @@ function collectRows(){
          content:getHalf(row.querySelector('.fc'),
           row.querySelector('.ft').value)}};
   if(mode==='full')item.mode='full';
+  if(row.querySelector('.rbgOn').checked)
+   item.backgroundColor=row.querySelector('.rbg').value;
   out.push(item);});
  return out;}
 function setRows(rows){
@@ -556,7 +579,8 @@ function setRows(rows){
    r&&r.right?r.right.content:'',
    r?r.mode:null,
    r&&r.full?r.full.type:null,
-   r&&r.full?r.full.content:null));});
+   r&&r.full?r.full.content:null,
+   r?r.backgroundColor:null));});
  renumberRows();}
 function applyLayout(layout,title){
  if(!layout)return;
@@ -935,7 +959,12 @@ function gridPreview(){
     : esc(val('newTitle')||'New template'))+
    '</h1></td></tr>';}
  collectRows().forEach(function(r){
-   rows+=divider+'<tr><td style="padding:0 36px;">'+
+   var bg=r.backgroundColor&&
+    /^#[0-9a-fA-F]{6}$/.test(r.backgroundColor)
+    ?r.backgroundColor:'';
+   rows+=divider+'<tr><td'+(bg?' bgcolor="'+bg+'"':'')+
+    ' style="padding:0 36px;'+
+    (bg?'background-color:'+bg+';':'')+'">'+
     '<table role="presentation" width="100%" cellpadding="0" '+
     'cellspacing="0" border="0"><tr>'+
     (r.mode==='full'?gridHalf(r.full,'full')

@@ -1608,5 +1608,12 @@ test('v71 Settings menu: openSettings menuWatchTutorial apiSettingsDialogueState
     assert.ok(d.includes('Full width'), dir);
     assert.ok(d.includes('Full-width block'), dir);
     assert.ok(d.includes("r.mode==='full'"), dir);
+    // v75: per-row Background colour, confirming in place,
+    // No background clear, preview carries the colour.
+    assert.ok(d.includes('Background colour'), dir);
+    assert.ok(d.includes('No background'), dir);
+    assert.ok(d.includes('rowBgPreview'), dir);
+    assert.ok(d.includes('item.backgroundColor'), dir);
+    assert.ok(d.includes('r.backgroundColor'), dir);
   }
 });

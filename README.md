@@ -82,7 +82,10 @@ page per brand in the settings list.
   to its half) or Full width (one text-or-image block across
   the email), all inset by the standard 36px edge margin
   (Luke, Dec 24-25, 28); saved layouts without a row mode
-  open as two halves, unchanged;
+  open as two halves, unchanged; each row has an optional
+  Background colour (picker confirming in place, No
+  background to clear) across the whole row edge to edge
+  (Luke, Dec 28, v75);
   Section 4
   optional centre CTA button; Section 5 footer signature
   image/text toggle on a selectable footer background colour;

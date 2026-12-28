@@ -1735,6 +1735,35 @@ test('_layoutRows_/parseTemplateLayout repeatable rows, legacy fallback', () => 
   assert.match(fw, /HalvesStillWork/);
   assert.match(fw, /@media only screen and \(max-width:620px\)/);
   assert.match(fw, /<!--\[if mso\]>/);
+  // Row background colour (Luke, Dec 28): whole row edge to
+  // edge, Outlook bgcolor + inline style, halves and full
+  // width; absent/invalid = no background, old layouts same.
+  const bgHtml = lib.buildTemplateHtml('Brand 1', 'Promo', {
+    rows: [
+      { backgroundColor: '#123abc',
+        left: { type: 'text', content: 'BgHalves' },
+        right: { type: 'text', content: 'R' } },
+      { mode: 'full', backgroundColor: '#F3F0EA',
+        full: { type: 'text', content: 'BgFull' },
+        left: { type: 'text', content: 'L' },
+        right: { type: 'text', content: 'R' } },
+      { backgroundColor: 'red;evil',
+        left: { type: 'text', content: 'NoBg' },
+        right: { type: 'text', content: 'R' } },
+      row('PlainRow')],
+    footerType: 'text', footerText: 'F',
+  });
+  assert.match(bgHtml,
+    /bgcolor="#123abc" style="padding:0 36px;background-color:#123abc;"/);
+  assert.match(bgHtml,
+    /bgcolor="#F3F0EA" style="padding:0 36px;background-color:#F3F0EA;"/);
+  assert.ok(!bgHtml.includes('red;evil'));
+  assert.equal((bgHtml.match(/bgcolor=/g) || []).length, 2);
+  assert.match(bgHtml, /class="mscrm-stack"/);
+  const bgRestored = plain(lib.parseTemplateLayout(bgHtml));
+  assert.equal(bgRestored.rows[0].backgroundColor, '#123abc');
+  assert.equal(bgRestored.rows[3].backgroundColor, undefined,
+    'rows without background carry no colour — unchanged');
   const fwRestored = plain(lib.parseTemplateLayout(fw));
   assert.equal(fwRestored.rows[0].mode, 'full');
   assert.equal(fwRestored.rows[0].full.content, 'WideWords');
