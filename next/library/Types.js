@@ -208,7 +208,8 @@
  * @property {SettingsHoursRow[]} hours working hours rows
  * @property {number} callLengthMinutes ticked call length
  * @property {AppearanceTheme} appearance appearance colours + menu name
- * @property {PlaceholderReferenceRow[]} placeholders placeholder reference (read-only)
+ * @property {PlaceholderReferenceRow[]} placeholders shared placeholder reference (read-only)
+ * @property {PlaceholderReferenceRow[]} brandPlaceholders brand placeholder reference shown on each brand card (read-only)
  * @property {Object.<string, string>} system system settings (read-only)
  */
 /**

@@ -163,6 +163,11 @@ test('_refreshPlaceholderReference_ writes AQ:AS, refreshes, spares neighbours',
   const sh = env.sheet('ss1', 'Settings');
   sh.getRange(1, 42).setValue('keep AP');
   sh.getRange(2, 46).setValue('keep AT');
+  // Legacy brand rows older versions wrote below the shared
+  // table (v74: brand tokens live on brand cards only).
+  sh.getRange(15, 43).setValue('[BRAND_LINK]');
+  sh.getRange(16, 43).setValue('[AFFILIATE_LINK]');
+  sh.getRange(17, 43).setValue('[BRAND_LOGO]');
   assert.equal(lib._refreshPlaceholderReference_(ss), true);
   assert.equal(env.cell('ss1', 'Settings', [1, 43]), 'Placeholder');
   assert.equal(env.cell('ss1', 'Settings', [1, 44]), 'Fills with');
@@ -178,6 +183,13 @@ test('_refreshPlaceholderReference_ writes AQ:AS, refreshes, spares neighbours',
   assert.match(salon[44], /Company Name/);
   const booking = grid.find((r) => r[42] === '[BOOKING_LINK]');
   assert.match(booking[44], /BOOKING_LINK/);
+  // Brand tokens are not in the general table; legacy rows
+  // below the shared table are cleared by the refresh.
+  for (const row of [15, 16, 17]) {
+    assert.equal(env.cell('ss1', 'Settings', [row, 43]) || '',
+      '', 'legacy brand row ' + row + ' cleared');
+  }
+  assert.ok(!grid.some((r) => r[42] === '[BRAND_LINK]'));
   assert.equal(env.cell('ss1', 'Settings', [1, 42]), 'keep AP');
   assert.equal(env.cell('ss1', 'Settings', [2, 46]), 'keep AT');
   // Idempotent: current table is not rewritten.
@@ -1218,8 +1230,13 @@ test('v71 getSettingsDialogueState saveSettingsDialogue _renameBrandRecords_ _pr
   const state = plain(lib.getSettingsDialogueState('ss1'));
   assert.equal(state.brands[0].name, 'Brand 1');
   assert.ok(state.industries.length > 0);
-  assert.ok(state.placeholders.some((r) =>
-    r[0] === '[BRAND_LINK]'));
+  // General reference is shared-only; brand tokens ride
+  // separately for rendering on each brand card (v74).
+  assert.ok(!state.placeholders.some((r) =>
+    r[0] === '[BRAND_LINK]' || r[0] === '[AFFILIATE_LINK]' ||
+    r[0] === '[BRAND_LOGO]'));
+  assert.deepEqual(state.brandPlaceholders.map((r) => r[0]),
+    ['[BRAND_LINK]', '[AFFILIATE_LINK]', '[BRAND_LOGO]']);
   assert.ok('SHEET_ROLE' in state.system);
   const payload = plain(lib.getSettingsDialogueState('ss1'));
   payload.details.fullName = 'Jane Smith';

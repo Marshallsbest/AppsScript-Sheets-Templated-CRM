@@ -276,7 +276,10 @@ Deployment and live-testing remain Luke's gate.
   dropdown inherited by new feeder leads, logo, primary/secondary
   colours, brand page/affiliate links, feeder link/state, CTAs);
   add/rename brands there (rename migrates records, refusal saves
-  nothing). [BRAND_LINK]/[AFFILIATE_LINK]/[BRAND_LOGO] placeholders.
+  nothing). [BRAND_LINK]/[AFFILIATE_LINK]/[BRAND_LOGO] placeholders
+  are referenced on the brand card only (v74); the general
+  placeholder reference (dialogue + Settings AQ:AS) is
+  shared tokens only.
 - Appearance colours theme dashboard + all dialogues/cards.
 - Tutorial video link in Settings Help; Watch the tutorial menu
   item + Getting Started.

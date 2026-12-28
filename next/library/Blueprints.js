@@ -141,12 +141,15 @@ var SETTINGS_SEED = [
   ['TUTORIAL_VIDEO_URL', '', true]
 ];
 
-// Placeholder reference (Luke, Dec 28): every token
-// _placeholderValues_ fills, what it fills with, and the
+// Placeholder reference (Luke, Dec 28): the SHARED tokens
+// _placeholderValues_ fills, what each fills with, and the
 // field/setting it comes from. Refreshed into Settings
 // AQ:AS on every dashboard load and at setup, so the sheet
-// can never drift from the code. Keep in step with
-// _placeholderValues_ in Working.js.
+// can never drift from the code. Brand-specific tokens live
+// in BRAND_PLACEHOLDER_REFERENCE below and are shown on each
+// brand card, never in the general reference (Luke, Dec 28:
+// anything brand-specific stays in the brand cards). Keep
+// both lists in step with _placeholderValues_ in Working.js.
 /** @type {PlaceholderReferenceRow[]} */
 var PLACEHOLDER_REFERENCE = [
   ['[BRAND]', 'The brand this email is for',
@@ -175,13 +178,21 @@ var PLACEHOLDER_REFERENCE = [
   ['[COMPANY_ADDRESS]', 'Your company address',
     'Settings USER_COMPANY_ADDRESS (Your details)'],
   ['[COMPANY_PHONE]', 'Your company phone',
-    'Settings USER_COMP_PHONE (Your details)'],
-  ['[BRAND_LINK]', "Brand's homepage / brand page link",
-    'Settings BRAND_<BRAND>_LINK (Settings dialogue brand card)'],
-  ['[AFFILIATE_LINK]', "Brand's affiliate link",
-    'Settings BRAND_<BRAND>_AFFILIATE_LINK (brand card)'],
-  ['[BRAND_LOGO]', "Brand's logo image address",
-    'Settings BRAND_<BRAND>_LOGO (brand card)']
+    'Settings USER_COMP_PHONE (Your details)']
+];
+
+// Brand placeholder reference (Luke, Dec 28): tokens filled
+// from one brand's card fields, shown inside that brand card
+// beside the fields they pull from — not in the general
+// placeholder reference or the Settings AQ:AS table.
+/** @type {PlaceholderReferenceRow[]} */
+var BRAND_PLACEHOLDER_REFERENCE = [
+  ['[BRAND_LINK]', "This brand's homepage / brand page link",
+    "This brand card's Brand page link field"],
+  ['[AFFILIATE_LINK]', "This brand's affiliate link",
+    "This brand card's Affiliate link field"],
+  ['[BRAND_LOGO]', "This brand's logo image address",
+    "This brand card's Logo field"]
 ];
 
 // Plain-English help for every setting, shown as a section per

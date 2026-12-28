@@ -1586,6 +1586,11 @@ test('v71 Settings menu: openSettings menuWatchTutorial apiSettingsDialogueState
       "apiOpenCallToActionsForBrand(brand,'settings')"), dir);
     assert.ok(!html.includes('leave without saving'), dir);
     assert.ok(html.includes('close without saving'), dir);
+    // v74: brand placeholders listed on the brand card, not
+    // in the general reference.
+    assert.ok(html.includes('Brand placeholders'), dir);
+    assert.ok(html.includes('S.brandPlaceholders'), dir);
+    assert.ok(html.includes('Shared placeholders'), dir);
     const cta = fs.readFileSync(
       path.join(ROOT, dir, 'CtaDesigner.html'), 'utf8');
     assert.ok(cta.includes('Back to Settings'), dir);

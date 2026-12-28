@@ -486,11 +486,15 @@ vary per send; the rest of the wording is reproduced exactly
 as supplied.
 
 **Placeholder reference** — The Settings table (AQ:AS —
-Placeholder | Fills with | Comes from) listing every placeholder
+Placeholder | Fills with | Comes from) and the Settings
+dialogue's general reference, listing every SHARED placeholder
 token beside the lead field or Settings key it fills from.
-Refreshed on every dashboard load and at setup, so it can never
-drift from what the code actually fills; it is reference only,
-editing it changes nothing (the next load rewrites it).
+Brand-specific tokens ([BRAND_LINK]/[AFFILIATE_LINK]/
+[BRAND_LOGO]) are listed on each brand card beside their
+fields instead (v74). Refreshed on every dashboard load and at
+setup, so it can never drift from what the code actually
+fills; it is reference only, editing it changes nothing (the
+next load rewrites it).
 
 **Proof point** — A fresh, concrete reason to re-contact a lead,
 inserted at send time into a template's `[New proof point]`

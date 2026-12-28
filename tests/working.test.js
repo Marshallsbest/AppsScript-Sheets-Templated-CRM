@@ -617,6 +617,20 @@ test('prepareEmail editedText rebuilds body, subject override wins', () => {
     { subject: 'Pricing for [SALON_NAME] from [BRAND]' }));
   assert.equal(filled.subject, 'Pricing for Salon A from Brand 1');
   assert.ok(!filled.subject.includes('[SALON_NAME]'));
+  // Brand placeholders still fill identically (v74 moved
+  // their reference rows onto the brand card only).
+  lib.setSetting('work1', 'BRAND_BRAND_1_LINK',
+    'https://example.com/brand');
+  lib.setSetting('work1', 'BRAND_BRAND_1_AFFILIATE_LINK',
+    'https://example.com/aff');
+  lib.setSetting('work1', 'BRAND_BRAND_1_LOGO',
+    'https://example.com/logo.png');
+  const brandFilled = plain(lib.prepareEmail(
+    'work1', 'Brand 1', 'Pricing', lead,
+    { subject: '[BRAND_LINK] [AFFILIATE_LINK] [BRAND_LOGO]' }));
+  assert.equal(brandFilled.subject,
+    'https://example.com/brand https://example.com/aff ' +
+    'https://example.com/logo.png');
   assert.ok(edited.htmlBody.includes('Completely new wording.'));
   assert.ok(!edited.htmlBody.includes('Following up on'));
   // Unchanged editable text sends the template exactly.

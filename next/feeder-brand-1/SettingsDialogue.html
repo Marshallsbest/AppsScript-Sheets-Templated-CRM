@@ -112,9 +112,12 @@ full address (YouTube, Drive…).</span></label>
 <input id="d_tutorialVideoUrl"></div>
 
 <div class="card"><h3>Placeholder reference</h3>
-<p class="hint">Type these into templates, subjects and call
-to action links — they fill from the lead and these settings
-at send time. Read-only; refreshed automatically.</p>
+<p class="hint">Shared placeholders — type these into
+templates, subjects and call to action links; they fill from
+the lead and these settings at send time. Brand placeholders
+([BRAND_LINK], [AFFILIATE_LINK], [BRAND_LOGO]) live on each
+brand card above, beside the fields they pull from.
+Read-only; refreshed automatically.</p>
 <div id="placeholders"></div></div>
 
 <div class="card"><h3>System</h3>
@@ -200,6 +203,11 @@ function renderBrands(){
    '<input id="b_link'+i+'" value="'+esc(b.link)+'"></div>'+
   '<div><label>Affiliate link <span class="hint">[AFFILIATE_LINK]</span></label>'+
    '<input id="b_affiliate'+i+'" value="'+esc(b.affiliateLink)+'"></div></div>'+
+  '<label>Brand placeholders <span class="hint">(filled from '+
+   'this card at send time)</span></label>'+
+   '<table>'+(S.brandPlaceholders||[]).map(function(r){
+     return '<tr><td><b>'+esc(r[0])+'</b></td><td>'+esc(r[1])+
+      '</td><td>'+esc(r[2])+'</td></tr>';}).join('')+'</table>'+
   '<label>Feeder spreadsheet</label><p>'+
    (b.connected&&b.feederUrl
     ?'Connected: <a href="'+esc(b.feederUrl)+'" target="_blank">'+

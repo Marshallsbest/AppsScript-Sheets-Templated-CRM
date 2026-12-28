@@ -286,11 +286,15 @@ name (the editor rejects it) — hence the `_Script` suffixes.
   `[WEBSITE]`, `[TAGLINE]` — filled from the lead and Settings
   at send time, in the subject line exactly as in the body
   (editor-passed subjects included; the saved template keeps
-  its placeholders). The Settings sheet lists every token
-  beside the field it comes from in the placeholder reference
-  table (AQ:AS — Placeholder | Fills with | Comes from),
-  refreshed on every dashboard load and at setup so it never
-  drifts from the code.
+  its placeholders). Shared tokens are listed beside the field
+  each comes from in the Settings placeholder reference table
+  (AQ:AS — Placeholder | Fills with | Comes from) and the
+  Settings dialogue's general reference, refreshed on every
+  dashboard load and at setup so they never drift from the
+  code. Brand-specific tokens
+  ([BRAND_LINK]/[AFFILIATE_LINK]/[BRAND_LOGO]) are listed on
+  each brand card beside their fields instead (v74) — the
+  general Settings area carries shared settings only.
 - **Sender per brand** via Gmail "Send mail as" aliases: a
   `SENDER_<BRAND>` setting naming a verified alias; the code
   picks the alias by the lead's Brand and falls back to the
@@ -495,8 +499,9 @@ links survive.
   (SHEET_BG_COLOR/FORM_CELL_COLOR/BORDER_COLOR theme dashboard +
   every dialogue/card) + menu name, dropdown lists, Help tutorial
   video link (CRM Menu → Watch the tutorial; Getting Started),
-  placeholder reference (incl. [BRAND_LINK]/[AFFILIATE_LINK]/
-  [BRAND_LOGO]), read-only system settings. Users need only leads
+  shared placeholder reference (brand placeholders
+  [BRAND_LINK]/[AFFILIATE_LINK]/[BRAND_LOGO] listed on each
+  brand card, v74), read-only system settings. Users need only leads
   page + dashboard day to day. New Status retired: not seeded,
   not offered, existing column data untouched. Email content-row
   halves stack full-width under 620px (mobile); desktop/Outlook

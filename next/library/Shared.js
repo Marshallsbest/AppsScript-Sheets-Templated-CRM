@@ -281,7 +281,7 @@ function ensureSettings(ss) {
 
 /**
  * @function _refreshPlaceholderReference_
- * @description Refreshes the placeholder reference table on Settings (AQ:AS — Placeholder | Fills with | Comes from; AP and AT stay blank separators beside the Call to Actions table AK:AO): every token _placeholderValues_ fills, beside the lead field or Settings key it comes from (Luke, Dec 28 — the names must be listed on Settings alongside the field each is appropriate to). Runs on every dashboard load (prepareWorking) and at setup (runSetup) so it can never drift from the code; writes only when the table differs, and only inside AQ:AS rows 1 to header-plus-tokens, so nothing outside its columns is touched.
+ * @description Refreshes the SHARED placeholder reference table on Settings (AQ:AS — Placeholder | Fills with | Comes from; AP and AT stay blank separators beside the Call to Actions table AK:AO): shared tokens beside the lead field or Settings key each comes from (Luke, Dec 28). Brand-specific tokens ([BRAND_LINK]/[AFFILIATE_LINK]/[BRAND_LOGO]) are deliberately absent here and in the dialogue's general reference — they are listed on each brand card beside their fields (Luke, Dec 28: anything brand-specific stays in the brand cards); the sheet table follows the same split so the general Settings area carries shared settings only. Runs on every dashboard load (prepareWorking) and at setup (runSetup) so it can never drift from the code; writes only when the table differs, only inside AQ:AS, and clears the three legacy brand rows older versions wrote below the shared table, so nothing outside its columns is touched.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  the spreadsheet
  * @returns {boolean} true when the table was rewritten, false when already current
  */
@@ -295,6 +295,12 @@ function _refreshPlaceholderReference_(ss) {
   }
   var expected = [['Placeholder', 'Fills with', 'Comes from']]
     .concat(PLACEHOLDER_REFERENCE);
+  // Older versions appended the three brand rows below the
+  // shared table; pad to that legacy height so a refresh
+  // clears them instead of leaving stale brand rows behind.
+  var height = Math.max(expected.length,
+    expected.length + BRAND_PLACEHOLDER_REFERENCE.length);
+  while (expected.length < height) expected.push(['', '', '']);
   var current = sh.getRange(1, 43, expected.length, 3)
     .getValues();
   var same = expected.every(function (row, i) {
@@ -646,7 +652,7 @@ function _writeSettingsList_(sh, name, values) {
 }
 /**
  * @function getSettingsDialogueState
- * @description Lightweight opening state for the Settings dialogue (Luke, Dec 28 — users should only need the leads page and dashboard; every setting is edited here, never by hunting the Settings sheet): Your details, brand cards (name, industry dropdown value, logo, primary/secondary colours, brand page + affiliate links, connected feeder link, CTA list), working hours + call length, email defaults, appearance colours + menu name, editable dropdown lists, placeholder reference and read-only system settings — all derived from ONE Settings grid read, no repair, no queue read.
+ * @description Lightweight opening state for the Settings dialogue (Luke, Dec 28 — users should only need the leads page and dashboard; every setting is edited here, never by hunting the Settings sheet): Your details, brand cards (name, industry dropdown value, logo, primary/secondary colours, brand page + affiliate links, connected feeder link, CTA list), working hours + call length, email defaults, appearance colours + menu name, editable dropdown lists, shared placeholder reference, brand placeholder reference (rendered on each brand card) and read-only system settings — all derived from ONE Settings grid read, no repair, no queue read.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @returns {SettingsDialogueState} dialogue opening state
  */
@@ -756,6 +762,7 @@ function getSettingsDialogueState(spreadsheetId) {
       menuName: settings['MENU_NAME'] || 'CRM Menu'
     },
     placeholders: PLACEHOLDER_REFERENCE,
+    brandPlaceholders: BRAND_PLACEHOLDER_REFERENCE,
     system: {
       SHEET_ROLE: settings['SHEET_ROLE'] || '',
       SETUP_COMPLETE: settings['SETUP_COMPLETE'] || '',
