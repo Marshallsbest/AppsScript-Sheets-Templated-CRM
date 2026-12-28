@@ -512,3 +512,6 @@ links survive.
   saves Settings first (validated; refusal stays in Settings) and
   the designer offers Back to Settings (v73, Dec 28); Close with
   unsaved changes asks twice.
+
+
+v76 (Dec 28): WYSIWYG toolbar pinned sticky at top of template/send editor; pasted headings h1-h6 render as styled divs (size/weight/alignment/line-height/letter-spacing/text-transform/margin preserved) so preview matches editor and send.

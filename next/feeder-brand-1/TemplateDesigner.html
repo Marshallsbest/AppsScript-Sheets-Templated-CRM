@@ -24,6 +24,7 @@ button:disabled{opacity:.45;cursor:default}
 .rich{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid var(--mscrm-border,#c9c4bb);border-radius:8px;font-size:14px;font-family:inherit;line-height:1.55;min-height:64px;background:#fff}
 .rich:focus{outline:2px solid #4a5568}
 .layout-row{border-radius:10px;padding:2px 10px 10px;margin-bottom:8px}
+#richBar{position:sticky;top:0;z-index:60;box-shadow:0 4px 14px rgba(0,0,0,.14)}
 #richBar button{padding:6px 10px}
 #sendBar{display:none;position:sticky;bottom:0;background:#fff;
 border-top:1.5px solid var(--mscrm-border,#ddd6ca);padding:12px 0;margin-top:16px;
@@ -127,7 +128,9 @@ padding:8px;margin:8px 0;background:var(--mscrm-card,#fff)">
  onchange="richSize(this.value);this.selectedIndex=0">
 <option value="">Size</option><option value="13px">Small</option>
 <option value="15px">Normal</option><option value="18px">Large</option>
-<option value="22px">Extra large</option></select>
+<option value="22px">Extra large</option>
+<option value="28px">Headline</option>
+<option value="34px">Big headline</option></select>
 <label style="margin:0">Text colour
 <input type="color" id="richColor" value="#1c1b1f"
  style="width:44px;padding:2px" oninput="richColorPreview()"
@@ -146,8 +149,10 @@ padding:8px;margin:8px 0;background:var(--mscrm-card,#fff)">
 <button type="button" class="ghost" title="Add link"
  onmousedown="event.preventDefault();richLink()">Link</button>
 </div>
-<p class="hint">Select text in the title or a text block, then
-use the toolbar. Formatting saves as email-safe inline styles.</p>
+<p class="hint">Select text in the title or any text block — this toolbar
+stays pinned at the top while you scroll, so it is always
+within reach. Formatting saves as email-safe inline styles
+and the preview shows it exactly as it sends.</p>
 <div id="titleText" class="rich" contenteditable="true" data-placeholder="Title text"></div>
 <p><b>Content rows</b> <span class="hint">(Sections 2 and 3
 are content rows. Each row can be two halves — text on one
@@ -426,13 +431,13 @@ function cleanRichClient(html){
   .replace(/\son\w+='[^']*'/gi,'')
   .replace(/href="javascript:[^"]*"/gi,'href="#"');}
 function richPreview(content){
- if(/<\/?(b|strong|i|em|u|span|p|br|ul|ol|li|a|div|font)\b/i
+ if(/<\/?(b|strong|i|em|u|span|p|br|ul|ol|li|a|div|font|h[1-6])\b/i
      .test(content||''))return cleanRichClient(content);
  return esc(content||'').replace(/\n/g,'<br>');}
 function setHalf(el,type,content){
  if(!el)return;
  if(type==='image'){el.textContent=content||'';return;}
- if(/<\/?(b|strong|i|em|u|span|p|br|ul|ol|li|a|div|font)\b/i
+ if(/<\/?(b|strong|i|em|u|span|p|br|ul|ol|li|a|div|font|h[1-6])\b/i
      .test(content||''))el.innerHTML=cleanRichClient(content);
  else el.innerHTML=esc(content||'').replace(/\n/g,'<br>');}
 function getHalf(el,type){

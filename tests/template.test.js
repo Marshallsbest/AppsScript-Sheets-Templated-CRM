@@ -1539,6 +1539,10 @@ test('onEditInstallable Info pick opens send editor, records result', () => {
       dir + ' contenteditable text halves/title');
     assert.ok(html.includes('execCommand'),
       dir + ' toolbar formatting commands wired');
+    assert.ok(html.includes('#richBar{position:sticky'),
+      dir + ' toolbar pinned visible while scrolling');
+    assert.ok(html.includes('Big headline'),
+      dir + ' headline sizes in toolbar');
   }
 });
 

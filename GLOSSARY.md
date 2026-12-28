@@ -579,3 +579,6 @@ project. See `docs/adr/0002-never-pin-library-development-mode.md`.
 - **Save before jump** — Settings auto-saves (validated) before
   opening Call to actions from a brand card; Back to Settings
   returns to the saved state (v73).
+
+
+v76 (Dec 28): WYSIWYG toolbar pinned sticky at top of template/send editor; pasted headings h1-h6 render as styled divs (size/weight/alignment/line-height/letter-spacing/text-transform/margin preserved) so preview matches editor and send.

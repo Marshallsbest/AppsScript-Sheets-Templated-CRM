@@ -1904,6 +1904,20 @@ test('_sanitizeRichHtml_/_richTextHtml_ email-safe inline HTML', () => {
   assert.match(clean, /font-size:22px/);
   assert.match(clean, /\[SALON_NAME\]/,
     'placeholders preserved');
+  // Pasted headings keep size/weight/alignment in preview+send
+  // (Luke, Dec 28: preview flattened the headline).
+  const head = lib._sanitizeRichHtml_(
+    '<h1 style="text-align:center">Clean from day one</h1>' +
+    '<p style="text-align:center;letter-spacing:1px;' +
+    'text-transform:uppercase">Not a response</p>');
+  assert.match(head, /font-size:34px/);
+  assert.match(head, /font-weight:700/);
+  assert.match(head, /text-align:center/);
+  assert.match(head, /letter-spacing:1px/);
+  assert.match(head, /text-transform:uppercase/);
+  assert.ok(!/<h1/.test(head), 'heading becomes styled div');
+  assert.match(lib._richTextHtml_('<h2>Sub</h2>'),
+    /font-size:28px/, 'heading-only content is rich');
   // Plain text still loads as escaped paragraphs.
   assert.match(lib._richTextHtml_('Plain & simple\n\nNext'),
     /Plain &amp; simple/);

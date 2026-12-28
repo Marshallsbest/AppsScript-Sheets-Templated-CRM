@@ -1255,7 +1255,7 @@ function createEmailTemplateFiles(spreadsheetId) {
 /* -------- Template layout builder (Luke, Dec 23) -------- */
 /**
  * @function _sanitizeRichHtml_
- * @description Sanitizes WYSIWYG designer HTML into email-safe inline-styled HTML (Luke, Dec 25): only b/strong/i/em/u/span/p/br/ul/ol/li/a/div survive, classes and style blocks are dropped, inline styles are allowlisted (color, font-size, text-align, font-weight, font-style, text-decoration), scripts/event handlers/unsafe tags and javascript: links are stripped, legacy font tags become styled spans, and [PLACEHOLDER] tokens pass through untouched for send-time filling.
+ * @description Sanitizes WYSIWYG designer HTML into email-safe inline-styled HTML (Luke, Dec 25): only b/strong/i/em/u/span/p/br/ul/ol/li/a/div survive, classes and style blocks are dropped, inline styles are allowlisted (color, font-size, text-align, font-weight, font-style, text-decoration, line-height, letter-spacing, text-transform, margin), pasted headings h1-h6 become styled divs keeping their size/weight/alignment so preview matches the editor (Luke, Dec 28), scripts/event handlers/unsafe tags and javascript: links are stripped, legacy font tags become styled spans, and [PLACEHOLDER] tokens pass through untouched for send-time filling.
  * @param {string} html  rich HTML from the designer contenteditable
  * @returns {string} sanitized inline-styled HTML
  */
@@ -1283,7 +1283,9 @@ function _sanitizeRichHtml_(html) {
       var prop = parts[0].trim().toLowerCase();
       var val = parts.slice(1).join(':').trim();
       if (['color', 'font-size', 'text-align', 'font-weight',
-           'font-style', 'text-decoration'].indexOf(prop) < 0) {
+           'font-style', 'text-decoration', 'line-height',
+           'letter-spacing', 'text-transform', 'margin']
+          .indexOf(prop) < 0) {
         return;
       }
       if (/expression|url\s*\(|javascript:/i.test(val)) return;
@@ -1295,6 +1297,16 @@ function _sanitizeRichHtml_(html) {
       if (prop === 'text-align' &&
           ['left', 'center', 'right', 'justify']
             .indexOf(val.toLowerCase()) < 0) return;
+      if (prop === 'line-height' &&
+          !/^\d+(\.\d+)?(px|pt|em|%)?$/.test(val)) return;
+      if (prop === 'letter-spacing' &&
+          !/^-?\d+(\.\d+)?(px|pt|em)$/.test(val)) return;
+      if (prop === 'text-transform' &&
+          ['none', 'uppercase', 'lowercase', 'capitalize']
+            .indexOf(val.toLowerCase()) < 0) return;
+      if (prop === 'margin' &&
+          !/^-?\d+(\.\d+)?(px|pt|em|%)?(\s+-?\d+(\.\d+)?(px|pt|em|%)?){0,3}$/
+            .test(val)) return;
       keep.push(prop + ':' + val);
     });
     return keep.join(';');
@@ -1314,6 +1326,35 @@ function _sanitizeRichHtml_(html) {
             ? 'font-size:' + sizes[size] : ''));
         return '<span' + (fstyle
           ? ' style="' + fstyle + '"' : '') + '>';
+      }
+      var heading = /^h([1-6])$/.exec(lower);
+      if (heading) {
+        if (slash) return '</div>';
+        /** @type {Object.<string, string>} */
+        var hsizes = { '1': '34px', '2': '28px', '3': '22px',
+          '4': '18px', '5': '15px', '6': '13px' };
+        var hstyle = cleanStyle(
+          (attrs.match(/\bstyle\s*=\s*"([^"]*)"/i) ||
+           attrs.match(/\bstyle\s*=\s*'([^']*)'/i) || [])[1]);
+        var halign = (attrs.match(/\balign\s*=\s*"?(\w+)"?/i) ||
+          [])[1];
+        if (halign && hstyle.indexOf('text-align') < 0) {
+          hstyle = cleanStyle(hstyle + ';text-align:' + halign);
+        }
+        if (hstyle.indexOf('font-size') < 0) {
+          hstyle += (hstyle ? ';' : '') +
+            'font-size:' + hsizes[heading[1]];
+        }
+        if (hstyle.indexOf('font-weight') < 0) {
+          hstyle += ';font-weight:700';
+        }
+        if (hstyle.indexOf('line-height') < 0) {
+          hstyle += ';line-height:1.25';
+        }
+        if (hstyle.indexOf('margin') < 0) {
+          hstyle += ';margin:0 0 12px';
+        }
+        return '<div style="' + hstyle + '">';
       }
       if (!allowed[lower]) return '';
       if (slash) return '</' + lower + '>';
@@ -1349,7 +1390,7 @@ function _sanitizeRichHtml_(html) {
  */
 function _richTextHtml_(content) {
   var text = String(content || '');
-  if (/<\/?(b|strong|i|em|u|span|p|br|ul|ol|li|a|div|font)\b/i
+  if (/<\/?(b|strong|i|em|u|span|p|br|ul|ol|li|a|div|font|h[1-6])\b/i
       .test(text)) {
     return _sanitizeRichHtml_(text);
   }
