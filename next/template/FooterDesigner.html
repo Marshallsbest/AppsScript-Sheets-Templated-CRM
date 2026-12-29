@@ -24,6 +24,11 @@ overflow:hidden;background:#fff}
 .mscrm-spin{display:inline-block;width:18px;height:18px;box-sizing:border-box;border:3px solid rgba(128,128,128,.35);border-top-color:#4a5568;border-radius:50%;vertical-align:-4px;margin-right:9px;animation:mscrm-spin .8s linear infinite}
 @keyframes mscrm-spin{to{transform:rotate(360deg)}}
 .mscrm-elapsed{font-weight:400;opacity:.75}
+.mscrm-busy-pill{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;background:#1c1b1f;color:#fff;border-radius:999px;padding:11px 18px;font-weight:700;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.35);display:none;align-items:center;gap:9px;max-width:92vw;text-align:center}
+.mscrm-busy-pill .mscrm-spin{border-color:rgba(255,255,255,.35);border-top-color:#fff;margin:0}
+.btn-spin{display:inline-block;width:15px;height:15px;box-sizing:border-box;border:3px solid rgba(128,128,128,.35);border-top-color:currentColor;border-radius:50%;vertical-align:-3px;margin-right:8px;animation:mscrm-spin .8s linear infinite}
+@keyframes mscrm-spin{to{transform:rotate(360deg)}}
+.mscrm-spin{display:inline-block;width:18px;height:18px;box-sizing:border-box;border:3px solid rgba(128,128,128,.35);border-top-color:#4a5568;border-radius:50%;vertical-align:-4px;margin-right:9px;animation:mscrm-spin .8s linear infinite}
 </style></head><body>
 <h2>Build or edit email templates — Footers</h2>
 <div id="loadMsg">Loading…</div>
@@ -82,10 +87,37 @@ Brand-colour line across the top</label>
 cellpadding="0" cellspacing="0" border="0" id="preview"></table></div>
 <div class="btns">
 <button class="ghost" onclick="google.script.host.close()">Close</button>
-<button class="primary" onclick="save()">Save this brand's footer</button>
+<button class="primary" id="saveBtn" onclick="save()">Save this brand's footer</button>
 </div>
 <div id="msg"></div>
 <script>
+/* v88 busy feedback: spinner on the button + fixed pill with
+   elapsed seconds, so a greyed button never reads as frozen. */
+var _busyTimer=null,_busyStart=0,_busyBtn=null,_busyLabel='';
+function _busyPill(){var p=document.getElementById('mscrmBusyPill');
+ if(!p){p=document.createElement('div');p.id='mscrmBusyPill';
+  p.className='mscrm-busy-pill';p.setAttribute('role','status');
+  document.body.appendChild(p);}return p;}
+function _busyTick(){var s=Math.floor((Date.now()-_busyStart)/1000);
+ var t=_busyLabel+(s>=2?' ('+s+'s)':'');
+ var p=_busyPill();p.innerHTML='<span class="mscrm-spin"></span>'+t;
+ if(_busyBtn)_busyBtn.innerHTML='<span class="btn-spin"></span>'+t;}
+function busyStart(btn,label){_busyBtn=btn||null;_busyLabel=label;
+ _busyStart=Date.now();
+ if(btn){if(!btn._busyOrig)btn._busyOrig=btn.innerHTML;
+  btn.disabled=true;}
+ var p=_busyPill();p.style.display='flex';_busyTick();
+ clearInterval(_busyTimer);_busyTimer=setInterval(_busyTick,500);}
+function busyEnd(btn,msg,ok){clearInterval(_busyTimer);_busyTimer=null;
+ var p=_busyPill();p.innerHTML=(ok===false?'⚠ ':'✓ ')+msg;
+ p.style.display='flex';
+ setTimeout(function(){p.style.display='none';},ok===false?6000:3500);
+ var b=btn||_busyBtn;_busyBtn=null;
+ if(b){b.disabled=false;
+  if(ok!==false){b.innerHTML='✓ '+msg;
+   setTimeout(function(){if(b._busyOrig)b.innerHTML=b._busyOrig;},2200);}
+  else if(b._busyOrig)b.innerHTML=b._busyOrig;}}
+
 function val(id){return document.getElementById(id).value.trim();}
 function esc(s){return String(s||'').replace(/&/g,'&amp;')
  .replace(/</g,'&lt;').replace(/>/g,'&gt;')
@@ -176,13 +208,17 @@ function load(){
   preview();
  }).withFailureHandler(failTop).apiFooterDesign(val('brand'));}
 function save(){
+ busyStart(document.getElementById('saveBtn'),'Saving…');
  document.getElementById('msg').textContent='Saving '+val('brand')+'\'s footer…';
  google.script.run.withSuccessHandler(function(r){
+  busyEnd(document.getElementById('saveBtn'),'Saved',true);
   document.getElementById('msg').textContent=
    '✓ '+val('brand')+'\'s footer saved in Drive '+r.folder+
    '. Templates for '+val('brand')+' set to "Use my '+
    'designed footer" now use it.';
- }).withFailureHandler(fail)
+ }).withFailureHandler(function(e){
+  busyEnd(document.getElementById('saveBtn'),'Saving failed',false);
+  fail(e);})
   .apiSaveFooterDesign(val('brand'),design());}
 function togglePicker(){
  var p=document.getElementById('picker');

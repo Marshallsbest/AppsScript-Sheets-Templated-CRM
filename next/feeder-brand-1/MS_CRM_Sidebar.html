@@ -11,6 +11,11 @@ input,select,textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:
 button{border:0;border-radius:8px;padding:11px 20px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;background:#4a5568;color:#fff;margin:14px 8px 0 0}
 button.ghost{background:var(--mscrm-card,#fff);border:1.5px solid var(--mscrm-border,#c9c4bb);color:#1c1b1f}
 #msg{margin-top:12px;font-size:13px;white-space:pre-wrap}
+.mscrm-busy-pill{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;background:#1c1b1f;color:#fff;border-radius:999px;padding:11px 18px;font-weight:700;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.35);display:none;align-items:center;gap:9px;max-width:92vw;text-align:center}
+.mscrm-busy-pill .mscrm-spin{border-color:rgba(255,255,255,.35);border-top-color:#fff;margin:0}
+.btn-spin{display:inline-block;width:15px;height:15px;box-sizing:border-box;border:3px solid rgba(128,128,128,.35);border-top-color:currentColor;border-radius:50%;vertical-align:-3px;margin-right:8px;animation:mscrm-spin .8s linear infinite}
+@keyframes mscrm-spin{to{transform:rotate(360deg)}}
+.mscrm-spin{display:inline-block;width:18px;height:18px;box-sizing:border-box;border:3px solid rgba(128,128,128,.35);border-top-color:#4a5568;border-radius:50%;vertical-align:-4px;margin-right:9px;animation:mscrm-spin .8s linear infinite}
 </style></head><body>
 <h2>MS CRM — Calling</h2>
 <div class="sub">Pick a lead from the Action Dashboard, make the call, save the outcome. Follow-ups book themselves inside your working hours.</div>
@@ -22,7 +27,7 @@ button.ghost{background:var(--mscrm-card,#fff);border:1.5px solid var(--mscrm-bo
 <label>Follow-up</label><select id="followUp"></select>
 <label>Info to send</label><select id="info"></select>
 <label>Call notes</label><textarea id="notes" rows="4"></textarea>
-<button onclick="save()">Save outcome</button>
+<button id="saveBtn" onclick="save()">Save outcome</button>
 <p class="meta">Email opens in the wide editor: pick Info to
 be sent on the Action Dashboard, then CRM Menu → Send
 email… — preview first, "I want to edit this" to customise,
@@ -31,6 +36,33 @@ email's two halves.)</p>
 </div>
 <div id="msg"></div>
 <script>
+/* v88 busy feedback: spinner on the button + fixed pill with
+   elapsed seconds, so a greyed button never reads as frozen. */
+var _busyTimer=null,_busyStart=0,_busyBtn=null,_busyLabel='';
+function _busyPill(){var p=document.getElementById('mscrmBusyPill');
+ if(!p){p=document.createElement('div');p.id='mscrmBusyPill';
+  p.className='mscrm-busy-pill';p.setAttribute('role','status');
+  document.body.appendChild(p);}return p;}
+function _busyTick(){var s=Math.floor((Date.now()-_busyStart)/1000);
+ var t=_busyLabel+(s>=2?' ('+s+'s)':'');
+ var p=_busyPill();p.innerHTML='<span class="mscrm-spin"></span>'+t;
+ if(_busyBtn)_busyBtn.innerHTML='<span class="btn-spin"></span>'+t;}
+function busyStart(btn,label){_busyBtn=btn||null;_busyLabel=label;
+ _busyStart=Date.now();
+ if(btn){if(!btn._busyOrig)btn._busyOrig=btn.innerHTML;
+  btn.disabled=true;}
+ var p=_busyPill();p.style.display='flex';_busyTick();
+ clearInterval(_busyTimer);_busyTimer=setInterval(_busyTick,500);}
+function busyEnd(btn,msg,ok){clearInterval(_busyTimer);_busyTimer=null;
+ var p=_busyPill();p.innerHTML=(ok===false?'⚠ ':'✓ ')+msg;
+ p.style.display='flex';
+ setTimeout(function(){p.style.display='none';},ok===false?6000:3500);
+ var b=btn||_busyBtn;_busyBtn=null;
+ if(b){b.disabled=false;
+  if(ok!==false){b.innerHTML='✓ '+msg;
+   setTimeout(function(){if(b._busyOrig)b.innerHTML=b._busyOrig;},2200);}
+  else if(b._busyOrig)b.innerHTML=b._busyOrig;}}
+
 var Q=null, current=null;
 function fmtPhone(v){var raw=String(v==null?'':v).trim();if(!raw)return '';
  var d=raw.replace(/\D/g,'');if(d.length===11&&d.charAt(0)==='1')d=d.slice(1);
@@ -76,7 +108,7 @@ function record(){var r=Object.assign({},current);
 function logTime(){google.script.run.withSuccessHandler(function(r){
   document.getElementById('msg').textContent='Call time logged'+(r&&r.time?' '+r.time:'')+'.';
  }).withFailureHandler(function(e){
-  document.getElementById('msg').textContent=(e&&e.message?e.message:JSON.stringify(e));
+  document.getElementById('msg').textContent='⚠ '+(e&&e.message?e.message:JSON.stringify(e));
  }).apiLogCallTime();}
 function openSend(){google.script.run.withSuccessHandler(function(){
   document.getElementById('msg').textContent='Email editor opened.';
@@ -84,11 +116,14 @@ function openSend(){google.script.run.withSuccessHandler(function(){
   document.getElementById('msg').textContent='Open CRM Menu \u2192 Send email\u2026 for the wide editor.';
  }).apiOpenEmailDialogue();}
 function save(){
+ busyStart(document.getElementById('saveBtn'),'Saving…');
  google.script.run.withSuccessHandler(function(r){
+  busyEnd(document.getElementById('saveBtn'),'Saved',true);
   document.getElementById('msg').textContent='Saved to CRM row '+r.crmRow+
    (r.booking?'. Follow-up booked '+new Date(r.booking.start).toLocaleString()+'.':'.');
  }).withFailureHandler(function(e){
-  document.getElementById('msg').textContent=(e&&e.message?e.message:JSON.stringify(e));
+  busyEnd(document.getElementById('saveBtn'),'Saving failed',false);
+  document.getElementById('msg').textContent='⚠ '+(e&&e.message?e.message:JSON.stringify(e));
  }).apiSaveOutcome({record:record(),
    notes:document.getElementById('notes').value,
    dashboardRow:current.dashboardRow});

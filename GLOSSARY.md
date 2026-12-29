@@ -605,3 +605,5 @@ v85 (Dec 29): editor loading fix — v82 row-spacing edit duplicated `function m
 v86 (Dec 29): row margins top and bottom separately (Luke, watching the edit) — radio-style checkboxes None/Small/Medium/Large above each row (Space above row) and below each row (Space below row), no dropdown; preview = send; saved templates default Medium (old Normal 24px) unchanged, legacy single spacing still honoured.
 
 v87 (Dec 29): editor halves stay half — left/right row columns are equal flex with min-width 0 and rich fields wrap anywhere, so a long image URL no longer takes two-thirds and squeezes the text to one-third.
+
+v88 (Dec 29): busy feedback — Save/Send/designer/Settings/sidebar actions put a Material spinner and Saving…/Sending… with elapsed seconds on the button itself plus a fixed status pill visible while scrolled, then ✓ Saved/Sent (or ⚠ plain failure); a greyed button never reads as frozen.

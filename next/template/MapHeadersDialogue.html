@@ -10,6 +10,11 @@ button.primary{background:#2e7d32;color:#fff;border:0;padding:10px 18px;
  border-radius:6px;font-size:14px;cursor:pointer;margin-top:16px}
 button.primary:disabled{opacity:.55}
 #msg{white-space:pre-wrap;margin-top:10px}
+.mscrm-busy-pill{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;background:#1c1b1f;color:#fff;border-radius:999px;padding:11px 18px;font-weight:700;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.35);display:none;align-items:center;gap:9px;max-width:92vw;text-align:center}
+.mscrm-busy-pill .mscrm-spin{border-color:rgba(255,255,255,.35);border-top-color:#fff;margin:0}
+.btn-spin{display:inline-block;width:15px;height:15px;box-sizing:border-box;border:3px solid rgba(128,128,128,.35);border-top-color:currentColor;border-radius:50%;vertical-align:-3px;margin-right:8px;animation:mscrm-spin .8s linear infinite}
+@keyframes mscrm-spin{to{transform:rotate(360deg)}}
+.mscrm-spin{display:inline-block;width:18px;height:18px;box-sizing:border-box;border:3px solid rgba(128,128,128,.35);border-top-color:#4a5568;border-radius:50%;vertical-align:-4px;margin-right:9px;animation:mscrm-spin .8s linear infinite}
 </style></head><body>
 <h2>Map source headers</h2>
 <p>Paste leads into a source sheet with whatever headers they arrive
@@ -22,6 +27,33 @@ source changes its headers; new ones will show up unmapped.</p>
 <button class="primary" id="save" disabled>Save mappings</button>
 <div id="msg"></div>
 <script>
+/* v88 busy feedback: spinner on the button + fixed pill with
+   elapsed seconds, so a greyed button never reads as frozen. */
+var _busyTimer=null,_busyStart=0,_busyBtn=null,_busyLabel='';
+function _busyPill(){var p=document.getElementById('mscrmBusyPill');
+ if(!p){p=document.createElement('div');p.id='mscrmBusyPill';
+  p.className='mscrm-busy-pill';p.setAttribute('role','status');
+  document.body.appendChild(p);}return p;}
+function _busyTick(){var s=Math.floor((Date.now()-_busyStart)/1000);
+ var t=_busyLabel+(s>=2?' ('+s+'s)':'');
+ var p=_busyPill();p.innerHTML='<span class="mscrm-spin"></span>'+t;
+ if(_busyBtn)_busyBtn.innerHTML='<span class="btn-spin"></span>'+t;}
+function busyStart(btn,label){_busyBtn=btn||null;_busyLabel=label;
+ _busyStart=Date.now();
+ if(btn){if(!btn._busyOrig)btn._busyOrig=btn.innerHTML;
+  btn.disabled=true;}
+ var p=_busyPill();p.style.display='flex';_busyTick();
+ clearInterval(_busyTimer);_busyTimer=setInterval(_busyTick,500);}
+function busyEnd(btn,msg,ok){clearInterval(_busyTimer);_busyTimer=null;
+ var p=_busyPill();p.innerHTML=(ok===false?'⚠ ':'✓ ')+msg;
+ p.style.display='flex';
+ setTimeout(function(){p.style.display='none';},ok===false?6000:3500);
+ var b=btn||_busyBtn;_busyBtn=null;
+ if(b){b.disabled=false;
+  if(ok!==false){b.innerHTML='✓ '+msg;
+   setTimeout(function(){if(b._busyOrig)b.innerHTML=b._busyOrig;},2200);}
+  else if(b._busyOrig)b.innerHTML=b._busyOrig;}}
+
 var state=null;
 var AUTO_COMPILE = <?= autoCompile ? 'true' : 'false' ?>;
 var loadStart=Date.now();
@@ -68,7 +100,7 @@ google.script.run.withSuccessHandler(function(r){
 }).apiHeaderMappingState();
 
 document.getElementById('save').onclick=function(){
- var btn=this;btn.disabled=true;
+ var btn=this;busyStart(btn,'Saving…');
  document.getElementById('msg').textContent='Saving\\u2026';
  var mappings=[];
  document.querySelectorAll('select').forEach(function(sel){
@@ -96,11 +128,11 @@ document.getElementById('save').onclick=function(){
   }
   showDone('The Field Map now matches your source headers.');
  }).withFailureHandler(function(e){
-  btn.disabled=false;
-  document.getElementById('msg').textContent='Error: '+e.message;
+  busyEnd(btn,'Saving failed',false);
+  document.getElementById('msg').textContent='⚠ Error: '+e.message;
  }).apiSaveHeaderMappings(mappings);
 };
-function showDone(text){
+function showDone(text){busyEnd(document.getElementById('save'),'Saved',true);
   document.body.innerHTML=
    '<div style="text-align:center;padding:18px 6px">'+
    '<div style="font-size:44px;color:#2e7d32">\\u2713</div>'+

@@ -1837,3 +1837,20 @@ test('every dialogue script parses (v85: duplicated makeRow killed editor init)'
     }
   }
 });
+
+test('v88: save/send buttons show spinner, elapsed and Saved', () => {
+  for (const dir of ['next/template', 'next/feeder-brand-1']) {
+    for (const file of ['TemplateDesigner.html','SettingsDialogue.html',
+      'CtaDesigner.html','FooterDesigner.html','TodayDialogue.html',
+      'MS_CRM_Sidebar.html']) {
+      const html = fs.readFileSync(path.join(ROOT, dir, file), 'utf8');
+      assert.match(html, /mscrm-busy-pill/, dir + '/' + file);
+      assert.match(html, /busyStart\(.*'Saving…'/, dir + '/' + file);
+      assert.match(html, /busyEnd\(.*'Saved'/, dir + '/' + file);
+      assert.match(html, /Saving failed/, dir + '/' + file);
+    }
+    const td = fs.readFileSync(
+      path.join(ROOT, dir, 'TemplateDesigner.html'), 'utf8');
+    assert.match(td, /busyStart\(document\.getElementById\('sendBtn'\),'Sending…'/);
+  }
+});
