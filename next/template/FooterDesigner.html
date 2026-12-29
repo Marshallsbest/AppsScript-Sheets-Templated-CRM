@@ -103,7 +103,7 @@ function preview(){
   esc(d.company),esc(d.phone),esc(d.email),
   esc(d.website.replace(/^https?:\/\//,''))]
   .filter(function(l){return l;}).join('<br>');
- var text='<td valign="top" style="padding:24px 36px;'+
+ var text='<td valign="top" style="padding:24px 20px;'+
   'font-family:Arial,Helvetica,sans-serif;color:'+d.textColor+
   ';font-size:14px;line-height:1.6;">'+lines+'</td>';
  var inner;
@@ -112,7 +112,7 @@ function preview(){
    '" style="display:block;width:100%;"></td></tr><tr>'+text+'</tr>';
  }else if(d.layout==='image-left'&&d.image){
   inner='<tr><td width="180" valign="top" '+
-   'style="padding:24px 0 24px 36px;"><img src="'+esc(d.image)+
+   'style="padding:24px 0 24px 20px;"><img src="'+esc(d.image)+
    '" width="160" style="display:block;width:160px;"></td>'+
    text+'</tr>';
  }else{inner='<tr>'+text+'</tr>';}

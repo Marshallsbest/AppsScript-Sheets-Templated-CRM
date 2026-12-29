@@ -1118,14 +1118,16 @@ test('handleDashboardFormEdit follow-up pick generates date/time', () => {
 
 test('_layoutHalf_/buildTemplateHtml section grid, colours, footer toggle', () => {
   const { lib } = setup();
-  // Luke, Dec 24: halves inset, image fills its half, text
-  // bound to its half, gutter on the inner edge.
+  // Luke, Dec 29: no width margins — image flush edge to
+  // edge, only text inset 20px at the edge (12px inner gutter).
   assert.match(lib._layoutHalf_({ type: 'image',
     content: 'https://x.example/a.jpg' }, 'right'),
-    /width="50%".*padding:24px 0 24px 12px.*max-width:50%.*width:100%;max-width:100%;height:auto/);
+    /width="50%".*padding:24px 0;.*max-width:50%.*width="320".*width:100%;max-width:100%;height:auto/);
   assert.match(lib._layoutHalf_({ type: 'text', content: 'Hi' },
     'left'),
-    /width="50%".*padding:24px 12px 24px 0.*max-width:50%.*overflow-wrap:break-word/);
+    /mscrm-stack-text.*width="50%".*padding:24px 12px 24px 20px.*max-width:50%.*overflow-wrap:break-word/);
+  assert.match(lib._layoutHalf_({ type: 'text', content: 'Hi' },
+    'full'), /padding:24px 20px;/);
   const html = lib.buildTemplateHtml('Brand 1', 'Introduction', {
     brandColor: '#112233', footerColor: '#445566', dividers: true,
     heroEnabled: true, heroImage: 'https://x.example/hero.jpg',
@@ -1141,12 +1143,15 @@ test('_layoutHalf_/buildTemplateHtml section grid, colours, footer toggle', () =
   assert.match(html, /hero\.jpg/);
   assert.match(html, /Welcome in/);
   assert.match(html, /Left words/);
-  assert.match(html, /padding:0 36px;">.*Left words/s,
-    'section inset by standard 36px edge margin');
+  assert.match(html, /style="padding:0;">.*Left words/s,
+    'row full width, no edge margin');
+  assert.ok(!html.includes('36px'), 'no 36px width margin anywhere');
+  assert.match(html, /padding:0;"><hr/,
+    'divider line full width');
   assert.ok(!html.includes('image full-bleed'));
   // Each half stays selectable text-or-image (Luke, Dec 24):
   // section2 text|image and section3 image|text both render
-  // inset halves; nothing hard-codes which side is which.
+  // full-width halves; nothing hard-codes which side is which.
   assert.match(html, /Left words[\s\S]*r\.jpg/);
   assert.match(html, /l\.jpg[\s\S]*Right words/);
   const flipped = lib.buildTemplateHtml('Brand 1', 'X', {
@@ -1716,7 +1721,7 @@ test('_layoutRows_/parseTemplateLayout repeatable rows, legacy fallback', () => 
   assert.equal(lib.parseTemplateLayout('<html>old</html>'), null);
   assert.equal(lib.parseTemplateLayout(
     '<!--MSCRM_LAYOUT:not%20json-->'), null);
-  // Full-width rows (Luke, Dec 28): one block across the inset,
+  // Full-width rows (Luke, Dec 28): one block across the email,
   // text or image; halves rows and legacy layouts unchanged.
   const fw = lib.buildTemplateHtml('Brand 1', 'Promo', {
     rows: [
@@ -1733,7 +1738,7 @@ test('_layoutRows_/parseTemplateLayout repeatable rows, legacy fallback', () => 
     footerType: 'text', footerText: 'F',
   });
   assert.match(fw, /width="100%"[^>]*max-width:100%;[\s\S]*?>WideWords</);
-  assert.match(fw, /wide\.jpg" alt="" width="568"/);
+  assert.match(fw, /wide\.jpg" alt="" width="640"/);
   assert.ok(!fw.includes('>HiddenLeft<'));
   assert.match(fw, /HalvesStillWork/);
   assert.match(fw, /@media only screen and \(max-width:620px\)/);
@@ -1757,9 +1762,9 @@ test('_layoutRows_/parseTemplateLayout repeatable rows, legacy fallback', () => 
     footerType: 'text', footerText: 'F',
   });
   assert.match(bgHtml,
-    /bgcolor="#123abc" style="padding:0 36px;background-color:#123abc;"/);
+    /bgcolor="#123abc" style="padding:0;background-color:#123abc;"/);
   assert.match(bgHtml,
-    /bgcolor="#F3F0EA" style="padding:0 36px;background-color:#F3F0EA;"/);
+    /bgcolor="#F3F0EA" style="padding:0;background-color:#F3F0EA;"/);
   assert.ok(!bgHtml.includes('red;evil'));
   assert.equal((bgHtml.match(/bgcolor=/g) || []).length, 2);
   assert.match(bgHtml, /class="mscrm-stack"/);
@@ -1938,8 +1943,10 @@ test('_sanitizeRichHtml_/_richTextHtml_ email-safe inline HTML', () => {
   // Only style block is the mobile-stacking media query.
   assert.ok(html.includes('@media only screen and ' +
     '(max-width:620px)'), 'mobile stacking media query');
-  assert.ok(html.includes('class="mscrm-stack"'),
+  assert.match(html, /class="mscrm-stack/,
     'halves stack full-width on narrow screens');
+  assert.ok(html.includes('.mscrm-stack-text{padding-left:20px'),
+    'stacked text keeps its small edge inset on mobile');
   assert.ok(html.includes('<!--[if mso]>'),
     'Outlook MSO wrapper unchanged');
 });
@@ -2180,5 +2187,5 @@ test('v82 system-default layout colours yield to brand card; row spacing', () =>
   const html = lib.buildTemplateHtml('Brand 1', 'T',
     { rows: [{ mode: 'full', spacing: 'tight',
       full: { type: 'text', content: 'Hi' } }] });
-  assert.ok(html.includes('padding:4px 0'));
+  assert.ok(html.includes('padding:4px 20px'), 'tight spacing, text inset only');
 });

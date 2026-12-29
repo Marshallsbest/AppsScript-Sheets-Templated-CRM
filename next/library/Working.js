@@ -1212,7 +1212,7 @@ function _templateFileContent_(brand, key, primaryColor,
     'style="background-color:#ffffff;">' +
     '<tr><td><img src="' + img + '" alt="' + brand +
     '" width="640" style="display:block;width:100%;"></td></tr>' +
-    '<tr><td style="padding:28px 36px;font-family:Arial,' +
+    '<tr><td style="padding:28px 20px;font-family:Arial,' +
     'Helvetica,sans-serif;color:#1c1b1f;">' +
     '<h1 style="margin:0 0 16px;font-size:24px;">' + key +
     ' — lorem ipsum headline</h1>' +
@@ -1506,7 +1506,7 @@ function _rowSpacingPx_(sec) {
 }
 /**
  * @function _layoutHalf_
- * @description One half of a two-half section (Luke, Dec 24): the image fills its half and the text fills the other, both bound to that half — text never wider than the image half — inside the section's standard 36px edge margin (the same inset the title, call to action and footer use, so it reads as standard formatting on any device), with a 24px gutter between the halves. Table-cell layout only, email-client safe. Each half carries class mscrm-stack so narrow screens stack image full-width over text full-width (Luke, Dec 28); desktop and Outlook keep two columns.
+ * @description One half of a two-half section (Luke, Dec 24): the image fills its half and the text fills the other, both bound to that half — text never wider than the image half — edge to edge with no width margins (Luke, Dec 29: every row full width like the web page; only text keeps a small 20px edge inset, 12px inner gutter; images, backgrounds and dividers flush). Table-cell layout only, email-client safe. Each half carries class mscrm-stack so narrow screens stack image full-width over text full-width (Luke, Dec 28); desktop and Outlook keep two columns.
  * @param {TemplateHalf} [half]  { type: 'text'|'image', content }; absent renders an empty text block
  * @param {string} [side]  'left', 'right' or 'full' — gutter goes on the inner edge; 'full' spans the whole inset width (Luke, Dec 28)
  * @param {number} [spacingPx]  vertical row spacing (Luke, Dec 29); absent = standard 24
@@ -1516,17 +1516,22 @@ function _layoutHalf_(half, side, spacingPx) {
   half = half || { type: 'text', content: '' };
   var full = side === 'full';
   var pad = spacingPx == null ? 24 : spacingPx;
-  var gutter = full ? 'padding:' + pad + 'px 0;'
-    : side === 'right' ? 'padding:' + pad + 'px 0 ' + pad + 'px 12px;'
-    : 'padding:' + pad + 'px 12px ' + pad + 'px 0;';
+  // No width margins (Luke, Dec 29): rows run edge to edge.
+  // Images/backgrounds flush; only text keeps a small 20px
+  // edge inset (12px inner gutter between halves).
+  var imagePad = 'padding:' + pad + 'px 0;';
+  var textPad = full ? 'padding:' + pad + 'px 20px;'
+    : side === 'right'
+      ? 'padding:' + pad + 'px 20px ' + pad + 'px 12px;'
+      : 'padding:' + pad + 'px 12px ' + pad + 'px 20px;';
   var width = full ? '100%' : '50%';
   if (half.type === 'image' &&
       _isImageSource_(half.content)) {
     return '<td class="mscrm-stack" width="' + width +
-      '" valign="top" style="' + gutter + 'max-width:' +
+      '" valign="top" style="' + imagePad + 'max-width:' +
       width + ';">' +
       '<img src="' + _escapeHtml_(_norm_(half.content)) +
-      '" alt="" width="' + (full ? '568' : '284') +
+      '" alt="" width="' + (full ? '640' : '320') +
       '" style="display:block;width:100%;' +
       'max-width:100%;height:auto;">' +
       '</td>';
@@ -1535,11 +1540,12 @@ function _layoutHalf_(half, side, spacingPx) {
   // the prose as text — never a broken img (Luke, Dec 29).
   if (half.type === 'image' && !_norm_(half.content)) {
     return '<td class="mscrm-stack" width="' + width +
-      '" valign="top" style="' + gutter + 'max-width:' +
+      '" valign="top" style="' + imagePad + 'max-width:' +
       width + ';"></td>';
   }
-  return '<td class="mscrm-stack" width="' + width +
-    '" valign="top" style="' + gutter + 'max-width:' + width +
+  return '<td class="mscrm-stack mscrm-stack-text" width="' +
+    width + '" valign="top" style="' + textPad +
+    'max-width:' + width +
     ';font-family:Arial,' +
     'Helvetica,sans-serif;color:#1c1b1f;font-size:15px;' +
     'line-height:1.6;overflow-wrap:break-word;' +
@@ -1655,7 +1661,7 @@ function _layoutWithBrandColors_(spreadsheetId, brand, layout) {
 
 /**
  * @function buildTemplateHtml
- * @description Builds a complete email template from the section layout grid (Luke, Dec 23; mobile stacking Dec 28 — halves stack full-width under 620px, desktop/Outlook two columns; row background colour Dec 28): Section 1 hero banner image and/or custom title text below it; repeatable content rows between Section 1 and the call to action (as many as added; each row two halves or one full-width block, text-or-image selectable inside the standard edge margin, optional background colour across the whole row edge to edge; legacy section2/section3 still accepted); Section 4 optional full-width centre call-to-action button; Section 5 footer signature as image URL or text (toggle), on a selectable footer background colour; brand-colour horizontal divider lines between sections when enabled. Consistent spacing throughout; placeholders stay live for send-time filling.
+ * @description Builds a complete email template from the section layout grid (Luke, Dec 23; mobile stacking Dec 28 — halves stack full-width under 620px, desktop/Outlook two columns; row background colour Dec 28): Section 1 hero banner image and/or custom title text below it; repeatable content rows between Section 1 and the call to action (as many as added; each row two halves or one full-width block, text-or-image selectable, rows full width edge to edge with only text inset 20px, optional background colour across the whole row; legacy section2/section3 still accepted); Section 4 optional full-width centre call-to-action button; Section 5 footer signature as image URL or text (toggle), on a selectable footer background colour; brand-colour horizontal divider lines between sections when enabled. Consistent spacing throughout; placeholders stay live for send-time filling.
  * @param {string} brand  brand name
  * @param {string} title  template title/category
  * @param {TemplateLayout} layout  section choices and content
@@ -1666,7 +1672,7 @@ function buildTemplateHtml(brand, title, layout) {
   var brandColor = _norm_(layout.brandColor) || '#4a5568';
   var footerColor = _norm_(layout.footerColor) ||
     _norm_(layout.secondaryColor) || '#f3f0ea';
-  var dividerHtml = '<tr><td style="padding:0 36px;">' +
+  var dividerHtml = '<tr><td style="padding:0;">' +
     '<hr style="border:0;border-top:3px solid ' +
     _escapeHtml_(brandColor) + ';margin:0;"></td></tr>';
   // Per-break toggles (Luke, Dec 29): each section break
@@ -1688,7 +1694,7 @@ function buildTemplateHtml(brand, title, layout) {
       '" width="640" style="display:block;width:100%;"></td></tr>');
   }
   if (layout.titleEnabled) {
-    rows.push('<tr><td style="padding:24px 36px 0;font-family:' +
+    rows.push('<tr><td style="padding:24px 20px 0;font-family:' +
       'Arial,Helvetica,sans-serif;color:#1c1b1f;">' +
       '<h1 style="margin:0;font-size:24px;">' +
       (_norm_(layout.titleText)
@@ -1698,14 +1704,14 @@ function buildTemplateHtml(brand, title, layout) {
   }
   _layoutRows_(layout).forEach(function (sec) {
     rows.push(dividerFor(sec.dividerBefore));
-    // Standard 36px edge margin around the two halves, matching
-    // title/CTA/footer inset; halves share the inset width.
+    // Full-width row, no width margins (Luke, Dec 29);
+    // background/divider/image flush, text inset in its cell.
     var rowBg = /^#[0-9a-fA-F]{6}$/.test(
       _norm_(sec.backgroundColor))
       ? _norm_(sec.backgroundColor) : '';
     rows.push('<tr><td' +
       (rowBg ? ' bgcolor="' + rowBg + '"' : '') +
-      ' style="padding:0 36px;' +
+      ' style="padding:0;' +
       (rowBg ? 'background-color:' + rowBg + ';' : '') + '">' +
       '<table role="presentation" width="100%" cellpadding="0" ' +
       'cellspacing="0" border="0" ' +
@@ -1718,7 +1724,7 @@ function buildTemplateHtml(brand, title, layout) {
   });
   if (layout.ctaEnabled) {
     rows.push(dividerFor(layout.ctaDividerBefore));
-    rows.push('<tr><td align="center" style="padding:24px 36px;">' +
+    rows.push('<tr><td align="center" style="padding:24px 0;">' +
       '<a href="' +
       _escapeHtml_(_norm_(layout.ctaLink) || '[BOOKING_LINK]') +
       '" style="background-color:' +
@@ -1748,7 +1754,7 @@ function buildTemplateHtml(brand, title, layout) {
     // sending an empty img (Luke, Dec 29). Footer text, when
     // present, still shows.
     if (_norm_(layout.footerText)) {
-      rows.push('<tr><td style="padding:24px 36px;' +
+      rows.push('<tr><td style="padding:24px 20px;' +
         'background-color:' + _escapeHtml_(footerColor) +
         ';font-family:Arial,Helvetica,sans-serif;' +
         'color:#1c1b1f;font-size:14px;line-height:1.6;">' +
@@ -1756,7 +1762,7 @@ function buildTemplateHtml(brand, title, layout) {
         '</td></tr>');
     }
   } else {
-    rows.push('<tr><td style="padding:24px 36px;background-color:' +
+    rows.push('<tr><td style="padding:24px 20px;background-color:' +
       _escapeHtml_(footerColor) + ';font-family:Arial,Helvetica,' +
       'sans-serif;color:#1c1b1f;font-size:14px;line-height:1.6;">' +
       _richTextHtml_(_norm_(layout.footerText) ||
@@ -1775,6 +1781,8 @@ function buildTemplateHtml(brand, title, layout) {
     '.mscrm-stack{display:block!important;width:100%!important;' +
     'max-width:100%!important;padding-left:0!important;' +
     'padding-right:0!important;box-sizing:border-box}' +
+    '.mscrm-stack-text{padding-left:20px!important;' +
+    'padding-right:20px!important}' +
     '.mscrm-stack img{width:100%!important;height:auto!important}}' +
     '</style>\n<title>' + _escapeHtml_(title) +
     ' - ' + _escapeHtml_(brand) + '</title>\n' +
@@ -1962,7 +1970,7 @@ function buildFooterHtml(design) {
       _escapeHtml_(_norm_(design.website).replace(/^https?:\/\//, '')) +
       '</a>' : '',
   ].filter(function (l) { return l; }).join('<br>');
-  var textCell = '<td valign="top" style="padding:24px 36px;' +
+  var textCell = '<td valign="top" style="padding:24px 20px;' +
     'font-family:Arial,Helvetica,sans-serif;color:' +
     _escapeHtml_(fg) + ';font-size:14px;line-height:1.6;">' +
     lines + '</td>';
@@ -1977,7 +1985,7 @@ function buildFooterHtml(design) {
   } else if (design.layout === 'image-left' &&
       _norm_(design.image)) {
     inner = '<tr><td width="180" valign="top" ' +
-      'style="padding:24px 0 24px 36px;"><img src="' +
+      'style="padding:24px 0 24px 20px;"><img src="' +
       _escapeHtml_(_norm_(design.image)) + '" alt="" width="160" ' +
       'style="display:block;width:160px;"></td>' +
       textCell + '</tr>';
@@ -2276,7 +2284,7 @@ function _ctaHtml_(cta, values) {
   }
   // No link anywhere: no dead button (Luke, Dec 29).
   if (!_norm_(link)) return '';
-  return '<tr><td align="center" style="padding:24px 36px;">' +
+  return '<tr><td align="center" style="padding:24px 0;">' +
     '<a href="' + _escapeHtml_(link) +
     '" style="background-color:' + color +
     ';color:#ffffff;padding:12px 28px;text-decoration:none;' +
@@ -2477,11 +2485,11 @@ function _wrapInsertedText_(text, headerHtml) {
   var opens = (headerHtml.match(/<table\b/gi) || []).length;
   var closes = (headerHtml.match(/<\/table>/gi) || []).length;
   if (opens > closes) {
-    return '<tr><td style="padding:20px 32px 4px;">' +
+    return '<tr><td style="padding:20px 20px 4px;">' +
       paras + '</td></tr>';
   }
   return '<div style="max-width:600px;margin:0 auto;' +
-    'padding:20px 32px 4px;">' + paras + '</div>';
+    'padding:20px 20px 4px;">' + paras + '</div>';
 }
 /**
  * @function _closeOpenEmailTags_

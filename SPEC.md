@@ -260,7 +260,8 @@ Deployment and live-testing remain Luke's gate.
 
 - Grid layout rows between Section 1 and the CTA are repeatable:
   add/remove (min 1)/reorder up-down, each half selectable
-  text-or-image, standard 36px edge margin. Legacy
+  text-or-image, full width edge to edge, only text
+  inset 20px (v84). Legacy
   section2/section3 layouts still build; embedded layout JSON
   restores rows when the designer reopens a template.
 - Generated email HTML: table-based, inline CSS only, MSO
@@ -313,3 +314,5 @@ v82 (Dec 29): phone numbers display in standard format (913) 268-3427 — bracke
 v82 (Dec 29, cont.): per-field WYSIWYG toolbar directly above each text box (no hovering sticky bar; selection saved/restored so centre/size/bold work on the selected text); per-row Space around row (Normal/Small/Tight/None) in preview and send; calling sidebar Email field (confirm/record, saved with outcome) plus Log call time and Send email quick-selects beside Status/Follow-up/Info; saved layouts carrying system-default greys (#4a5568/#f3f0ea) now yield to brand-card colours on load/preview/send (General Info), user-picked colours preserved.
 Ranked speed list completed in v81: advanced Sheets batchGet (Today CRM+Queue) and batchUpdate (next-step scattered writes) with ordinary-read/write fallback, LockService around queue writes, one fat state call per dialogue (Settings/Send/Today), Drive picker images load only on picker open (lazy), editor shell paints spinner/skeleton before state. Skipped per evaluation: CDN frameworks, library removal, UrlFetch.
 v83 (Dec 29): Send email bottom buttons by mode (Luke) — editing shows only Save edits (saves template edits, Approved stamp preserved, send-only extras kept, returns to preview; save failure stays editing) and Cancel edits (snapshot discard, preview original); preview shows only Send (sends preview, confirmation, closes whole editor) and Cancel (close). No Save-template-and-send/Send-without-saving while editing. Template designer edit/create views gain Cancel edits (restore saved template).
+
+v84 (Dec 29): no width margins in email templates (Luke, recreating the brand web page) — every row full width edge to edge; images, row backgrounds and divider lines flush; only text keeps a small 20px edge inset (12px inner gutter between halves, preserved when halves stack on mobile). Halves and full-width rows, preview = send, Outlook MSO wrapper unchanged.

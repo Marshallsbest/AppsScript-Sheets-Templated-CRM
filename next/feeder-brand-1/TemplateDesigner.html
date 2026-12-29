@@ -1207,12 +1207,13 @@ function gridHalf(half,side,spacing){
  var full=side==='full';
  var pad={normal:24,small:12,tight:4,none:0}[spacing];
  if(pad==null)pad=24;
- var gutter=full?'padding:'+pad+'px 0;':side==='right'
-  ? 'padding:'+pad+'px 0 '+pad+'px 12px;'
-  : 'padding:'+pad+'px 12px '+pad+'px 0;';
+ var imagePad='padding:'+pad+'px 0;';
+ var textPad=full?'padding:'+pad+'px 20px;':side==='right'
+  ? 'padding:'+pad+'px 20px '+pad+'px 12px;'
+  : 'padding:'+pad+'px 12px '+pad+'px 20px;';
  var width=full?'100%':'50%';
  if(half.type==='image'&&isImageSourceClient(half.content)){
-  return '<td class="mscrm-stack" width="'+width+'" valign="top" style="'+gutter+
+  return '<td class="mscrm-stack" width="'+width+'" valign="top" style="'+imagePad+
    'max-width:'+width+';">'+
    '<img src="'+esc(half.content)+'" alt="" '+
    'style="display:block;width:100%;max-width:100%;'+
@@ -1220,9 +1221,9 @@ function gridHalf(half,side,spacing){
  if(half.type==='image'&&!String(half.content||'').trim()){
   // Exactly as sent: an empty image half is blank, no
   // placeholder box and no broken image.
-  return '<td class="mscrm-stack" width="'+width+'" valign="top" style="'+gutter+
+  return '<td class="mscrm-stack" width="'+width+'" valign="top" style="'+imagePad+
    'max-width:'+width+';"></td>';}
- return '<td class="mscrm-stack" width="'+width+'" valign="top" style="'+gutter+
+ return '<td class="mscrm-stack mscrm-stack-text" width="'+width+'" valign="top" style="'+textPad+
   'max-width:'+width+';font-family:Arial,Helvetica,sans-serif;'+
   'font-size:15px;line-height:1.6;'+
   'overflow-wrap:break-word;word-wrap:break-word;">'+
@@ -1232,7 +1233,7 @@ function gridPreview(){
  if(view!=='create')return;
  colourHex();updateWhich();
  var brand=esc(val('brandColor'));
- var dividerHtml='<tr><td style="padding:0 36px;">'+
+ var dividerHtml='<tr><td style="padding:0;">'+
   '<hr style="border:0;border-top:3px solid '+brand+
   ';margin:0;"></td></tr>';
  var dividerFor=function(on){return on?dividerHtml:'';};
@@ -1246,7 +1247,7 @@ function gridPreview(){
       'text-align:center;color:#5f5a52;">Hero banner</div>')+
    '</td></tr>';}
  if(document.getElementById('titleEnabled').checked){
-  rows+='<tr><td style="padding:24px 36px 0;font-family:Arial,'+
+  rows+='<tr><td style="padding:24px 20px 0;font-family:Arial,'+
    'Helvetica,sans-serif;"><h1 style="margin:0;font-size:24px;">'+
    (getHalf(document.getElementById('titleText'),'text')
     ? richPreview(getHalf(
@@ -1258,7 +1259,7 @@ function gridPreview(){
     /^#[0-9a-fA-F]{6}$/.test(r.backgroundColor)
     ?r.backgroundColor:'';
    rows+=dividerFor(r.dividerBefore)+'<tr><td'+(bg?' bgcolor="'+bg+'"':'')+
-    ' style="padding:0 36px;'+
+    ' style="padding:0;'+
     (bg?'background-color:'+bg+';':'')+'">'+
     '<table role="presentation" width="100%" cellpadding="0" '+
     'cellspacing="0" border="0"><tr>'+
@@ -1269,7 +1270,7 @@ function gridPreview(){
   rows+=dividerFor(
    document.getElementById('ctaDivider').checked)+
    '<tr><td align="center" '+
-   'style="padding:24px 36px;"><span style="background-color:'+
+   'style="padding:24px 0;"><span style="background-color:'+
    brand+';color:#ffffff;padding:12px 28px;border-radius:6px;'+
    'font-family:Arial,Helvetica,sans-serif;font-size:15px;'+
    'display:inline-block;">'+
@@ -1277,7 +1278,7 @@ function gridPreview(){
  rows+=dividerFor(
   document.getElementById('footerDivider').checked);
  if(val('footerType')==='designed'){
-  rows+='<tr><td style="padding:24px 36px;background-color:'+
+  rows+='<tr><td style="padding:24px 20px;background-color:'+
    esc(val('footerColor'))+';font-family:Arial,Helvetica,'+
    'sans-serif;font-size:14px;">Your designed footer for '+
    esc(val('brand'))+' goes here.</td></tr>';
@@ -1288,12 +1289,12 @@ function gridPreview(){
     esc(val('footerImage'))+'" alt="" '+
     'style="display:block;width:100%;"></td></tr>';
   else if(getRich('footerText'))
-   rows+='<tr><td style="padding:24px 36px;background-color:'+
+   rows+='<tr><td style="padding:24px 20px;background-color:'+
     esc(val('footerColor'))+';font-family:Arial,Helvetica,'+
     'sans-serif;font-size:14px;line-height:1.6;">'+
     richPreview(getRich('footerText'))+'</td></tr>';
  }else{
-  rows+='<tr><td style="padding:24px 36px;background-color:'+
+  rows+='<tr><td style="padding:24px 20px;background-color:'+
    esc(val('footerColor'))+';font-family:Arial,Helvetica,'+
    'sans-serif;font-size:14px;line-height:1.6;">'+
    richPreview(getRich('footerText')||
