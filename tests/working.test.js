@@ -2165,3 +2165,20 @@ test('_queueLock_ returns a release function', () => {
   assert.equal(typeof release, 'function');
   release();
 });
+
+test('v82 system-default layout colours yield to brand card; row spacing', () => {
+  const { lib } = workingSetup(null, ['Brand 1']);
+  lib.setSetting('work1', 'BRAND_BRAND_1_PRIMARY_COLOR', '#aa1100');
+  lib.setSetting('work1', 'BRAND_BRAND_1_SECONDARY_COLOR', '#bb2200');
+  const out = plain(lib._layoutWithBrandColors_('work1', 'Brand 1',
+    { brandColor: '#4a5568', secondaryColor: '#f3f0ea', footerColor: '#f3f0ea' }));
+  assert.deepEqual([out.brandColor, out.secondaryColor, out.footerColor],
+    ['#aa1100', '#bb2200', '#bb2200']);
+  assert.equal(lib._rowSpacingPx_({ spacing: 'tight' }), 4);
+  assert.equal(lib._rowSpacingPx_({ spacing: 'none' }), 0);
+  assert.equal(lib._rowSpacingPx_({}), 24);
+  const html = lib.buildTemplateHtml('Brand 1', 'T',
+    { rows: [{ mode: 'full', spacing: 'tight',
+      full: { type: 'text', content: 'Hi' } }] });
+  assert.ok(html.includes('padding:4px 0'));
+});

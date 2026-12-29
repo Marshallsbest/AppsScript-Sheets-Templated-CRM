@@ -1199,6 +1199,18 @@ function apiCreateSheet(role, name, opts) {
  */
 function apiGetQueue() { return MSCRM.getQueue(_ssId_()); }
 /**
+ * @function apiLogCallTime
+ * @description Sidebar quick-select: log call time on the loaded lead (Luke, Dec 29).
+ * @returns {Object} log result
+ */
+function apiLogCallTime() { return MSCRM.logCallTime(_ssId_()); }
+/**
+ * @function apiOpenEmailDialogue
+ * @description Sidebar quick-select: open the wide Send email editor (Luke, Dec 29).
+ * @returns {boolean} true
+ */
+function apiOpenEmailDialogue() { openEmailDialogue(); return true; }
+/**
  * @function apiSaveOutcome
  * @description Sidebar/web-app pass-through: save a call outcome to the master CRM.
  * @param {SaveOutcomePayload} payload  { record, notes, dashboardRow }

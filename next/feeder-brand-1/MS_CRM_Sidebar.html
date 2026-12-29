@@ -5,6 +5,7 @@ h2{margin:0 0 4px;font-size:18px}.sub{color:#5f5a52;font-size:13px;margin-bottom
 .card{border:1.5px solid var(--mscrm-border,#ddd6ca);border-radius:12px;padding:14px;margin:0 0 12px;cursor:pointer;background:var(--mscrm-card,#fff)}
 .card.sel{border-color:#4a5568}.card b{font-size:15px}
 .meta{color:#5f5a52;font-size:13px}
+.phone{display:block;width:100%;box-sizing:border-box;margin-top:10px;padding-top:10px;border-top:1px solid var(--mscrm-border,#ddd6ca);font-size:24px;font-weight:700;letter-spacing:.5px;text-align:center;white-space:nowrap}
 label{display:block;font-weight:600;margin:12px 0 5px}
 input,select,textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid var(--mscrm-border,#c9c4bb);border-radius:8px;font-size:14px;font-family:inherit}
 button{border:0;border-radius:8px;padding:11px 20px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;background:#4a5568;color:#fff;margin:14px 8px 0 0}
@@ -15,6 +16,8 @@ button.ghost{background:var(--mscrm-card,#fff);border:1.5px solid var(--mscrm-bo
 <div class="sub">Pick a lead from the Action Dashboard, make the call, save the outcome. Follow-ups book themselves inside your working hours.</div>
 <div id="queue">Loading queue…</div>
 <div id="form" style="display:none">
+<label>Email <span class="meta">(confirm or record it)</span></label><input id="email" type="email" placeholder="name@example.com">
+<div class="quick"><button class="ghost" onclick="logTime()">Log call time</button><button class="ghost" onclick="openSend()">Send email\u2026</button></div>
 <label>Status</label><select id="status"></select>
 <label>Follow-up</label><select id="followUp"></select>
 <label>Info to send</label><select id="info"></select>
@@ -29,6 +32,11 @@ email's two halves.)</p>
 <div id="msg"></div>
 <script>
 var Q=null, current=null;
+function fmtPhone(v){var raw=String(v==null?'':v).trim();if(!raw)return '';
+ var d=raw.replace(/\D/g,'');if(d.length===11&&d.charAt(0)==='1')d=d.slice(1);
+ if(d.length!==10)return raw;
+ return '('+d.slice(0,3)+') '+d.slice(3,6)+'-'+d.slice(6);}
+
 function fill(id,vals){var s=document.getElementById(id);s.innerHTML='';
  vals.forEach(function(v){var o=document.createElement('option');o.textContent=v;s.appendChild(o);});}
 google.script.run.withSuccessHandler(function(q){
@@ -38,9 +46,10 @@ google.script.run.withSuccessHandler(function(q){
  box.innerHTML='';
  q.items.forEach(function(it,i){
   var d=document.createElement('div');d.className='card';
-  d.innerHTML='<b></b><div class="meta"></div>';
+  d.innerHTML='<b></b><div class="meta"></div><div class="phone"></div>';
   d.querySelector('b').textContent=it['Company Name']||it['Customer Name']||it['Customer Number'];
-  d.querySelector('.meta').textContent=[it['Brand'],it['Industry'],it['Phone'],it['City']].filter(Boolean).join(' · ');
+  d.querySelector('.meta').textContent=[it['Brand'],it['Industry'],it['City']].filter(Boolean).join(' · ');
+  d.querySelector('.phone').textContent=fmtPhone(it['Phone']);
   d.onclick=function(){selectLead(it,d);};
   box.appendChild(d);
  });
@@ -53,6 +62,8 @@ function selectLead(it,card){
   c.classList.remove('sel')});
  if(card)card.classList.add('sel');
  document.getElementById('form').style.display='block';
+ document.getElementById('email').value=it['Email']||'';
+ if(it['Status'])document.getElementById('status').value=it['Status'];
  // Info list follows the lead's brand, approved only.
  var titles=(Q.templatesByBrand&&
    Q.templatesByBrand[it['Brand']])||Q.templateKeys||[];
@@ -60,7 +71,18 @@ function selectLead(it,card){
 function record(){var r=Object.assign({},current);
  r['Status']=document.getElementById('status').value;
  r['Follow-up']=document.getElementById('followUp').value;
- r['Info Sent']=document.getElementById('info').value;return r;}
+ r['Info Sent']=document.getElementById('info').value;
+ r['Email']=document.getElementById('email').value.trim();return r;}
+function logTime(){google.script.run.withSuccessHandler(function(r){
+  document.getElementById('msg').textContent='Call time logged'+(r&&r.time?' '+r.time:'')+'.';
+ }).withFailureHandler(function(e){
+  document.getElementById('msg').textContent=(e&&e.message?e.message:JSON.stringify(e));
+ }).apiLogCallTime();}
+function openSend(){google.script.run.withSuccessHandler(function(){
+  document.getElementById('msg').textContent='Email editor opened.';
+ }).withFailureHandler(function(e){
+  document.getElementById('msg').textContent='Open CRM Menu \u2192 Send email\u2026 for the wide editor.';
+ }).apiOpenEmailDialogue();}
 function save(){
  google.script.run.withSuccessHandler(function(r){
   document.getElementById('msg').textContent='Saved to CRM row '+r.crmRow+

@@ -1305,3 +1305,19 @@ test('_batchGetValues_ _batchUpdateValues_ use advanced Sheets with fallback sha
   assert.equal(env.batchUpdates.length, 1);
   assert.equal(lib._batchUpdateValues_('work1', []), false);
 });
+
+test('_formatPhoneDisplay_ standard NA format, display only', () => {
+  const { lib } = setup();
+  assert.equal(lib._formatPhoneDisplay_('19132683427'),
+    '(913) 268-3427');
+  assert.equal(lib._formatPhoneDisplay_('9132683427'),
+    '(913) 268-3427');
+  assert.equal(lib._formatPhoneDisplay_('(913) 268-3427'),
+    '(913) 268-3427');
+  assert.equal(lib._formatPhoneDisplay_('555-0100'), '555-0100',
+    'short numbers left readable');
+  assert.equal(lib._formatPhoneDisplay_('+44 20 7946 0958'),
+    '+44 20 7946 0958', 'non-NA left as arrived');
+  assert.equal(lib._formatPhoneDisplay_(''), '');
+  assert.equal(lib._formatPhoneDisplay_(null), '');
+});

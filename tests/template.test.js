@@ -1534,14 +1534,14 @@ test('onEditInstallable Info pick opens send editor, records result', () => {
   for (const dir of ['next/template', 'next/feeder-brand-1']) {
     const html = fs.readFileSync(
       path.join(ROOT, dir, 'TemplateDesigner.html'), 'utf8');
-    assert.ok(html.includes('id="richBar"'),
+    assert.ok(html.includes('attachToolbar'),
       dir + ' WYSIWYG toolbar present');
     assert.ok(html.includes('contenteditable="true"'),
       dir + ' contenteditable text halves/title');
     assert.ok(html.includes('execCommand'),
       dir + ' toolbar formatting commands wired');
-    assert.ok(html.includes('#richBarWrap{position:sticky'),
-      dir + ' toolbar pinned visible while scrolling');
+    assert.ok(html.includes('attachAllToolbars'),
+      dir + ' per-field toolbars attached');
     assert.ok(html.includes('Big headline'),
       dir + ' headline sizes in toolbar');
   }
@@ -1635,9 +1635,8 @@ test('v77 WYSIWYG every text field: no textarea, toolbar top-level', () => {
         '" class="rich" contenteditable="true"').test(html),
         dir + ' #' + id + ' is WYSIWYG contenteditable');
     }
-    assert.ok(html.indexOf('id="richBarWrap"') <
-      html.indexOf('id="editView"'),
-      dir + ' toolbar above edit/create views, always reachable');
+    assert.ok(html.includes('attachAllToolbars(document)'),
+      dir + ' per-field toolbars on every text field');
     assert.ok(html.includes("class=\"fc rich\" contenteditable") &&
       html.includes("class=\"lc rich\" contenteditable") &&
       html.includes("class=\"rc rich\" contenteditable"),
@@ -1659,19 +1658,14 @@ test('v78 brand colours load on every template load/brand change', () => {
   }
 });
 
-test('v78 toolbar truly pinned: sticky wrap, hint outside', () => {
+test('v82 toolbar on each field, not hovering (supersedes v78 sticky)', () => {
   for (const dir of ['next/template', 'next/feeder-brand-1']) {
     const html = fs.readFileSync(
       path.join(ROOT, dir, 'TemplateDesigner.html'), 'utf8');
-    // Sticky on the wrap itself — a sticky bar inside a short
-    // wrap scrolls away with the wrap (Luke screenshot Dec 29).
-    assert.ok(/#richBarWrap\{position:sticky;top:0;z-index:60/
-      .test(html), dir + ' wrap sticky');
-    assert.ok(!/#richBar\{position:sticky/.test(html),
-      dir + ' bar not trapped-sticky inside wrap');
-    const wrapEnd = html.indexOf('</div></div>\n<p class="hint">Select text');
-    assert.ok(wrapEnd > html.indexOf('id="richBar"'),
-      dir + ' hint outside sticky wrap, only bar pins');
+    assert.ok(!html.includes('richBarWrap'), dir + ' no hovering bar');
+    assert.ok(html.includes("bar.className='richBar'"), dir);
+    assert.ok(html.includes('insertBefore(bar,field)'),
+      dir + ' toolbar directly above its field');
   }
 });
 
@@ -1768,4 +1762,42 @@ test('openToday apiTodayState apiQueueClient apiUpdateClientNextStep wire to lib
   assert.deepEqual(plain(tpl.apiTodayState()), { counts: {} });
   assert.equal(tpl.apiQueueClient('C1', 'Brand 1').ok, true);
   assert.equal(tpl.apiUpdateClientNextStep({}).ok, true);
+});
+
+test('phone display: sidebar card large full-width phone line', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { ROOT } = require('./helpers/harness');
+  ['MS_CRM_Sidebar.html', 'MS_CRM_WebApp.html'].forEach((f) => {
+    const html = fs.readFileSync(
+      path.join(ROOT, 'next/template', f), 'utf8');
+    assert.match(html, /function fmtPhone/);
+    assert.match(html, /\.phone\{[^}]*width:100%[^}]*font-size:24px/);
+    assert.match(html, /querySelector\('\.phone'\)\.textContent=fmtPhone/);
+    assert.doesNotMatch(html, /it\['Industry'\],it\['Phone'\]/,
+      'phone no longer buried in the meta line');
+  });
+  const today = fs.readFileSync(
+    path.join(ROOT, 'next/template/TodayDialogue.html'), 'utf8');
+  assert.match(today, /esc\(fmtPhone\(c\.phone\)\)/);
+  assert.match(today, /detail\('Phone',fmtPhone\(c\.phone\)\)/);
+});
+
+test('v82 apiLogCallTime apiOpenEmailDialogue per-field toolbar, row spacing, sidebar email/quick-selects', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { ROOT } = require('./helpers/harness');
+  const designer = fs.readFileSync(path.join(
+    ROOT, 'next/template/TemplateDesigner.html'), 'utf8');
+  assert.match(designer, /function attachToolbar\(field\)/);
+  assert.match(designer, /attachAllToolbars\(document\)/);
+  assert.doesNotMatch(designer, /richBarWrap/);
+  assert.match(designer, /class="rspacing"/);
+  assert.match(designer, /Space around row/);
+  const sidebar = fs.readFileSync(path.join(
+    ROOT, 'next/template/MS_CRM_Sidebar.html'), 'utf8');
+  assert.match(sidebar, /id="email"/);
+  assert.match(sidebar, /Log call time/);
+  assert.match(sidebar, /apiLogCallTime/);
+  assert.match(sidebar, /r\['Email'\]=document\.getElementById\('email'\)/);
 });

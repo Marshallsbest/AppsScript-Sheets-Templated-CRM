@@ -138,6 +138,23 @@ function _norm_(v) { return String(v == null ? '' : v).trim(); }
  * @returns {string} trimmed lower-case string
  */
 function _key_(v) { return _norm_(v).toLowerCase(); }
+/**
+ * @function _formatPhoneDisplay_
+ * @description Display-only standard phone format (Luke, Dec 29): North American numbers read (913) 268-3427 wherever a phone is shown — calling sidebar, dashboard form and queue, Today. Stored digits are never changed by this; non-North-American or short numbers are left exactly as readable as they arrived.
+ * @param {CellValue|undefined} v  stored phone value
+ * @returns {string} formatted display phone, or the original trimmed value
+ */
+function _formatPhoneDisplay_(v) {
+  var raw = _norm_(v);
+  if (!raw) return '';
+  var digits = raw.replace(/\D/g, '');
+  if (digits.length === 11 && digits.charAt(0) === '1') {
+    digits = digits.slice(1);
+  }
+  if (digits.length !== 10) return raw;
+  return '(' + digits.slice(0, 3) + ') ' + digits.slice(3, 6) +
+    '-' + digits.slice(6);
+}
 
 /* ---------------- Settings ----------------
  * Layout: A:C key/value/copy-checkbox. Lists from column E.

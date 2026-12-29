@@ -487,7 +487,10 @@ function _ensureQueue_(ss) {
     dash.getRange(qRow + 1, 1, visible.length, 7).setValues(
       visible.map(function (r) {
         return QUEUE_DISPLAY_HEADERS.map(function (h) {
-          return map2[h] != null ? r[map2[h]] : '';
+          var v = map2[h] != null ? r[map2[h]] : '';
+          // Display only (Luke, Dec 29): standard phone format
+          // in the visible queue; Queue Data keeps raw digits.
+          return h === 'Phone' ? _formatPhoneDisplay_(v) : v;
         });
       }));
   }
@@ -538,6 +541,13 @@ function _loadDashboardForm_(ss, rec) {
       // Dropdown fields load only a value in their list;
       // anything else leaves the cell blank, never an error
       // (Luke, Dec 22: "Not imported" in Status).
+      // Display only (Luke, Dec 29): Phone/Mobile read in
+      // standard format in the form; write-back cleanses to
+      // digits, so the stored record never changes shape.
+      if ((field === 'Phone' || field === 'Mobile' ||
+           field === 'Mobile Number') && _norm_(value)) {
+        value = _formatPhoneDisplay_(value);
+      }
       if (dropdowns[field] && _norm_(value) &&
           getList(ss.getId(), dropdowns[field])
             .indexOf(_norm_(value)) < 0) {
@@ -631,6 +641,11 @@ function handleDashboardFormEdit(spreadsheetId, row, col, value) {
   }
   if (target < 0) return null;
   var recordField = FORM_FIELD_ALIASES[field] || field;
+  // Phone/Mobile write back as digits only (display format
+  // never reaches the stored record).
+  if (recordField === 'Phone' || recordField === 'Mobile') {
+    value = _norm_(value).replace(/\D/g, '');
+  }
   var headers = _ensureHeaders_(q.data, [recordField]);
   q.data.getRange(target + 2, headers.indexOf(recordField) + 1)
     .setValue(value);
@@ -663,7 +678,8 @@ function handleDashboardFormEdit(spreadsheetId, row, col, value) {
   var displayIdx = QUEUE_DISPLAY_HEADERS.indexOf(recordField);
   if (displayIdx >= 0 && q.qRow + 1 + target <= 50) {
     q.dash.getRange(q.qRow + 1 + target, displayIdx + 1)
-      .setValue(value);
+      .setValue(recordField === 'Phone'
+        ? _formatPhoneDisplay_(value) : value);
   }
   return { ok: true };
 }
@@ -1477,18 +1493,32 @@ function _cleanEmptyEmailBits_(html, values) {
   return out;
 }
 /**
+ * @function _rowSpacingPx_
+ * @description Vertical spacing for a content row (Luke, Dec 29): normal 24, small 12, tight 4, none 0. Absent/unknown = normal, so saved templates render unchanged.
+ * @param {TemplateSection} [sec]  layout row
+ * @returns {number} padding px
+ */
+function _rowSpacingPx_(sec) {
+  /** @type {Object.<string, number>} */
+  var map = { normal: 24, small: 12, tight: 4, none: 0 };
+  var v = sec ? map[_norm_(sec.spacing)] : null;
+  return v == null ? 24 : v;
+}
+/**
  * @function _layoutHalf_
  * @description One half of a two-half section (Luke, Dec 24): the image fills its half and the text fills the other, both bound to that half — text never wider than the image half — inside the section's standard 36px edge margin (the same inset the title, call to action and footer use, so it reads as standard formatting on any device), with a 24px gutter between the halves. Table-cell layout only, email-client safe. Each half carries class mscrm-stack so narrow screens stack image full-width over text full-width (Luke, Dec 28); desktop and Outlook keep two columns.
  * @param {TemplateHalf} [half]  { type: 'text'|'image', content }; absent renders an empty text block
  * @param {string} [side]  'left', 'right' or 'full' — gutter goes on the inner edge; 'full' spans the whole inset width (Luke, Dec 28)
+ * @param {number} [spacingPx]  vertical row spacing (Luke, Dec 29); absent = standard 24
  * @returns {string} table cell HTML
  */
-function _layoutHalf_(half, side) {
+function _layoutHalf_(half, side, spacingPx) {
   half = half || { type: 'text', content: '' };
   var full = side === 'full';
-  var gutter = full ? 'padding:24px 0;'
-    : side === 'right' ? 'padding:24px 0 24px 12px;'
-    : 'padding:24px 12px 24px 0;';
+  var pad = spacingPx == null ? 24 : spacingPx;
+  var gutter = full ? 'padding:' + pad + 'px 0;'
+    : side === 'right' ? 'padding:' + pad + 'px 0 ' + pad + 'px 12px;'
+    : 'padding:' + pad + 'px 12px ' + pad + 'px 0;';
   var width = full ? '100%' : '50%';
   if (half.type === 'image' &&
       _isImageSource_(half.content)) {
@@ -1603,15 +1633,23 @@ function _layoutWithBrandColors_(spreadsheetId, brand, layout) {
       /** @type {Object.<string, *>} */ (src)[k];
   });
   var profile = getBrandProfile(spreadsheetId, brand);
-  out.brandColor = _validHexColor_(
-    /** @type {CellValue} */ (src.brandColor),
-    profile.primaryColor);
-  out.secondaryColor = _validHexColor_(
-    /** @type {CellValue} */ (src.secondaryColor),
-    profile.secondaryColor);
-  out.footerColor = _validHexColor_(
-    /** @type {CellValue} */ (src.footerColor),
-    out.secondaryColor);
+  // Saved layouts from before brand colours existed carry the
+  // system-default greys as if explicit (Luke, Dec 29 General
+  // Info) — those are unset, brand card wins. A colour the
+  // user actually picked (anything else) is preserved.
+  /** @param {*} value @param {string} brandValue @param {string} systemDefault @returns {string} */
+  var pick = function (value, brandValue, systemDefault) {
+    var v = _validHexColor_(/** @type {CellValue} */ (value), '');
+    if (!v || (v.toLowerCase() === systemDefault &&
+        brandValue && brandValue.toLowerCase() !== systemDefault)) {
+      return brandValue || v;
+    }
+    return v;
+  };
+  out.brandColor = pick(src.brandColor, profile.primaryColor, '#4a5568');
+  out.secondaryColor = pick(src.secondaryColor,
+    profile.secondaryColor, '#f3f0ea');
+  out.footerColor = pick(src.footerColor, out.secondaryColor, '#f3f0ea');
   return out;
 }
 
@@ -1673,9 +1711,9 @@ function buildTemplateHtml(brand, title, layout) {
       'cellspacing="0" border="0" ' +
       'style="mso-table-lspace:0pt;mso-table-rspace:0pt;"><tr>' +
       (sec.mode === 'full'
-        ? _layoutHalf_(sec.full, 'full')
-        : _layoutHalf_(sec.left, 'left') +
-          _layoutHalf_(sec.right, 'right')) +
+        ? _layoutHalf_(sec.full, 'full', _rowSpacingPx_(sec))
+        : _layoutHalf_(sec.left, 'left', _rowSpacingPx_(sec)) +
+          _layoutHalf_(sec.right, 'right', _rowSpacingPx_(sec))) +
       '</tr></table></td></tr>');
   });
   if (layout.ctaEnabled) {

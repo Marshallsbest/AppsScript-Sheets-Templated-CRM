@@ -25,9 +25,10 @@ button:disabled{opacity:.45;cursor:default}
 .rich:focus{outline:2px solid #4a5568}
 .hexIn{margin-top:6px;font-family:monospace}
 .layout-row{border-radius:10px;padding:2px 10px 10px;margin-bottom:8px}
-#richBarWrap{position:sticky;top:0;z-index:60;background:var(--mscrm-card,#fff);padding:6px 0}
-#richBar{box-shadow:0 4px 14px rgba(0,0,0,.14)}
-#richBar button{padding:6px 10px}
+.richBar{display:flex;gap:5px;flex-wrap:wrap;align-items:center;border:1.5px solid var(--mscrm-border,#c9c4bb);border-bottom:0;border-radius:8px 8px 0 0;padding:6px;margin:10px 0 0;background:var(--mscrm-bg,#f3f0ea)}
+.richBar button{padding:5px 9px}
+.richBar select{width:auto;padding:6px}
+.richBar+ .rich,.richBar+.rich{border-radius:0 0 8px 8px;margin-top:0}
 #sendBar{display:none;position:sticky;bottom:0;background:#fff;
 border-top:1.5px solid var(--mscrm-border,#ddd6ca);padding:12px 0;margin-top:16px;
 align-items:center;gap:12px;justify-content:space-between}
@@ -45,45 +46,7 @@ here joins the template dropdown in Send email for that brand.
 The footers (a separate footer for each brand) and call to
 actions have their own designers in the
 same submenu.</span></div>
-<div id="richBarWrap"><div id="richBar" style="display:flex;gap:6px;flex-wrap:wrap;
-align-items:center;border:1.5px solid var(--mscrm-border,#c9c4bb);border-radius:8px;
-padding:8px;margin:8px 0;background:var(--mscrm-card,#fff)">
-<button type="button" class="ghost" title="Bold"
- onmousedown="event.preventDefault();richCmd('bold')"><b>B</b></button>
-<button type="button" class="ghost" title="Italic"
- onmousedown="event.preventDefault();richCmd('italic')"><i>I</i></button>
-<button type="button" class="ghost" title="Underline"
- onmousedown="event.preventDefault();richCmd('underline')"><u>U</u></button>
-<select id="richSize" style="width:auto" title="Font size"
- onchange="richSize(this.value);this.selectedIndex=0">
-<option value="">Size</option><option value="13px">Small</option>
-<option value="15px">Normal</option><option value="18px">Large</option>
-<option value="22px">Extra large</option>
-<option value="28px">Headline</option>
-<option value="34px">Big headline</option></select>
-<label style="margin:0">Text colour
-<input type="color" id="richColor" value="#1c1b1f"
- style="width:44px;padding:2px" oninput="richColorPreview()"
- onchange="richCmd('foreColor',this.value)"></label>
-<span class="hint" id="richColorHex">Selected: #1c1b1f</span>
-<button type="button" class="ghost" title="Align left"
- onmousedown="event.preventDefault();richCmd('justifyLeft')">Left</button>
-<button type="button" class="ghost" title="Centre"
- onmousedown="event.preventDefault();richCmd('justifyCenter')">Centre</button>
-<button type="button" class="ghost" title="Align right"
- onmousedown="event.preventDefault();richCmd('justifyRight')">Right</button>
-<button type="button" class="ghost" title="Bullet list"
- onmousedown="event.preventDefault();richCmd('insertUnorderedList')">• List</button>
-<button type="button" class="ghost" title="Numbered list"
- onmousedown="event.preventDefault();richCmd('insertOrderedList')">1. List</button>
-<button type="button" class="ghost" title="Add link"
- onmousedown="event.preventDefault();richLink()">Link</button>
-</div></div>
-<p class="hint">Select text in any text box — title, every content row,
-email text, footer or added line — this toolbar stays
-pinned at the top while you scroll, so it is always
-within reach. Formatting saves as email-safe inline styles
-and the preview shows it exactly as it sends.</p>
+<p class="hint">Each text box has its own formatting toolbar directly above it — select text in that box, then bold, size, colour, centre or list it there. Formatting saves as email-safe inline styles and the preview shows it exactly as it sends.</p>
 <div class="ex"><b>Example:</b> create a template titled
 <b>Spring Promo</b> for a brand, and “Spring Promo” appears in
 Send email for that brand from then on.</div>
@@ -559,33 +522,86 @@ function getHalf(el,type){
  if(!el)return '';
  if(type==='image')return el.textContent.trim();
  return cleanRichClient(el.innerHTML).trim();}
-function richCmd(cmd,value){
- document.execCommand('styleWithCSS',false,true);
- document.execCommand(cmd,false,value||null);
- if(MODE==='send')queueSendPreview();
- else if(view==='create')gridPreview();
- else queueEditPreview();}
-function richSize(px){
- if(!px)return;
- document.execCommand('styleWithCSS',false,true);
- document.execCommand('fontSize',false,'7');
- document.querySelectorAll('font[size="7"]').forEach(
-  function(f){
-   var span=document.createElement('span');
-   span.style.fontSize=px;span.innerHTML=f.innerHTML;
-   f.replaceWith(span);});
- if(MODE==='send')queueSendPreview();
- else if(view==='create')gridPreview();
- else queueEditPreview();}
-function richColorPreview(){
- var c=document.getElementById('richColor').value;
- document.getElementById('richColorHex').textContent=
-  'Selected: '+c;
- document.getElementById('richColorHex').style.color=c;}
-function richLink(){
- var url=prompt('Link address (https://… or [BOOKING_LINK])');
- if(url)richCmd('createLink',url);}
-function makeRow(lt,lc,rt,rc,mode,ft,fc,bg,divider){
+var savedRange=null,savedField=null;
+function saveSel(field){var sel=window.getSelection();
+ if(sel&&sel.rangeCount&&field.contains(sel.anchorNode)){
+  savedRange=sel.getRangeAt(0).cloneRange();savedField=field;}}
+function restoreSel(field){field.focus();
+ if(savedRange&&savedField===field){var sel=window.getSelection();
+  sel.removeAllRanges();sel.addRange(savedRange);}}
+function richRefresh(){if(MODE==='send')queueSendPreview();
+ else if(view==='create')gridPreview();else queueEditPreview();}
+function richCmd(cmd,value,field){
+ if(field)restoreSel(field);
+ if(cmd==='justifyCenter'||cmd==='justifyLeft'||cmd==='justifyRight'){
+  var align=cmd==='justifyCenter'?'center':cmd==='justifyRight'?'right':'left';
+  var sel=window.getSelection();var node=sel&&sel.anchorNode;
+  var el=node?(node.nodeType===1?node:node.parentElement):field;
+  while(el&&el!==field&&!/^(DIV|P|H1|H2|H3|LI)$/.test(el.tagName))el=el.parentElement;
+  if(el&&el!==field){el.style.textAlign=align;}
+  else if(field){field.style.textAlign=align;
+   if(!field.querySelector('div,p'))field.innerHTML='<div style="text-align:'+align+'">'+field.innerHTML+'</div>';}
+ }else{
+  document.execCommand('styleWithCSS',false,true);
+  document.execCommand(cmd,false,value||null);}
+ if(field)saveSel(field);richRefresh();}
+function richSize(px,field){
+ if(!px)return;if(field)restoreSel(field);
+ var sel=window.getSelection();
+ if(sel&&sel.rangeCount&&!sel.isCollapsed){
+  var range=sel.getRangeAt(0);
+  var span=document.createElement('span');span.style.fontSize=px;
+  try{range.surroundContents(span);}
+  catch(e){span.appendChild(range.extractContents());range.insertNode(span);}
+  sel.removeAllRanges();var r=document.createRange();
+  r.selectNodeContents(span);sel.addRange(r);
+ }else if(field){
+  var el=sel&&sel.anchorNode?(sel.anchorNode.nodeType===1?sel.anchorNode:sel.anchorNode.parentElement):field;
+  while(el&&el!==field&&!/^(DIV|P|H1|H2|H3|SPAN)$/.test(el.tagName))el=el.parentElement;
+  if(el&&el!==field)el.style.fontSize=px;else field.style.fontSize=px;}
+ if(field)saveSel(field);richRefresh();}
+function richLink(field){
+ var url=prompt('Link address (https://\u2026 or [BOOKING_LINK])');
+ if(url)richCmd('createLink',url,field);}
+function attachToolbar(field){
+ if(!field||field.dataset.toolbar)return;field.dataset.toolbar='1';
+ var bar=document.createElement('div');bar.className='richBar';
+ bar.innerHTML=
+  '<button type="button" class="ghost" title="Bold"><b>B</b></button>'+
+  '<button type="button" class="ghost" title="Italic"><i>I</i></button>'+
+  '<button type="button" class="ghost" title="Underline"><u>U</u></button>'+
+  '<select title="Font size"><option value="">Size</option>'+
+  '<option value="13px">Small</option><option value="15px">Normal</option>'+
+  '<option value="18px">Large</option><option value="22px">Extra large</option>'+
+  '<option value="28px">Headline</option><option value="34px">Big headline</option></select>'+
+  '<label style="margin:0">Text colour <input type="color" value="#1c1b1f" style="width:40px;padding:2px"></label>'+
+  '<span class="hint chex">Selected: #1c1b1f</span>'+
+  '<button type="button" class="ghost">Left</button>'+
+  '<button type="button" class="ghost">Centre</button>'+
+  '<button type="button" class="ghost">Right</button>'+
+  '<button type="button" class="ghost">\u2022 List</button>'+
+  '<button type="button" class="ghost">1. List</button>'+
+  '<button type="button" class="ghost">Link</button>';
+ field.parentNode.insertBefore(bar,field);
+ var cmds=['bold','italic','underline',null,null,null,'justifyLeft','justifyCenter','justifyRight','insertUnorderedList','insertOrderedList','createLink'];
+ Array.prototype.forEach.call(bar.children,function(el,i){
+  if(el.tagName==='BUTTON'){el.addEventListener('mousedown',function(e){
+   e.preventDefault();saveSel(field);
+   if(cmds[i]==='createLink')richLink(field);else richCmd(cmds[i],null,field);});}});
+ var sizeSel=bar.querySelector('select');
+ sizeSel.addEventListener('mousedown',function(){saveSel(field);});
+ sizeSel.addEventListener('change',function(){richSize(this.value,field);this.selectedIndex=0;});
+ var col=bar.querySelector('input[type=color]');
+ col.addEventListener('mousedown',function(){saveSel(field);});
+ col.addEventListener('input',function(){
+  bar.querySelector('.chex').textContent='Selected: '+this.value;
+  bar.querySelector('.chex').style.color=this.value;});
+ col.addEventListener('change',function(){richCmd('foreColor',this.value,field);});
+ ['keyup','mouseup','focus'].forEach(function(ev){
+  field.addEventListener(ev,function(){saveSel(field);});});}
+function attachAllToolbars(scope){
+ (scope||document).querySelectorAll('.rich').forEach(attachToolbar);}
+function makeRowfunction makeRow(lt,lc,rt,rc,mode,ft,fc,bg,divider,spacing){
  var div=document.createElement('div');
  div.className='layout-row';
  div.innerHTML=
@@ -609,7 +625,13 @@ function makeRow(lt,lc,rt,rc,mode,ft,fc,bg,divider){
   '<span class="hint rbgHex">No background</span> '+
   '<label style="display:inline"><input type="checkbox" '+
   'class="rdivider" style="width:auto" checked '+
-  'onchange="gridPreview()"> Divider line above</label></p>'+
+  'onchange="gridPreview()"> Divider line above</label> '+
+  '<label style="display:inline">Space around row '+
+  '<select class="rspacing" onchange="gridPreview()">'+
+  '<option value="normal">Normal</option>'+
+  '<option value="small">Small</option>'+
+  '<option value="tight">Tight</option>'+
+  '<option value="none">None</option></select></label></p>'+
   '<div class="fullBlock" style="display:none">'+
   '<label>Full-width block</label><select class="ft">'+
   '<option value="text">Text</option>'+
@@ -641,8 +663,10 @@ function makeRow(lt,lc,rt,rc,mode,ft,fc,bg,divider){
  if(bg&&/^#[0-9a-fA-F]{6}$/.test(bg)){
   div.querySelector('.rbgOn').checked=true;
   div.querySelector('.rbg').value=bg;}
+ div.querySelector('.rspacing').value=
+  ['normal','small','tight','none'].indexOf(spacing)>=0?spacing:'normal';
  rowBgPreview(div.querySelector('.rbg'));
- applyRowMode(div);
+ applyRowMode(div);attachAllToolbars(div);
  return div;}
 function applyRowMode(row){
  var full=row.querySelector('.rmode').value==='full';
@@ -668,9 +692,9 @@ function renumberRows(){
   row.querySelector('.rowUp').disabled=i===0;
   row.querySelector('.rowDown').disabled=i===rows.length-1;
   row.querySelector('.rowRemove').disabled=rows.length<=1;});}
-function addRow(lt,lc,rt,rc,mode,ft,fc,bg,divider){
+function addRow(lt,lc,rt,rc,mode,ft,fc,bg,divider,spacing){
  document.getElementById('rows')
-  .appendChild(makeRow(lt,lc,rt,rc,mode,ft,fc,bg,divider));
+  .appendChild(makeRow(lt,lc,rt,rc,mode,ft,fc,bg,divider,spacing));
  renumberRows();gridPreview();}
 function removeRow(btn){
  if(document.querySelectorAll('.layout-row').length<=1)return;
@@ -702,6 +726,7 @@ function collectRows(){
   if(row.querySelector('.rbgOn').checked)
    item.backgroundColor=row.querySelector('.rbg').value;
   item.dividerBefore=row.querySelector('.rdivider').checked;
+  item.spacing=row.querySelector('.rspacing').value;
   out.push(item);});
  return out;}
 function setRows(rows){
@@ -715,19 +740,22 @@ function setRows(rows){
    r&&r.full?r.full.type:null,
    r&&r.full?r.full.content:null,
    r?r.backgroundColor:null,
-   r?r.dividerBefore:null));});
+   r?r.dividerBefore:null,r?r.spacing:null));});
  renumberRows();}
 function applyLayout(layout,title){
  if(!layout)return;
  document.getElementById('newTitle').value=title||'';
- if(layout.brandColor)
-  document.getElementById('brandColor').value=layout.brandColor;
- if(layout.secondaryColor)
-  document.getElementById('secondaryColor').value=
-   layout.secondaryColor;
- if(layout.footerColor)
-  document.getElementById('footerColor').value=
-   layout.footerColor;
+ var prof=state&&state.brandProfiles&&state.brandProfiles[val('brand')];
+ var pickC=function(v,brandV,def){
+  return (!v||(String(v).toLowerCase()===def&&brandV&&
+   String(brandV).toLowerCase()!==def))?(brandV||v):v;};
+ document.getElementById('brandColor').value=
+  pickC(layout.brandColor,prof&&prof.primaryColor,'#4a5568')||'#4a5568';
+ document.getElementById('secondaryColor').value=
+  pickC(layout.secondaryColor,prof&&prof.secondaryColor,'#f3f0ea')||'#f3f0ea';
+ document.getElementById('footerColor').value=
+  pickC(layout.footerColor,document.getElementById('secondaryColor').value,'#f3f0ea')||'#f3f0ea';
+ colourHex();
  document.getElementById('dividers').checked=
   layout.dividers!==false;
  document.getElementById('ctaDivider').checked=
@@ -965,8 +993,6 @@ function toggleSendEdit(){
  // legacy, nothing different and nothing missing.
  document.getElementById('createView').style.display=
   sendEditing?'block':'none';
- document.getElementById('richBarWrap').style.display=
-  sendEditing?'block':'none';
  document.getElementById('editToggleBtn').textContent=
   sendEditing?'Done editing — back to preview'
              :'I want to edit this';
@@ -983,7 +1009,6 @@ function resetSendEdits(){
  document.getElementById('sendFields').style.display='none';
  document.getElementById('sendExtras').style.display='none';
  document.getElementById('createView').style.display='none';
- document.getElementById('richBarWrap').style.display='none';
  document.getElementById('editToggleBtn').textContent=
   'I want to edit this';}
 /**
@@ -1108,11 +1133,13 @@ function colourHex(){
   function(id){var hexIn=document.getElementById(id+'HexIn');
    if(hexIn&&document.activeElement!==hexIn)
     hexIn.value=val(id);});}
-function gridHalf(half,side){
+function gridHalf(half,side,spacing){
  var full=side==='full';
- var gutter=full?'padding:24px 0;':side==='right'
-  ? 'padding:24px 0 24px 12px;'
-  : 'padding:24px 12px 24px 0;';
+ var pad={normal:24,small:12,tight:4,none:0}[spacing];
+ if(pad==null)pad=24;
+ var gutter=full?'padding:'+pad+'px 0;':side==='right'
+  ? 'padding:'+pad+'px 0 '+pad+'px 12px;'
+  : 'padding:'+pad+'px 12px '+pad+'px 0;';
  var width=full?'100%':'50%';
  if(half.type==='image'&&isImageSourceClient(half.content)){
   return '<td class="mscrm-stack" width="'+width+'" valign="top" style="'+gutter+
@@ -1165,8 +1192,8 @@ function gridPreview(){
     (bg?'background-color:'+bg+';':'')+'">'+
     '<table role="presentation" width="100%" cellpadding="0" '+
     'cellspacing="0" border="0"><tr>'+
-    (r.mode==='full'?gridHalf(r.full,'full')
-     :gridHalf(r.left,'left')+gridHalf(r.right,'right'))+
+    (r.mode==='full'?gridHalf(r.full,'full',r.spacing)
+     :gridHalf(r.left,'left',r.spacing)+gridHalf(r.right,'right',r.spacing))+
     '</tr></table></td></tr>';});
  if(document.getElementById('ctaEnabled').checked){
   rows+=dividerFor(
@@ -1288,7 +1315,6 @@ if(MODE==='send'){
  document.getElementById('tabCreate').style.display='none';
  document.getElementById('editView').style.display='none';
  document.getElementById('createView').style.display='none';
- document.getElementById('richBarWrap').style.display='none';
  document.getElementById('sendTemplateRow').style.display='block';
  document.getElementById('sendEditToggle').style.display='block';
  document.getElementById('sendBar').style.display='flex';
@@ -1335,4 +1361,5 @@ if(MODE==='send'){
  }).withFailureHandler(failTop)
   .apiTemplateDesignerState();
 }
+attachAllToolbars(document);
 </script></body></html>

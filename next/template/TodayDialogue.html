@@ -164,6 +164,11 @@ function esc(s){return String(s==null?'':s)
  .replace(/&/g,'&amp;').replace(/</g,'&lt;')
  .replace(/>/g,'&gt;').replace(/"/g,'&quot;')
  .replace(/'/g,'&#39;');}
+function fmtPhone(v){var raw=String(v==null?'':v).trim();if(!raw)return '';
+ var d=raw.replace(/\D/g,'');if(d.length===11&&d.charAt(0)==='1')d=d.slice(1);
+ if(d.length!==10)return raw;
+ return '('+d.slice(0,3)+') '+d.slice(3,6)+'-'+d.slice(6);}
+
 /* Dark-friendly: if the themed background is dark, flip the
    text colours to match. Surfaces always use the theme vars. */
 (function(){
@@ -246,7 +251,7 @@ function clientRow(c,i,listName){
    esc(whenText(due))+'</span>':'')+
   (c.nextStep?'<br><span class="hint">Next step: '+
    esc(c.nextStep)+'</span>':'')+'</div>'+
-  (c.phone?'<span>'+esc(c.phone)+'</span>':'')+
+  (c.phone?'<span>'+esc(fmtPhone(c.phone))+'</span>':'')+
   '<button class="ghost" data-queue="'+listName+':'+i+'"'+
   (c.queued?' disabled':'')+'>'+
   (c.queued?'In queue':'Queue')+'</button></div>';}
@@ -375,7 +380,7 @@ function renderClient(){
    '</span><br>'+esc(value)+'</div>':'';}
  var details='<div class="row" style="align-items:flex-start">'+
   detail('Brand',c.brand)+detail('Contact',c.customer)+
-  detail('Phone',c.phone)+detail('Email',c.email)+
+  detail('Phone',fmtPhone(c.phone))+detail('Email',c.email)+
   detail('Status',c.status)+detail('Stage',c.stage)+
   detail('Lead source',c.leadSource)+
   detail('Follow up',whenText(c.followUpAt||c.followUp))+
