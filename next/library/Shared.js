@@ -2134,9 +2134,10 @@ function ensureWelcomeSheet(spreadsheetId, visible, activate) {
        'dropdowns. Picking Info to be sent on the dashboard ' +
        'opens the editor preview-only (CRM Menu \u2192 Send ' +
        'email\u2026 always opens it too). The editor is the ' +
-       'regular template editor: Save template and send keeps ' +
-       'your edits in the template, Send without saving ' +
-       'applies them to that send only.'],
+       'regular template editor: while editing the bottom ' +
+       'buttons are Save edits (keeps them, back to preview) ' +
+       'and Cancel edits (throws them away); in preview they ' +
+       'are Send (sends and closes the editor) and Cancel.'],
       ['Where are my settings? CRM Menu \u2192 Settings\u2026 ' +
        '— your details, brand cards, working hours, colours, ' +
        'dropdown lists and the tutorial link in one dialogue. ' +

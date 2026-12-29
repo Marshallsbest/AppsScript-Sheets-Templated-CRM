@@ -1132,7 +1132,9 @@ test('Send email: same wide designer editor, preview-only + edit toggle', () => 
       html.includes('id="createView" style="display:none"') &&
       html.includes('I want to edit this') &&
       html.includes('toggleSendEdit') &&
-      html.includes('Done editing — back to preview'),
+      html.includes('showSendMode') &&
+      html.includes('Save edits') &&
+      html.includes('Cancel edits'),
       dir + ' preview-only default, edit toggle reveals fields');
     assert.ok(html.indexOf('id="sendFields"') <
       html.indexOf('id="previewWrap"') &&
@@ -1162,16 +1164,22 @@ test('Send email: same wide designer editor, preview-only + edit toggle', () => 
     // every template on edit, two bottom buttons.
     assert.ok(html.includes('Main header image (hero banner)') &&
       html.includes('id="heroImage"') &&
-      html.includes("sendEditing?'block':'none'") &&
+      html.includes("editing?'block':'none'") &&
       !html.includes('sendEditing&&sendLayoutLoaded'),
       dir + ' identical editor, hero field, grid always on edit');
-    assert.ok(html.includes('Save template and send') &&
-      html.includes('Send without saving') &&
-      html.includes('sendNow(true)') &&
-      html.includes('sendNow(false)') &&
+    assert.ok(!html.includes('Save template and send') &&
+      !html.includes('Send without saving') &&
+      html.includes('id="saveEditsBtn"') &&
+      html.includes('id="cancelEditsBtn"') &&
+      html.includes('id="cancelSendBtn"') &&
+      html.includes('onclick="sendNow()">') &&
+      html.includes('function saveEdits()') &&
+      html.includes('function cancelEdits()') &&
+      html.includes('sendSnapshot') &&
+      html.includes('google.script.host.close()') &&
       html.includes('apiCreateTemplateFromLayout') &&
       html.includes('layout.approved=true'),
-      dir + ' save-and-send + send-without-saving buttons');
+      dir + ' edit Save/Cancel edits, preview Send/Cancel, close on send');
     const stub = fs.readFileSync(
       path.join(ROOT, dir, 'EmailDialogue.html'), 'utf8');
     assert.ok(stub.includes('CRM Menu → Send email') &&

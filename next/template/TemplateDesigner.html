@@ -81,6 +81,8 @@ is attached automatically)</span></label>
 <div id="dirty">● Unsaved changes — Save to template keeps
 them for every future send.</div>
 <div class="btns">
+<button class="ghost" onclick="cancelDesignerEdits()">
+Cancel edits</button>
 <button class="primary" id="saveBtn" onclick="saveTemplate()">
 Save to template</button>
 <label style="display:inline-block;margin-left:10px"><input
@@ -173,6 +175,8 @@ one fills the button text and link below)</span></label>
 <button class="ghost" onclick="togglePicker()">
 Pick an image from my Drive</button></div>
 <div class="btns designOnly">
+<button class="ghost" onclick="cancelCreateEdits()">
+Cancel edits</button>
 <button class="primary" id="createBtn" onclick="createFromLayout()">
 Create template from this layout</button>
 <label style="display:inline-block;margin-left:10px"><input
@@ -201,8 +205,8 @@ this lead's brand — pick one and it loads straight away)</span></label>
  onclick="toggleSendEdit()">I want to edit this</button>
 <span class="hint">Preview only until you ask. Editing opens
 the regular template editor, exactly as in Templates… — then
-Save template and send keeps your edits, or Send without
-saving applies them to this send only.</span></div>
+Save edits keeps them and returns to this preview, or Cancel
+edits throws them away. Sending happens from the preview.</span></div>
 <div id="sendFields" style="display:none">
 <label>Subject</label>
 <input id="sendSubject">
@@ -228,15 +232,20 @@ saving applies them to this send only.</span></div>
 <div id="msg"></div>
 <div id="sendBar"><span class="to" id="sendTo"></span>
 <span style="display:flex;gap:10px;flex-wrap:wrap">
-<button class="ghost" id="sendNoSaveBtn"
- onclick="sendNow(false)">Send without saving</button>
-<button class="primary" id="sendBtn" onclick="sendNow(true)">
-Save template and send</button></span></div>
+<button class="ghost" id="cancelEditsBtn" style="display:none"
+ onclick="cancelEdits()">Cancel edits</button>
+<button class="primary" id="saveEditsBtn" style="display:none"
+ onclick="saveEdits()">Save edits</button>
+<button class="ghost" id="cancelSendBtn"
+ onclick="cancelSend()">Cancel</button>
+<button class="primary" id="sendBtn" onclick="sendNow()">
+Send</button></span></div>
 <script>
 var MODE='<?= mode ?>';
 var state=null, view='edit', previewTimer=null;
 var sendLead=null, sendEditing=false, sendLayoutLoaded=false;
 var sendBaselineText='', sendToken='', sendBaselineLayout='';
+var sendSnapshot=null, sendSavedSubject='';
 var baselineSubject='', baselineText='', baselineApproved=false;
 var saveArmed=false, saveArmTimer=null;
 var createArmed=false, createArmTimer=null, ctaColorValue='';
@@ -417,6 +426,17 @@ function disarmSave(){
  saveArmed=false;clearTimeout(saveArmTimer);
  var b=document.getElementById('saveBtn');
  if(b)b.textContent='Save to template';}
+function cancelDesignerEdits(){
+ document.getElementById('subject').value=baselineSubject;
+ setRich('edited',baselineText);
+ document.getElementById('approvedEdit').checked=baselineApproved;
+ disarmSave();updateDirty();editPreview();
+ document.getElementById('msg').textContent=
+  'Edits cancelled — the saved template is unchanged.';}
+function cancelCreateEdits(){
+ showEdit();loadEdit();
+ document.getElementById('msg').textContent=
+  'Edits cancelled — back to the saved template.';}
 function loadEdit(){
  updateWhich();
  setLoading(true,'Loading template…');
@@ -939,8 +959,7 @@ function collectLayout(){
 function gridChanged(){
  return JSON.stringify(collectLayout())!==sendBaselineLayout;}
 function setSendDisabled(disabled){
- document.getElementById('sendBtn').disabled=disabled;
- document.getElementById('sendNoSaveBtn').disabled=disabled;}
+ document.getElementById('sendBtn').disabled=disabled;}
 function sendOpts(){
  var opts={subject:val('sendSubject'),
   addedText:getRich('sendAdded'),imageUrl:val('sendImage'),
@@ -981,36 +1000,111 @@ function sendPreview(){
 function queueSendPreview(){
  clearTimeout(previewTimer);
  previewTimer=setTimeout(sendPreview,700);}
-function toggleSendEdit(){
- sendEditing=!sendEditing;
+function showSendMode(editing){
+ sendEditing=editing;
  document.getElementById('sendFields').style.display=
-  sendEditing?'block':'none';
+  editing?'block':'none';
  document.getElementById('sendExtras').style.display=
-  sendEditing?'block':'none';
+  editing?'block':'none';
  // Identical regular editor (Luke, Dec 27): the full grid —
  // main header image, title, content rows, call to action,
  // footer, colours — shows for every template, layout or
  // legacy, nothing different and nothing missing.
  document.getElementById('createView').style.display=
-  sendEditing?'block':'none';
- document.getElementById('editToggleBtn').textContent=
-  sendEditing?'Done editing — back to preview'
-             :'I want to edit this';
- if(!sendEditing)sendPreview();}
+  editing?'block':'none';
+ document.getElementById('sendEditToggle').style.display=
+  editing?'none':'block';
+ // Bottom buttons by mode (Luke, Dec 29): editing shows
+ // ONLY Save edits / Cancel edits; preview shows ONLY
+ // Send / Cancel. No send button while editing.
+ document.getElementById('saveEditsBtn').style.display=
+  editing?'':'none';
+ document.getElementById('cancelEditsBtn').style.display=
+  editing?'':'none';
+ document.getElementById('sendBtn').style.display=
+  editing?'none':'';
+ document.getElementById('cancelSendBtn').style.display=
+  editing?'none':'';}
+function toggleSendEdit(){
+ if(sendEditing)return;
+ // Snapshot for Cancel edits: everything editing can touch.
+ sendSnapshot={subject:val('sendSubject'),
+  added:getRich('sendAdded'),image:val('sendImage'),
+  cta:val('sendCta'),edited:getRich('sendEdited'),
+  layout:collectLayout()};
+ showSendMode(true);}
+function cancelEdits(){
+ if(sendSnapshot){
+  document.getElementById('sendSubject').value=
+   sendSnapshot.subject;
+  setRich('sendAdded',sendSnapshot.added);
+  document.getElementById('sendImage').value=sendSnapshot.image;
+  document.getElementById('sendCta').value=sendSnapshot.cta;
+  setRich('sendEdited',sendSnapshot.edited);
+  applyLayout(sendSnapshot.layout,val('key'));}
+ sendSnapshot=null;
+ showSendMode(false);
+ document.getElementById('msg').textContent=
+  'Edits cancelled — preview shows the template as it was.';
+ sendPreview();}
+function saveEdits(){
+ var changed=val('sendSubject')!==sendSavedSubject||
+  gridChanged()||getRich('sendEdited')!==sendBaselineText;
+ function done(note){
+  sendSnapshot=null;showSendMode(false);
+  document.getElementById('msg').textContent=note;
+  sendPreview();}
+ if(!changed){done('Edits kept — check the preview, then Send.');
+  return;}
+ // Save edits saves the template (Approved stamp preserved),
+ // then returns to preview; sending is a separate preview
+ // action. A failed save stays in editing, nothing sent.
+ var saveBtn=document.getElementById('saveEditsBtn');
+ var cancelBtn=document.getElementById('cancelEditsBtn');
+ saveBtn.disabled=true;cancelBtn.disabled=true;
+ document.getElementById('msg').textContent=
+  'Saving your edits into the template…';
+ function saved(){
+  saveBtn.disabled=false;cancelBtn.disabled=false;
+  sendSavedSubject=val('sendSubject');
+  sendBaselineText=getRich('sendEdited');
+  sendBaselineLayout=JSON.stringify(collectLayout());
+  done('✓ Edits saved to the template — check the preview, '+
+   'then Send.');}
+ function saveFailed(message){
+  saveBtn.disabled=false;cancelBtn.disabled=false;
+  document.getElementById('msg').textContent=
+   '⚠ Edits not saved, still editing: '+message;}
+ if(sendLayoutLoaded||gridChanged()){
+  var layout=collectLayout();
+  layout.subject=val('sendSubject');
+  layout.approved=true;
+  google.script.run.withSuccessHandler(function(r){
+   if(!r.ok){saveFailed(r.message||'save refused');return;}
+   sendLayoutLoaded=true;saved();
+  }).withFailureHandler(function(e){
+   saveFailed(e&&e.message?e.message:JSON.stringify(e));
+  }).apiCreateTemplateFromLayout(val('brand'),val('key'),layout);
+ }else{
+  google.script.run.withSuccessHandler(function(r){
+   if(!r.ok){saveFailed(r.message||'save refused');return;}
+   saved();
+  }).withFailureHandler(function(e){
+   saveFailed(e&&e.message?e.message:JSON.stringify(e));
+  }).apiSaveTemplateEdits(val('brand'),val('key'),
+   val('sendSubject'),sendBaselineText,sendLead||{},true);
+ }}
+function cancelSend(){google.script.host.close();}
 /**
  * Reset send-only edits when the template selector changes
  * (Luke, Dec 25): the new template loads clean, preview-only,
  * no confirmation — edits belonged to the old template.
  */
 function resetSendEdits(){
- sendEditing=false;sendToken='';
+ sendToken='';sendSnapshot=null;
  setRich('sendAdded','');
  document.getElementById('sendImage').value='';
- document.getElementById('sendFields').style.display='none';
- document.getElementById('sendExtras').style.display='none';
- document.getElementById('createView').style.display='none';
- document.getElementById('editToggleBtn').textContent=
-  'I want to edit this';}
+ showSendMode(false);}
 /**
  * Template selector at the top of the send editor: choosing
  * an approved title instantly loads that template + lead
@@ -1026,6 +1120,7 @@ function loadSendTemplate(){
  google.script.run.withSuccessHandler(function(d){
   setLoading(false);
   document.getElementById('sendSubject').value=d.subject;
+  sendSavedSubject=d.subject;
   sendBaselineText=d.editableText;
   setRich('sendEdited',d.editableText);sendBaselineText=getRich('sendEdited');
   sendLayoutLoaded=!!d.layout;
@@ -1039,8 +1134,7 @@ function loadSendTemplate(){
    ctaLink:'[BOOKING_LINK]',footerType:'designed'},d.key);
   sendBaselineLayout=JSON.stringify(collectLayout());
   document.getElementById('sendTextWrap').style.display='none';
-  document.getElementById('createView').style.display=
-   sendEditing?'block':'none';
+  showSendMode(sendEditing);
   var ctas=(state.ctasByBrand&&
     state.ctasByBrand[val('brand')])||[];
   fillSelect('sendCta',['None'].concat(ctas),'None');
@@ -1049,59 +1143,35 @@ function loadSendTemplate(){
   sendPreview();
  }).withFailureHandler(failTop)
   .apiTemplateForEdit(val('brand'),val('key'));}
-function sendNow(saveFirst){
+function sendNow(){
+ // Preview-mode Send only (Luke, Dec 29): sends what the
+ // preview shows, confirms, then closes the whole editor.
  setSendDisabled(true);
- document.getElementById('msg').textContent=saveFirst
-  ? 'Saving the template, then sending…' : 'Sending…';
+ document.getElementById('cancelSendBtn').disabled=true;
+ document.getElementById('msg').textContent='Sending…';
  if(!sendToken)sendToken=(sendLead&&
    sendLead['Customer Number']||'')+'|'+val('key')+'|'+
    Date.now();
- var opts=sendOpts();
- /**
-  * @param {string} savedNote  note prefix when saved first
-  */
- function doSend(savedNote){
-  google.script.run.withSuccessHandler(function(r){
-   document.getElementById('msg').textContent=r.ok
-    ? '✓ '+(savedNote||'')+'Sent to '+r.to+' from '+r.from+'.'
-    : '⚠ '+(r.message||'Not sent.');
-   setSendDisabled(!!r.ok);
-   if(!r.ok&&!r.duplicate)sendToken='';
-  }).withFailureHandler(function(e){
-   setSendDisabled(false);sendToken='';fail(e);
-  }).apiSendEmail(val('brand'),val('key'),sendLead||{},
-    sendToken,opts);}
- if(!saveFirst){doSend('');return;}
- // Save template and send (Luke, Dec 27): edits save back
- // into the template file/registry first, Approved stamp
- // preserved, then the email sends from the saved template.
- function saveFailed(message){
-  setSendDisabled(false);sendToken='';
+ google.script.run.withSuccessHandler(function(r){
+  if(r.ok){
+   document.getElementById('msg').textContent=
+    '✓ Sent to '+r.to+' from '+r.from+'. Closing…';
+   setTimeout(function(){
+    google.script.host.close();
+    setInterval(function(){google.script.host.close();},1000);
+   },1400);
+   return;}
   document.getElementById('msg').textContent=
-   '⚠ Template not saved, nothing sent: '+message;}
- if(sendLayoutLoaded||gridChanged()){
-  var layout=collectLayout();
-  layout.subject=val('sendSubject');
-  layout.approved=true;
-  google.script.run.withSuccessHandler(function(r){
-   if(!r.ok){saveFailed(r.message||'save refused');return;}
-   delete opts.layout;
-   sendLayoutLoaded=true;
-   sendBaselineLayout=JSON.stringify(collectLayout());
-   doSend('Template saved. ');
-  }).withFailureHandler(function(e){
-   saveFailed(e&&e.message?e.message:JSON.stringify(e));
-  }).apiCreateTemplateFromLayout(val('brand'),val('key'),layout);
- }else{
-  google.script.run.withSuccessHandler(function(r){
-   if(!r.ok){saveFailed(r.message||'save refused');return;}
-   delete opts.editedText;
-   doSend('Template saved. ');
-  }).withFailureHandler(function(e){
-   saveFailed(e&&e.message?e.message:JSON.stringify(e));
-  }).apiSaveTemplateEdits(val('brand'),val('key'),
-   val('sendSubject'),sendBaselineText,sendLead||{},true);
- }}
+   '⚠ '+(r.message||'Not sent.');
+  setSendDisabled(false);
+  document.getElementById('cancelSendBtn').disabled=false;
+  if(!r.duplicate)sendToken='';
+ }).withFailureHandler(function(e){
+  setSendDisabled(false);
+  document.getElementById('cancelSendBtn').disabled=false;
+  sendToken='';fail(e);
+ }).apiSendEmail(val('brand'),val('key'),sendLead||{},
+   sendToken,sendOpts());}
 function normalizeHex(v){
  var m=String(v||'').trim().match(/^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/);
  if(!m)return null;
@@ -1306,8 +1376,8 @@ if(MODE==='send'){
  document.getElementById('pageTitle').textContent='Send email';
  document.querySelector('#which .hint').textContent=
   'Approved templates only. This is the regular template '+
-  'editor — Save template and send keeps your edits, Send '+
-  'without saving applies them to this send only.';
+  'editor — Save edits keeps them and returns to preview, '+
+  'then Send from the preview closes this editor.';
  document.querySelector('.ex').style.display='none';
  document.getElementById('brand').closest('.row')
   .style.display='none';

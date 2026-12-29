@@ -497,7 +497,7 @@ under a separator, verified by readback) and Sheet1 deleted. Getting Started was
 the rename happens in place so content and Settings-guide
 links survive.
 
-- Info to be sent pick opens the send editor preview-only (onEdit attempt, LAST_EDITOR_OPEN_RESULT diagnostic; CRM Menu → Send email… always opens it — no dashboard button, removed Dec 27). Send editor is the regular template editor identical (main header image, title, content rows, CTA, footer, colours); bottom buttons Save template and send (saves back, Approved stamp preserved) and Send without saving.
+- Info to be sent pick opens the send editor preview-only (onEdit attempt, LAST_EDITOR_OPEN_RESULT diagnostic; CRM Menu → Send email… always opens it — no dashboard button, removed Dec 27). Send editor is the regular template editor identical (main header image, title, content rows, CTA, footer, colours); bottom buttons by mode (Luke, Dec 29): editing shows only Save edits (saves template, Approved stamp preserved, back to preview) / Cancel edits (discard to preview); preview shows only Send (sends, confirms, closes editor) / Cancel (close). Designer edit/create views likewise gain Cancel edits.
 
 - Settings interface (v71, Dec 28): CRM Menu → Settings… edits every
   setting in one wide dialogue — Your details, brand cards (name,

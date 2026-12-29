@@ -571,7 +571,7 @@ project. See `docs/adr/0002-never-pin-library-development-mode.md`.
 - **Email size guard**: 90KB warning / 102KB block on generated
   email HTML (Gmail clipping limit).
 
-- **Save template and send / Send without saving** — the two bottom buttons in Send email (Luke, Dec 27): the first saves editor edits back into the template (Approved stamp preserved) then sends; the second sends with edits applied to that send only. The send editor is the regular template editor, identical — no dashboard button.
+- **Save edits / Cancel edits; Send / Cancel** — Send email bottom buttons by mode (Luke, Dec 29, superseding Dec 27 pair): editing shows only Save edits (saves template, Approved stamp preserved, returns to preview; send-only extras kept) and Cancel edits (discard, preview original); preview shows only Send (sends what preview shows, confirms, closes whole editor) and Cancel (closes). No send button while editing. Designer edit/create views have Cancel edits too.
 
 - **Settings dialogue / brand card** — CRM Menu → Settings… (v71):
   every editable setting in one interface; each brand card holds
