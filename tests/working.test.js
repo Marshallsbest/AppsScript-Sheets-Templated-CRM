@@ -1967,3 +1967,64 @@ test('v77 rich added/edited text keeps formatting, sanitized', () => {
   assert.ok(out.includes('font-size:28px'));
   assert.ok(!out.includes('<script'));
 });
+
+test('v78 _layoutWithBrandColors_ brand card colours load, explicit preserved', () => {
+  const { lib } = workingSetup(null, ['Brand 1', 'Brand 2']);
+  lib.setSetting('work1', 'BRAND_BRAND_1_PRIMARY_COLOR', '#aa1100');
+  lib.setSetting('work1', 'BRAND_BRAND_1_SECONDARY_COLOR', '#bb2200');
+  lib.setSetting('work1', 'BRAND_BRAND_2_PRIMARY_COLOR', '#0033cc');
+  lib.setSetting('work1', 'BRAND_BRAND_2_SECONDARY_COLOR', '#ddeeff');
+  // Missing colours fill from the brand card; input untouched.
+  const bare = { dividers: true, footerType: 'text' };
+  const filled = plain(lib._layoutWithBrandColors_(
+    'work1', 'Brand 1', bare));
+  assert.equal(filled.brandColor, '#aa1100');
+  assert.equal(filled.secondaryColor, '#bb2200');
+  assert.equal(filled.footerColor, '#bb2200');
+  assert.equal(bare.brandColor, undefined, 'input not mutated');
+  // Explicit template colours preserved exactly.
+  const explicit = plain(lib._layoutWithBrandColors_(
+    'work1', 'Brand 1', { brandColor: '#123456',
+      secondaryColor: '#654321', footerColor: '#abcdef' }));
+  assert.deepEqual([explicit.brandColor, explicit.secondaryColor,
+    explicit.footerColor], ['#123456', '#654321', '#abcdef']);
+  // Invalid colours count as missing.
+  assert.equal(plain(lib._layoutWithBrandColors_(
+    'work1', 'Brand 1', { brandColor: 'red' })).brandColor,
+    '#aa1100');
+  // Changing brand reloads that brand's colours.
+  assert.equal(plain(lib._layoutWithBrandColors_(
+    'work1', 'Brand 2', {})).brandColor, '#0033cc');
+  // Preview/send path: layout without colours renders brand.
+  const draft = plain(lib.prepareEmail('work1', 'Brand 1',
+    'General Info', { Email: 'ada@example.com' },
+    { layout: { dividers: true, heroEnabled: false,
+        titleEnabled: true, titleText: 'Hi', rows: [],
+        ctaEnabled: true, ctaText: 'Book',
+        ctaLink: '[BOOKING_LINK]', footerType: 'text',
+        footerText: 'Bye' } }));
+  assert.ok(draft.htmlBody.includes('#aa1100'),
+    'divider/button use brand primary');
+  assert.ok(draft.htmlBody.includes('#bb2200'),
+    'footer uses brand secondary');
+  assert.ok(!draft.htmlBody.includes('#4a5568'));
+  // Saved starter template (General Info) recolours its
+  // system-default greys to the brand card in preview.
+  const starter = plain(lib.prepareEmail('work1', 'Brand 1',
+    'General Info', { Email: 'ada@example.com' }));
+  assert.ok(starter.htmlBody.includes('#aa1100'),
+    'starter button recoloured to brand primary');
+  assert.ok(!/#4a5568/i.test(starter.htmlBody));
+  // New starter files are born in brand colours.
+  assert.ok(lib._templateFileContent_('Brand 1', 'Pricing',
+    '#aa1100', '#bb2200').includes('background-color:#aa1100'));
+  // Designer load: layout missing colours returns filled.
+  lib.createTemplateFromLayout('work1', 'Brand 1', 'Custom One',
+    { dividers: true, heroEnabled: false, titleEnabled: true,
+      titleText: 'Hi', rows: [], footerType: 'text',
+      footerText: 'Bye' });
+  const edit = plain(lib.getTemplateForEdit('work1', 'Brand 1',
+    'Custom One'));
+  assert.equal(edit.layout.brandColor, '#aa1100');
+  assert.equal(edit.layout.footerColor, '#bb2200');
+});

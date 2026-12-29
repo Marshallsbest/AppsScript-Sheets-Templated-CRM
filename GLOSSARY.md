@@ -496,6 +496,13 @@ setup, so it can never drift from what the code actually
 fills; it is reference only, editing it changes nothing (the
 next load rewrites it).
 
+**Brand colours in templates** — The brand card primary
+(dividers/button) and secondary (footer background) colours
+load whenever a template opens or the brand changes (v78).
+Explicit saved template colours win; missing colours and
+starter-template default greys fill/recolour from the brand
+card in preview and send.
+
 **Proof point** — A fresh, concrete reason to re-contact a lead,
 inserted at send time into a template's `[New proof point]`
 placeholder (the Re-engagement template carries one, blank by

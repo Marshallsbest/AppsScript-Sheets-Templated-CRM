@@ -89,7 +89,12 @@ page per brand in the settings list.
   Section 4
   optional centre CTA button; Section 5 footer signature
   image/text toggle on a selectable footer background colour;
-  brand colour for divider lines between sections. Creating
+  brand colour for divider lines between sections. Brand card
+  primary/secondary colours load with every template (edit,
+  create, send, brand change; v78): a template with explicit
+  saved colours keeps them, one without — starter templates
+  included — previews/sends in the brand colours, never the
+  hardcoded defaults. Creating
   saves "<Title> - <Brand>.html" in Drive MS-CRM Email
   Templates/<Brand>/ and links it to that title for that
   brand. The editor lists images currently in the template

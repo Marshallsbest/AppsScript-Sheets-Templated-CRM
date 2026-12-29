@@ -24,7 +24,8 @@ button:disabled{opacity:.45;cursor:default}
 .rich{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid var(--mscrm-border,#c9c4bb);border-radius:8px;font-size:14px;font-family:inherit;line-height:1.55;min-height:64px;background:#fff}
 .rich:focus{outline:2px solid #4a5568}
 .layout-row{border-radius:10px;padding:2px 10px 10px;margin-bottom:8px}
-#richBar{position:sticky;top:0;z-index:60;box-shadow:0 4px 14px rgba(0,0,0,.14)}
+#richBarWrap{position:sticky;top:0;z-index:60;background:var(--mscrm-card,#fff);padding:6px 0}
+#richBar{box-shadow:0 4px 14px rgba(0,0,0,.14)}
 #richBar button{padding:6px 10px}
 #sendBar{display:none;position:sticky;bottom:0;background:#fff;
 border-top:1.5px solid var(--mscrm-border,#ddd6ca);padding:12px 0;margin-top:16px;
@@ -73,13 +74,12 @@ padding:8px;margin:8px 0;background:var(--mscrm-card,#fff)">
  onmousedown="event.preventDefault();richCmd('insertOrderedList')">1. List</button>
 <button type="button" class="ghost" title="Add link"
  onmousedown="event.preventDefault();richLink()">Link</button>
-</div>
+</div></div>
 <p class="hint">Select text in any text box — title, every content row,
 email text, footer or added line — this toolbar stays
 pinned at the top while you scroll, so it is always
 within reach. Formatting saves as email-safe inline styles
 and the preview shows it exactly as it sends.</p>
-</div>
 <div class="ex"><b>Example:</b> create a template titled
 <b>Spring Promo</b> for a brand, and “Spring Promo” appears in
 Send email for that brand from then on.</div>
@@ -305,11 +305,13 @@ function showEdit(){
  document.getElementById('tabCreate').className='ghost tab';
  document.getElementById('picker').style.display='none';
  updateWhich();editPreview();}
-function applyBrandDefaults(){
- // Brand card colours/logo feed new templates (Luke, Dec 28):
- // primary -> dividers/button, secondary -> footer background,
- // logo -> main header image when blank. Saved layouts keep
- // their own colours (applyLayout runs after this).
+function applyBrandColors(){
+ // Brand card colours load with every template (Luke,
+ // Dec 29): primary -> dividers/button, secondary -> footer
+ // background. Runs before applyLayout on every load and
+ // brand change, so a template with explicit saved colours
+ // keeps them and one without shows the brand colours —
+ // never the hardcoded picker defaults.
  var profile=state&&state.brandProfiles&&
   state.brandProfiles[val('brand')];
  if(!profile)return;
@@ -320,9 +322,15 @@ function applyBrandDefaults(){
    profile.secondaryColor;
   document.getElementById('footerColor').value=
    profile.secondaryColor;}
- if(profile.logo&&!val('heroImage'))
-  document.getElementById('heroImage').value=profile.logo;
  colourHex();}
+function applyBrandDefaults(){
+ // Brand card colours/logo feed new templates (Luke, Dec 28):
+ // logo -> main header image when blank.
+ applyBrandColors();
+ var profile=state&&state.brandProfiles&&
+  state.brandProfiles[val('brand')];
+ if(profile&&profile.logo&&!val('heroImage'))
+  document.getElementById('heroImage').value=profile.logo;}
 function showCreate(){
  view='create';
  document.getElementById('editView').style.display='none';
@@ -362,6 +370,7 @@ function loadEdit(){
   document.getElementById('msg').textContent='';
   document.getElementById('noTemplate').style.display=
    d.hasTemplate?'none':'block';
+  applyBrandColors();
   if(d.layout)applyLayout(d.layout,d.key);
   editPreview();loadImages();
  }).withFailureHandler(failTop)
@@ -628,7 +637,8 @@ function applyLayout(layout,title){
   layout.footerType||'designed';
  document.getElementById('footerImage').value=
   layout.footerImage||'';
- setRich('footerText',layout.footerText||'');}
+ setRich('footerText',layout.footerText||'');
+ colourHex();}
 function createFromLayout(){
  var title=val('newTitle').trim();
  if(!title){
@@ -848,6 +858,7 @@ function loadSendTemplate(){
   sendBaselineText=d.editableText;
   setRich('sendEdited',d.editableText);sendBaselineText=getRich('sendEdited');
   sendLayoutLoaded=!!d.layout;
+  applyBrandColors();
   if(d.layout)applyLayout(d.layout,d.key);
   else applyLayout({heroEnabled:true,heroImage:'',
    titleEnabled:true,titleText:d.key,

@@ -1143,9 +1143,16 @@ function saveOutcome(spreadsheetId, payload) {
  * @description Standard starter structure for one brand/category email template file: placeholder header image saying the brand name, headline, greeting, lorem ipsum body sections, bullet list, booking call-to-action, signature placeholders, and replace-me instructions. Structure ships, content is the owner's to replace; placeholders prove themselves in preview.
  * @param {string} brand  brand name
  * @param {string} key  template key / category
+ * @param {string} [primaryColor]  brand card primary colour (button)
+ * @param {string} [secondaryColor]  brand card secondary colour (page)
  * @returns {string} HTML file content
  */
-function _templateFileContent_(brand, key) {
+function _templateFileContent_(brand, key, primaryColor,
+    secondaryColor) {
+  var primary = _validHexColor_(
+    /** @type {CellValue} */ (primaryColor), '#4a5568');
+  var secondary = _validHexColor_(
+    /** @type {CellValue} */ (secondaryColor), '#EDEAE4');
   var img = 'https://placehold.co/1200x400?text=' +
     encodeURIComponent(brand);
   return '<!DOCTYPE html>\n' +
@@ -1162,7 +1169,8 @@ function _templateFileContent_(brand, key) {
     '[BOOKING_LINK] [SENDER_NAME] [SENDER_PHONE] ' +
     '[SENDER_EMAIL] [COMPANY_NAME] [COMPANY_PHONE] ' +
     '[COMPANY_ADDRESS] [WEBSITE] [TAGLINE]. -->\n</head>\n' +
-    '<body style="margin:0;padding:0;background-color:#EDEAE4;">\n' +
+    '<body style="margin:0;padding:0;background-color:' +
+    secondary + ';">\n' +
     '<table role="presentation" width="100%" cellpadding="0" ' +
     'cellspacing="0" border="0"><tr><td align="center">' +
     '<table role="presentation" width="640" cellpadding="0" ' +
@@ -1189,7 +1197,7 @@ function _templateFileContent_(brand, key) {
     'Ut enim ad minim veniam, quis nostrud exercitation ' +
     'ullamco laboris nisi ut aliquip ex ea commodo consequat.</p>' +
     '<p style="margin:24px 0;"><a href="[BOOKING_LINK]" ' +
-    'style="background-color:#4a5568;color:#ffffff;' +
+    'style="background-color:' + primary + ';color:#ffffff;' +
     'padding:12px 24px;text-decoration:none;' +
     'border-radius:6px;font-size:15px;">Book a call</a></p>' +
     '<p style="margin:0 0 1em;font-size:15px;line-height:1.6;">' +
@@ -1242,9 +1250,12 @@ function createEmailTemplateFiles(spreadsheetId) {
     var folder = brandFolders[brand];
     var fileName = brand + ' — ' + key + '.html';
     var found = folder.getFilesByName(fileName);
+    var profile = getBrandProfile(spreadsheetId, brand);
     var file = found.hasNext() ? found.next()
       : folder.createFile(fileName,
-          _templateFileContent_(brand, key), MimeType.HTML);
+          _templateFileContent_(brand, key,
+            profile.primaryColor, profile.secondaryColor),
+          MimeType.HTML);
     sh.getRange(i + 2, 25).setValue(file.getUrl());
     created++;
   });
@@ -1500,6 +1511,35 @@ function parseTemplateLayout(html) {
 }
 
 /**
+ * @function _layoutWithBrandColors_
+ * @description Returns a copy of a template layout with any missing/invalid colours filled from the brand card (Settings primary/secondary, Luke Dec 29: loading a template must show the brand colours selected in brand information, not hardcoded defaults). Explicit valid template colours are preserved exactly; footer colour defaults to the layout secondary, then the brand secondary. The input layout is never mutated.
+ * @param {string} spreadsheetId  ID of the working spreadsheet
+ * @param {string} brand  brand name
+ * @param {TemplateLayout} layout  section choices and content
+ * @returns {TemplateLayout} layout copy with brand colours filled in
+ */
+function _layoutWithBrandColors_(spreadsheetId, brand, layout) {
+  /** @type {TemplateLayout} */
+  var out = {};
+  var src = layout || {};
+  Object.keys(src).forEach(function (k) {
+    /** @type {Object.<string, *>} */ (out)[k] =
+      /** @type {Object.<string, *>} */ (src)[k];
+  });
+  var profile = getBrandProfile(spreadsheetId, brand);
+  out.brandColor = _validHexColor_(
+    /** @type {CellValue} */ (src.brandColor),
+    profile.primaryColor);
+  out.secondaryColor = _validHexColor_(
+    /** @type {CellValue} */ (src.secondaryColor),
+    profile.secondaryColor);
+  out.footerColor = _validHexColor_(
+    /** @type {CellValue} */ (src.footerColor),
+    out.secondaryColor);
+  return out;
+}
+
+/**
  * @function buildTemplateHtml
  * @description Builds a complete email template from the section layout grid (Luke, Dec 23; mobile stacking Dec 28 — halves stack full-width under 620px, desktop/Outlook two columns; row background colour Dec 28): Section 1 hero banner image and/or custom title text below it; repeatable content rows between Section 1 and the call to action (as many as added; each row two halves or one full-width block, text-or-image selectable inside the standard edge margin, optional background colour across the whole row edge to edge; legacy section2/section3 still accepted); Section 4 optional full-width centre call-to-action button; Section 5 footer signature as image URL or text (toggle), on a selectable footer background colour; brand-colour horizontal divider lines between sections when enabled. Consistent spacing throughout; placeholders stay live for send-time filling.
  * @param {string} brand  brand name
@@ -1646,6 +1686,7 @@ function createTemplateFromLayout(spreadsheetId, brand, title,
   var root = _driveFolder_('MS-CRM Email Templates');
   var folder = _driveFolder_(brand, root);
   var fileName = title + ' - ' + brand + '.html';
+  layout = _layoutWithBrandColors_(spreadsheetId, brand, layout);
   var content = buildTemplateHtml(brand, title, layout);
   var size = _emailSizeGuard_(content);
   if (size.level === 'blocked') {
@@ -2415,8 +2456,11 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
   if (opts.layout) {
     // Send-time designer edits (Luke, Dec 25): rebuild the
     // body from the edited layout grid for this send only;
-    // the saved template file is never touched.
-    body = buildTemplateHtml(brand, key, opts.layout);
+    // the saved template file is never touched. Missing
+    // colours fill from the brand card (Luke, Dec 29).
+    body = buildTemplateHtml(brand, key,
+      _layoutWithBrandColors_(spreadsheetId, brand,
+        opts.layout));
   } else if (row.link) {
     var fileId = (row.link.match(/\/file\/d\/([-\w]+)/) || [])[1] ||
       _idFromUrl_(row.link) ||
@@ -2438,6 +2482,18 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
       'Call me anytime at [SENDER_PHONE], or email me at ' +
       '[SENDER_EMAIL].</p>' +
       '<p>[SENDER_NAME]<br>[COMPANY_NAME]<br>[COMPANY_PHONE]</p>';
+  }
+  // Starter templates created before brand colours were
+  // chosen carry the system default greys; preview/send
+  // recolour those exact defaults to the brand card colours
+  // (Luke, Dec 29). Layout-built and hand-made templates are
+  // explicit and untouched.
+  if (body.indexOf('MS-CRM starter template') >= 0 &&
+      body.indexOf('MSCRM_LAYOUT:') < 0) {
+    var starterProfile = getBrandProfile(spreadsheetId, brand);
+    body = body.replace(/#4a5568/gi,
+        starterProfile.primaryColor)
+      .replace(/#edeae4/gi, starterProfile.secondaryColor);
   }
   // Designed-footer marker: swap in the current saved footer
   // for this brand, so footer edits reach every template.
@@ -2461,6 +2517,8 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
         // No designed footer saved yet: show a default footer
         // from Your details so the preview/send still carries
         // one (Luke, Dec 23).
+        var footerProfile = getBrandProfile(spreadsheetId,
+          brand);
         return ctaMarker + buildFooterHtml({
           name: settings['USER_FULLNAME'] || '',
           company: settings['USER_COMPANY'] || '',
@@ -2468,6 +2526,8 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
           email: settings['USER_EMAIL'] || '',
           website: settings['USER_WEBSITE'] || '',
           layout: 'text', brandLine: true,
+          brandColor: footerProfile.primaryColor,
+          backgroundColor: footerProfile.secondaryColor,
         });
       }
       try {
@@ -2617,6 +2677,7 @@ function saveTemplateEdits(spreadsheetId, brand, key, subject,
       } catch (e) { footerHtml = ''; }
     }
     if (!footerHtml) {
+      var stripProfile = getBrandProfile(spreadsheetId, brand);
       footerHtml = buildFooterHtml({
         name: settings['USER_FULLNAME'] || '',
         company: settings['USER_COMPANY'] || '',
@@ -2624,6 +2685,8 @@ function saveTemplateEdits(spreadsheetId, brand, key, subject,
         email: settings['USER_EMAIL'] || '',
         website: settings['USER_WEBSITE'] || '',
         layout: 'text', brandLine: true,
+        brandColor: stripProfile.primaryColor,
+        backgroundColor: stripProfile.secondaryColor,
       });
     }
     text = _stripFooterTail_(text,
@@ -2689,6 +2752,7 @@ function getTemplateForEdit(spreadsheetId, brand, key) {
   var row = templateRowFor(spreadsheetId, brand, key);
   var file = _templateFile_(spreadsheetId, brand, key);
   var html = file ? file.getBlob().getDataAsString() : '';
+  var savedLayout = file ? parseTemplateLayout(html) : null;
   return {
     brand: brand, key: key,
     subject: row ? row.subject : subjectForKey(brand, key),
@@ -2696,7 +2760,9 @@ function getTemplateForEdit(spreadsheetId, brand, key) {
     hasTemplate: !!file,
     templateLink: row ? _norm_(row.link) : '',
     approved: row ? !!row.approved : false,
-    layout: file ? parseTemplateLayout(html) : null
+    layout: savedLayout
+      ? _layoutWithBrandColors_(spreadsheetId, brand,
+          savedLayout) : null
   };
 }
 

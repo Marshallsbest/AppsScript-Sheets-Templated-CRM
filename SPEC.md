@@ -281,6 +281,10 @@ Deployment and live-testing remain Luke's gate.
   placeholder reference (dialogue + Settings AQ:AS) is
   shared tokens only.
 - Appearance colours theme dashboard + all dialogues/cards.
+- Brand card primary/secondary colours load with every
+  template (v78): explicit saved colours preserved, missing
+  colours and starter default greys use the brand card in
+  designer, preview and send; brand change reloads colours.
 - Tutorial video link in Settings Help; Watch the tutorial menu
   item + Getting Started.
 - New Status retired (not seeded/offered; data untouched).

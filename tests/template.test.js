@@ -1539,7 +1539,7 @@ test('onEditInstallable Info pick opens send editor, records result', () => {
       dir + ' contenteditable text halves/title');
     assert.ok(html.includes('execCommand'),
       dir + ' toolbar formatting commands wired');
-    assert.ok(html.includes('#richBar{position:sticky'),
+    assert.ok(html.includes('#richBarWrap{position:sticky'),
       dir + ' toolbar pinned visible while scrolling');
     assert.ok(html.includes('Big headline'),
       dir + ' headline sizes in toolbar');
@@ -1641,5 +1641,35 @@ test('v77 WYSIWYG every text field: no textarea, toolbar top-level', () => {
       html.includes("class=\"lc rich\" contenteditable") &&
       html.includes("class=\"rc rich\" contenteditable"),
       dir + ' row full/halves contenteditable');
+  }
+});
+
+test('v78 brand colours load on every template load/brand change', () => {
+  for (const dir of ['next/template', 'next/feeder-brand-1']) {
+    const html = fs.readFileSync(
+      path.join(ROOT, dir, 'TemplateDesigner.html'), 'utf8');
+    assert.ok(html.includes('function applyBrandColors()'), dir);
+    // Edit load, send load and create all apply brand colours
+    // before any explicit layout colours override them.
+    assert.ok((html.match(/applyBrandColors\(\);/g) || [])
+      .length >= 3, dir + ' defaults on edit/send/create loads');
+    assert.ok(html.indexOf('applyBrandColors();\n  if(d.layout)') >= 0,
+      dir + ' brand colours before layout override');
+  }
+});
+
+test('v78 toolbar truly pinned: sticky wrap, hint outside', () => {
+  for (const dir of ['next/template', 'next/feeder-brand-1']) {
+    const html = fs.readFileSync(
+      path.join(ROOT, dir, 'TemplateDesigner.html'), 'utf8');
+    // Sticky on the wrap itself — a sticky bar inside a short
+    // wrap scrolls away with the wrap (Luke screenshot Dec 29).
+    assert.ok(/#richBarWrap\{position:sticky;top:0;z-index:60/
+      .test(html), dir + ' wrap sticky');
+    assert.ok(!/#richBar\{position:sticky/.test(html),
+      dir + ' bar not trapped-sticky inside wrap');
+    const wrapEnd = html.indexOf('</div></div>\n<p class="hint">Select text');
+    assert.ok(wrapEnd > html.indexOf('id="richBar"'),
+      dir + ' hint outside sticky wrap, only bar pins');
   }
 });
