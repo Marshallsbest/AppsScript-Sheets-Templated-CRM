@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html><head><base target="_top"><style>
+:root{--mscrm-bg:#ededed;--mscrm-card:#ffffff;
+--mscrm-border:#a6a6a6}
+body{font-family:'Segoe UI',system-ui,-apple-system,Arial,
+sans-serif;color:#1c1b1f;margin:0;padding:20px;font-size:14px;
+line-height:1.55;background:var(--mscrm-bg)}
+body.dark{color:#f2f0eb}
+h2{margin:0 0 4px;font-size:18px}
+h3{margin:16px 0 8px;font-size:15px}
+p{margin:0 0 12px}
+.hint{font-weight:400;color:#5f5a52;font-size:12.5px}
+body.dark .hint{color:#c9c4bb}
+label{display:block;font-weight:600;margin:12px 0 5px}
+input,select,textarea{width:100%;box-sizing:border-box;
+padding:10px 12px;border:1.5px solid var(--mscrm-border);
+border-radius:8px;font-size:14px;font-family:inherit;
+background:var(--mscrm-card);color:#1c1b1f}
+body.dark input,body.dark select,body.dark textarea{
+color:#f2f0eb}
+textarea{line-height:1.55;resize:vertical}
+button{border:0;border-radius:8px;padding:10px 18px;
+font-size:14px;font-weight:600;cursor:pointer;
+font-family:inherit}
+.primary{background:#4a5568;color:#fff}
+.ghost{background:var(--mscrm-card);
+border:1.5px solid var(--mscrm-border);color:inherit}
+button:disabled{opacity:.45;cursor:default}
+#loadMsg{display:none;background:#fff3d6;
+border:1.5px solid #d9a400;border-radius:10px;
+padding:12px 14px;margin:0 0 14px;font-weight:600;color:#1c1b1f}
+#loadMsg.error{background:#fde8e8;border-color:#c0392b;
+color:#7b1d12}
+.mscrm-spin{display:inline-block;width:18px;height:18px;
+box-sizing:border-box;border:3px solid rgba(128,128,128,.35);
+border-top-color:#4a5568;border-radius:50%;
+vertical-align:-4px;margin-right:9px;
+animation:mscrm-spin .8s linear infinite}
+body.dark .mscrm-spin{border-top-color:#cbd5e0}
+@keyframes mscrm-spin{to{transform:rotate(360deg)}}
+.mscrm-elapsed{font-weight:400;opacity:.75}
+#msg{margin:12px 0 0;font-size:13.5px;white-space:pre-wrap;
+font-weight:600}
+#msg.error{color:#c0392b}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.tab{background:var(--mscrm-card);
+border:1.5px solid var(--mscrm-border);color:inherit}
+.tab.on{background:#4a5568;color:#fff;border-color:#4a5568}
+.card{background:var(--mscrm-card);
+border:1.5px solid var(--mscrm-border);border-radius:14px;
+padding:16px;margin:0 0 14px}
+.counts{display:grid;gap:10px;margin:0 0 14px;
+grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+.count{background:var(--mscrm-card);
+border:1.5px solid var(--mscrm-border);border-radius:12px;
+padding:12px;text-align:center}
+.count b{display:block;font-size:26px;line-height:1.15}
+.count span{font-size:12.5px}
+.count.bad b{color:#c0392b}
+.skel{border-radius:10px;min-height:18px;margin:0 0 10px;
+background:var(--mscrm-border);opacity:.45;
+animation:mscrm-pulse 1.2s ease-in-out infinite}
+.skel.big{min-height:74px}
+@keyframes mscrm-pulse{50%{opacity:.2}}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row .grow{flex:1;min-width:180px}
+.client{display:flex;gap:10px;align-items:center;
+flex-wrap:wrap;background:var(--mscrm-card);
+border:1.5px solid var(--mscrm-border);border-radius:12px;
+padding:12px 14px;margin:0 0 10px}
+.client .who{flex:1;min-width:200px;cursor:pointer}
+.client .who b{font-size:15px}
+.badge{display:inline-block;border-radius:999px;
+padding:1px 9px;font-size:11.5px;font-weight:700;
+border:1.5px solid var(--mscrm-border);margin-left:6px;
+vertical-align:2px}
+.badge.red{background:#c0392b;border-color:#c0392b;color:#fff}
+.badge.green{background:#1e7d32;border-color:#1e7d32;
+color:#fff}
+.board{display:flex;gap:12px;overflow-x:auto;
+align-items:flex-start;padding-bottom:8px}
+.col{flex:0 0 230px;background:var(--mscrm-bg);
+border:1.5px solid var(--mscrm-border);border-radius:12px;
+padding:10px}
+.col h4{margin:0 0 10px;font-size:13.5px}
+.col .client{display:block;padding:10px 12px;cursor:pointer}
+.col .client .who{min-width:0}
+table{border-collapse:collapse;width:100%;font-size:13.5px;
+background:var(--mscrm-card)}
+td,th{border:1.5px solid var(--mscrm-border);
+padding:7px 9px;text-align:left;vertical-align:top}
+.tracker{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.step{border:1.5px solid var(--mscrm-border);
+border-radius:999px;padding:4px 12px;font-size:12.5px;
+background:var(--mscrm-card)}
+.step.done{opacity:.55}
+.step.now{background:#4a5568;border-color:#4a5568;color:#fff;
+font-weight:700}
+.notes{white-space:pre-wrap;background:var(--mscrm-bg);
+border:1.5px solid var(--mscrm-border);border-radius:10px;
+padding:12px 14px}
+.btns{display:flex;gap:10px;justify-content:flex-end;
+margin-top:16px;flex-wrap:wrap}
+.empty{border:1.5px dashed var(--mscrm-border);
+border-radius:12px;padding:16px;text-align:center}
+</style></head><body>
+<h2>Today</h2>
+<p class="hint" id="updated">Your day at a glance — who needs
+a call, where everyone sits, and how it is going.</p>
+<div id="loadMsg" role="status" style="display:block"><span
+ class="mscrm-spin"></span>Loading your day…<span
+ class="mscrm-elapsed" id="loadElapsed"></span></div>
+<div class="tabs" role="tablist">
+<button class="tab on" id="tab-today" role="tab"
+ aria-selected="true" onclick="showTab('today')">Today</button>
+<button class="tab" id="tab-pipeline" role="tab"
+ aria-selected="false"
+ onclick="showTab('pipeline')">Pipeline</button>
+<button class="tab" id="tab-client" role="tab"
+ aria-selected="false" onclick="showTab('client')">Client</button>
+<button class="tab" id="tab-reporting" role="tab"
+ aria-selected="false"
+ onclick="showTab('reporting')">Reporting</button>
+<button class="ghost" id="refreshBtn" style="margin-left:auto"
+ onclick="loadState()">Refresh</button>
+</div>
+<div id="msg" role="status"></div>
+
+<div id="pane-today">
+<div id="todayBody">
+<div class="counts">
+<div class="skel big"></div><div class="skel big"></div>
+<div class="skel big"></div><div class="skel big"></div>
+<div class="skel big"></div><div class="skel big"></div>
+</div>
+<div class="skel"></div><div class="skel"></div>
+<div class="skel"></div><div class="skel"></div>
+</div>
+</div>
+
+<div id="pane-pipeline" style="display:none">
+<div class="row" style="margin-bottom:12px">
+<div class="grow"><label for="brandFilter"
+ style="margin-top:0">Show brand</label>
+<select id="brandFilter" onchange="renderPipeline()"></select>
+</div></div>
+<div id="pipelineBody"></div>
+</div>
+
+<div id="pane-client" style="display:none">
+<div id="clientBody"></div>
+</div>
+
+<div id="pane-reporting" style="display:none">
+<div id="reportingBody"></div>
+</div>
+
+<script>
+var S=null, selected=null, todayList=[], pipeList=[],
+ clientList=[];
+var _loadTimer=null, _loadStart=0;
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?'':s)
+ .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+ .replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+ .replace(/'/g,'&#39;');}
+/* Dark-friendly: if the themed background is dark, flip the
+   text colours to match. Surfaces always use the theme vars. */
+(function(){
+ var bg=getComputedStyle(document.documentElement)
+  .getPropertyValue('--mscrm-bg').trim();
+ var m=bg.match(/^#([0-9a-f]{6})$/i);
+ if(!m)return;
+ var n=parseInt(m[1],16);
+ var lum=(0.2126*(n>>16&255)+0.7152*(n>>8&255)+
+  0.0722*(n&255))/255;
+ if(lum<0.45)document.body.className='dark';})();
+function setLoading(on,text,error){
+ var box=$('loadMsg');
+ box.style.display=on?'block':'none';
+ box.className=error?'error':'';
+ clearInterval(_loadTimer);_loadTimer=null;
+ if(on){
+  box.innerHTML=(error?'':'<span class="mscrm-spin"></span>')+
+   esc(text||'Loading…')+
+   (error?'':'<span class="mscrm-elapsed" '+
+    'id="loadElapsed"></span>');
+  if(!error){
+   _loadStart=Date.now();
+   _loadTimer=setInterval(function(){
+    var e=$('loadElapsed');
+    if(e)e.textContent=' ('+
+     Math.floor((Date.now()-_loadStart)/1000)+'s)';},250);}}}
+function showMsg(text,error){
+ var m=$('msg');m.textContent=text||'';
+ m.className=error?'error':'';}
+function showTab(name){
+ ['today','pipeline','client','reporting'].forEach(
+  function(t){
+   $('pane-'+t).style.display=t===name?'':'none';
+   $('tab-'+t).className='tab'+(t===name?' on':'');
+   $('tab-'+t).setAttribute('aria-selected',
+    t===name?'true':'false');});}
+function brandName(b){
+ return typeof b==='string'?b:
+  String((b&&(b.name||b.brand))||'');}
+function whenText(v){
+ if(!v)return '';
+ var d=new Date(v);
+ if(isNaN(d.getTime()))return String(v);
+ var today=new Date();today.setHours(0,0,0,0);
+ var day=new Date(d);day.setHours(0,0,0,0);
+ var diff=Math.round((day-today)/86400000);
+ var label=diff===0?'today':diff===-1?'yesterday':
+  diff===1?'tomorrow':
+  d.toLocaleDateString(undefined,
+   {weekday:'short',day:'numeric',month:'short'});
+ var time=(d.getHours()||d.getMinutes())?
+  ' '+d.toLocaleTimeString(undefined,
+   {hour:'numeric',minute:'2-digit'}):'';
+ return label+time;}
+function dueGroup(c){
+ var v=c.followUpAt||c.followUp;
+ var d=v?new Date(v):null;
+ if(!d||isNaN(d.getTime()))return 'due';
+ var today=new Date();today.setHours(0,0,0,0);
+ var day=new Date(d);day.setHours(0,0,0,0);
+ return day<today?'overdue':'due';}
+function badges(c){
+ return (c.neglected?
+   '<span class="badge red">Neglected</span>':'')+
+  (c.queued?
+   '<span class="badge green">In queue</span>':'');}
+function whoLine(c){
+ var name=c.company||c.customer||'Unnamed client';
+ var bits=[c.brand,c.customer&&c.company?c.customer:'',
+  c.stage||c.status].filter(function(x){return x;});
+ return '<b>'+esc(name)+'</b>'+badges(c)+
+  (bits.length?'<br><span class="hint">'+
+   esc(bits.join(' · '))+'</span>':'');}
+function clientRow(c,i,listName){
+ var due=c.followUpAt||c.followUp;
+ return '<div class="client"><div class="who" data-open="'+
+  listName+':'+i+'" title="Open this client">'+whoLine(c)+
+  (due?'<br><span class="hint">Follow up: '+
+   esc(whenText(due))+'</span>':'')+
+  (c.nextStep?'<br><span class="hint">Next step: '+
+   esc(c.nextStep)+'</span>':'')+'</div>'+
+  (c.phone?'<span>'+esc(c.phone)+'</span>':'')+
+  '<button class="ghost" data-queue="'+listName+':'+i+'"'+
+  (c.queued?' disabled':'')+'>'+
+  (c.queued?'In queue':'Queue')+'</button></div>';}
+function renderToday(){
+ var counts=(S&&S.counts)||{};
+ var cards=[
+  ['overdue','Overdue','bad'],
+  ['dueToday','Due today',''],
+  ['newLeads','New leads',''],
+  ['noNextStep','No next step',''],
+  ['queued','In calling queue',''],
+  ['total','Total clients','']];
+ var html='<div class="counts">'+cards.map(function(card){
+  return '<div class="count '+card[2]+'"><b>'+
+   esc(counts[card[0]]==null?0:counts[card[0]])+
+   '</b><span>'+card[1]+'</span></div>';}).join('')+'</div>';
+ todayList=(S&&S.today)||[];
+ var next=todayList.filter(function(c){
+  return !c.queued;})[0]||todayList[0];
+ html+='<div class="card"><div class="row"><div class="grow">'+
+  '<b>Work next</b><br><span class="hint">'+
+  (next?'Put '+
+    esc(next.company||next.customer||'the next client')+
+    ' at the front of your calling queue with one click.':
+    'Nobody is waiting today — nice work.')+
+  '</span></div>'+
+  '<button class="primary" id="workNextBtn"'+
+  (next?'':' disabled')+'>Work next</button></div></div>';
+ var overdue=[],due=[];
+ todayList.forEach(function(c,i){
+  (dueGroup(c)==='overdue'?overdue:due).push([c,i]);});
+ function section(title,rows,empty){
+  var out='<h3>'+title+' ('+rows.length+')</h3>';
+  if(!rows.length)
+   return out+'<div class="empty">'+empty+'</div>';
+  return out+rows.map(function(r){
+   return clientRow(r[0],r[1],'today');}).join('');}
+ html+=section('Overdue',overdue,'Nothing overdue.');
+ html+=section('Due today',due,
+  'Nothing else due today.');
+ $('todayBody').innerHTML=html;
+ var btn=$('workNextBtn');
+ if(btn&&next)btn.onclick=function(){queueClient(next,btn);};}
+function renderPipeline(){
+ var filter=$('brandFilter').value;
+ var pipe=(S&&S.pipeline)||{};
+ var stages=pipe.stages||[];
+ var byStage=pipe.byStage||{};
+ pipeList=[];
+ if(!stages.length){
+  $('pipelineBody').innerHTML='<div class="empty">'+
+   'No pipeline stages yet.</div>';return;}
+ $('pipelineBody').innerHTML='<div class="board">'+
+  stages.map(function(stage){
+   var rows=(byStage[stage]||[]).filter(function(c){
+    return !filter||c.brand===filter;});
+   return '<div class="col"><h4>'+esc(stage)+' ('+
+    rows.length+')</h4>'+
+    (rows.length?rows.map(function(c){
+      var i=pipeList.length;pipeList.push(c);
+      return '<div class="client" data-open="pipe:'+i+
+       '" title="Open this client"><div class="who">'+
+       whoLine(c)+
+       ((c.followUpAt||c.followUp)?
+        '<br><span class="hint">Follow up: '+
+        esc(whenText(c.followUpAt||c.followUp))+
+        '</span>':'')+'</div></div>';}).join(''):
+     '<p class="hint">Nobody here.</p>')+'</div>';
+  }).join('')+'</div>';}
+function fillBrandFilter(){
+ var sel=$('brandFilter'),keep=sel.value;
+ sel.innerHTML='<option value="">All brands</option>'+
+  ((S&&S.brands)||[]).map(function(b){
+   var name=brandName(b);
+   return '<option value="'+esc(name)+'">'+esc(name)+
+    '</option>';}).join('');
+ sel.value=keep;}
+function sameClient(a,b){
+ return a&&b&&String(a.customerNumber)===
+  String(b.customerNumber)&&a.brand===b.brand;}
+function findClient(cn,brand){
+ return ((S&&S.clients)||[]).filter(function(c){
+  return String(c.customerNumber)===String(cn)&&
+   c.brand===brand;})[0]||null;}
+function openClient(c){
+ selected=c;renderClient();showTab('client');}
+function localInputValue(v){
+ if(!v)return '';
+ var d=new Date(v);
+ if(isNaN(d.getTime()))return '';
+ function pad(n){return (n<10?'0':'')+n;}
+ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+
+  pad(d.getDate())+'T'+pad(d.getHours())+':'+
+  pad(d.getMinutes());}
+function renderClient(){
+ clientList=(S&&S.clients)||[];
+ if(selected)
+  selected=findClient(selected.customerNumber,
+   selected.brand)||selected;
+ var picker='<label for="clientPick" style="margin-top:0">'+
+  'Client</label><select id="clientPick">'+
+  '<option value="">Pick a client…</option>'+
+  clientList.map(function(c,i){
+   return '<option value="'+i+'"'+
+    (sameClient(c,selected)?' selected':'')+'>'+
+    esc((c.company||c.customer||'Unnamed client')+
+     (c.brand?' — '+c.brand:''))+'</option>';}).join('')+
+  '</select>';
+ if(!selected){
+  $('clientBody').innerHTML=picker+
+   '<div class="empty" style="margin-top:14px">'+
+   'Pick a client above, or tap one in Today or Pipeline.'+
+   '</div>';
+  wireClientPicker();return;}
+ var c=selected;
+ var stages=((S&&S.pipeline)||{}).stages||[];
+ var current=c.stage||c.status||'';
+ var at=stages.indexOf(current);
+ var tracker=stages.length?
+  '<div class="tracker">'+stages.map(function(s,i){
+   return '<span class="step'+
+    (i===at?' now':at>=0&&i<at?' done':'')+'">'+
+    esc(s)+'</span>';}).join('')+'</div>':'';
+ function detail(label,value){
+  return value?'<div><span class="hint">'+label+
+   '</span><br>'+esc(value)+'</div>':'';}
+ var details='<div class="row" style="align-items:flex-start">'+
+  detail('Brand',c.brand)+detail('Contact',c.customer)+
+  detail('Phone',c.phone)+detail('Email',c.email)+
+  detail('Status',c.status)+detail('Stage',c.stage)+
+  detail('Lead source',c.leadSource)+
+  detail('Follow up',whenText(c.followUpAt||c.followUp))+
+  detail('Last contacted',whenText(c.lastContacted))+
+  detail('Next step',c.nextStep)+'</div>';
+ $('clientBody').innerHTML=picker+
+  '<div class="card" style="margin-top:14px"><h3 '+
+  'style="margin-top:0">'+
+  esc(c.company||c.customer||'Unnamed client')+badges(c)+
+  '</h3>'+tracker+details+
+  '<div class="btns" style="justify-content:flex-start">'+
+  '<button class="primary" id="queueBtn"'+
+  (c.queued?' disabled':'')+'>'+
+  (c.queued?'Already in calling queue':
+   'Put in calling queue')+'</button></div></div>'+
+  '<h3>History notes</h3>'+
+  (c.notes?'<div class="notes">'+esc(c.notes)+'</div>':
+   '<div class="empty">No notes yet.</div>')+
+  '<div class="card" style="margin-top:14px">'+
+  '<h3 style="margin-top:0">Set the next step</h3>'+
+  '<label for="nsStatus">Status</label>'+
+  '<select id="nsStatus">'+stages.map(function(s){
+    return '<option value="'+esc(s)+'"'+
+     (s===current?' selected':'')+'>'+esc(s)+
+     '</option>';}).join('')+'</select>'+
+  '<label for="nsWhen">Follow up at</label>'+
+  '<input type="datetime-local" id="nsWhen" value="'+
+  esc(localInputValue(c.followUpAt||c.followUp))+'">'+
+  '<label for="nsNotes">Add a note '+
+  '<span class="hint">(added to the history above)</span>'+
+  '</label><textarea id="nsNotes" rows="3" '+
+  'placeholder="What happened, and what happens next?">'+
+  '</textarea>'+
+  '<div class="btns"><button class="primary" id="nsSave">'+
+  'Save next step</button></div></div>';
+ wireClientPicker();
+ var qb=$('queueBtn');
+ if(qb)qb.onclick=function(){queueClient(c,qb);};
+ $('nsSave').onclick=saveNextStep;}
+function wireClientPicker(){
+ var pick=$('clientPick');
+ if(pick)pick.onchange=function(){
+  selected=pick.value===''?null:
+   clientList[Number(pick.value)];
+  renderClient();};}
+function saveNextStep(){
+ if(!selected)return;
+ var payload={customerNumber:selected.customerNumber,
+  brand:selected.brand,status:$('nsStatus').value,
+  followUpAt:$('nsWhen').value,notes:$('nsNotes').value};
+ var btn=$('nsSave');btn.disabled=true;
+ setLoading(true,'Saving the next step…');
+ google.script.run.withSuccessHandler(function(r){
+  if(r&&r.ok===false){
+   btn.disabled=false;setLoading(false);
+   showMsg(r.message||'That did not save — try again.',
+    true);return;}
+  showMsg((r&&r.message)||'✓ Next step saved.');
+  loadState(true);
+ }).withFailureHandler(function(e){
+  btn.disabled=false;setLoading(false);
+  showMsg('Saving hit a problem: '+
+   (e&&e.message?e.message:e),true);
+ }).apiUpdateClientNextStep(payload);}
+function queueClient(c,btn){
+ if(!c)return;
+ if(btn)btn.disabled=true;
+ setLoading(true,'Putting '+
+  (c.company||c.customer||'this client')+
+  ' in the calling queue…');
+ google.script.run.withSuccessHandler(function(r){
+  setLoading(false);
+  if(r&&r.ok===false){
+   if(btn)btn.disabled=false;
+   showMsg(r.message||'That did not queue — try again.',
+    true);return;}
+  c.queued=true;
+  [todayList,pipeList,clientList].forEach(function(list){
+   list.forEach(function(x){
+    if(sameClient(x,c))x.queued=true;});});
+  if(S&&S.counts)
+   S.counts.queued=(Number(S.counts.queued)||0)+1;
+  renderToday();renderPipeline();renderClient();
+  showMsg((r&&r.message)||
+   ('✓ '+(c.company||c.customer||'Client')+
+    ' is in the calling queue.'));
+ }).withFailureHandler(function(e){
+  setLoading(false);
+  if(btn)btn.disabled=false;
+  showMsg('Queueing hit a problem: '+
+   (e&&e.message?e.message:e),true);
+ }).apiQueueClient(c.customerNumber,c.brand);}
+function rateText(row){
+ if(!row||row.rate==null||row.rate==='')return '—';
+ var n=Number(row.rate);
+ if(isNaN(n))return String(row.rate);
+ if(n<=1)n=n*100;
+ return (Math.round(n*10)/10)+'%';}
+function reportTable(title,head,rows){
+ return '<h3>'+title+'</h3>'+
+  (rows.length?'<table><tr>'+head.map(function(h){
+    return '<th>'+h+'</th>';}).join('')+'</tr>'+
+   rows.join('')+'</table>':
+   '<div class="empty">Nothing to show yet.</div>');}
+function renderReporting(){
+ var r=(S&&S.reporting)||{};
+ var periods=[['Today',r.today],['This week',r.week],
+  ['This month',r.month]];
+ var periodRows=periods.map(function(p){
+  var v=p[1]||{};
+  var rate=v.rate!=null?v.rate:
+   (v.contacted?Number(v.converted||0)/
+    Number(v.contacted):null);
+  return '<tr><td>'+p[0]+'</td><td>'+
+   esc(v.contacted==null?0:v.contacted)+'</td><td>'+
+   esc(v.converted==null?0:v.converted)+'</td><td>'+
+   esc(rateText({rate:rate}))+'</td></tr>';});
+ function groupRows(list,key){
+  return (list||[]).map(function(row){
+   return '<tr><td>'+
+    esc(row[key]||row.leadSource||row.name||'—')+
+    '</td><td>'+esc(row.total==null?0:row.total)+
+    '</td><td>'+esc(row.converted==null?0:row.converted)+
+    '</td><td>'+esc(rateText(row))+'</td></tr>';});}
+ $('reportingBody').innerHTML=
+  reportTable('Contacted and converted',
+   ['Period','Contacted','Converted','Conversion rate'],
+   periodRows)+
+  reportTable('By brand',
+   ['Brand','Total','Converted','Conversion rate'],
+   groupRows(r.byBrand,'brand'))+
+  reportTable('By lead source',
+   ['Lead source','Total','Converted','Conversion rate'],
+   groupRows(r.bySource,'source'));}
+function renderAll(){
+ fillBrandFilter();
+ renderToday();renderPipeline();renderClient();
+ renderReporting();
+ if(S&&S.generatedAt)
+  $('updated').textContent='Your day at a glance — who '+
+   'needs a call, where everyone sits, and how it is '+
+   'going. Updated '+whenText(S.generatedAt)+'.';}
+function loadState(keepMsg){
+ if(!keepMsg)showMsg('');
+ setLoading(true,'Loading your day…');
+ google.script.run.withSuccessHandler(function(state){
+  setLoading(false);
+  S=state||{};
+  renderAll();
+ }).withFailureHandler(function(e){
+  setLoading(true,'Today could not load: '+
+   (e&&e.message?e.message:e)+
+   ' — press Refresh to try again.',true);
+ }).apiTodayState();}
+document.addEventListener('click',function(ev){
+ var open=ev.target.closest('[data-open]');
+ if(open){
+  var parts=open.getAttribute('data-open').split(':');
+  var list=parts[0]==='pipe'?pipeList:todayList;
+  var c=list[Number(parts[1])];
+  if(c)openClient(c);return;}
+ var queue=ev.target.closest('[data-queue]');
+ if(queue){
+  var q=queue.getAttribute('data-queue').split(':');
+  var client=todayList[Number(q[1])];
+  if(client)queueClient(client,queue);}});
+loadState();
+</script></body></html>

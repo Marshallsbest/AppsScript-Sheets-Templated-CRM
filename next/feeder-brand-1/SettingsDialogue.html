@@ -29,6 +29,9 @@ fieldset{border:0;margin:0;padding:0}fieldset:disabled{opacity:.6}
 .spin{display:inline-block;width:14px;height:14px;border:2.5px solid #e8ddcf;border-top-color:#4a5568;border-radius:50%;vertical-align:-3px;margin-right:8px;animation:sp .8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 .hexIn{margin-top:6px;font-family:monospace}
+.mscrm-spin{display:inline-block;width:18px;height:18px;box-sizing:border-box;border:3px solid rgba(128,128,128,.35);border-top-color:#4a5568;border-radius:50%;vertical-align:-4px;margin-right:9px;animation:mscrm-spin .8s linear infinite}
+@keyframes mscrm-spin{to{transform:rotate(360deg)}}
+.mscrm-elapsed{font-weight:400;opacity:.75}
 </style></head><body>
 <h2>Settings</h2>
 <div id="loadMsg">Loading your settings…</div>
@@ -137,11 +140,25 @@ function $(id){return document.getElementById(id);}
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;')
  .replace(/</g,'&lt;').replace(/>/g,'&gt;')
  .replace(/"/g,'&quot;');}
+var _loadTimer=null,_loadStart=0;
+function _loadElapsedStart(){
+ clearInterval(_loadTimer);_loadStart=Date.now();
+ _loadTimer=setInterval(function(){
+  var e=document.getElementById('loadElapsed');
+  if(e)e.textContent=' ('+
+   Math.floor((Date.now()-_loadStart)/1000)+'s)';},250);}
+function _loadElapsedStop(){
+ clearInterval(_loadTimer);_loadTimer=null;}
 function setLoading(on,text,error){
  var box=$('loadMsg');box.style.display=on?'block':'none';
  box.className=error?'error':'';
- if(on)box.innerHTML=(error?'':'<span class="spin"></span>')+
-  esc(text||'Loading…');}
+ _loadElapsedStop();
+ if(on){box.innerHTML=
+  (error?'':'<span class="mscrm-spin"></span>')+
+  esc(text||'Loading…')+
+  (error?'':'<span class="mscrm-elapsed" '+
+   'id="loadElapsed"></span>');
+  if(!error)_loadElapsedStart();}}
 function markDirty(){dirty=true;closeArmed=false;
  var cb=$('closeBtn');if(cb)cb.textContent='Close';
  $('dirtyNote').textContent='Unsaved changes';}

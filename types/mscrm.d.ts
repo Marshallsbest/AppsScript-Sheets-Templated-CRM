@@ -40,6 +40,10 @@ declare const MSCRM: {
   prepareEmail: typeof prepareEmail;
   prepareFeeder: typeof prepareFeeder;
   prepareWorking: typeof prepareWorking;
+  getTodayState: typeof getTodayState;
+  queueClient: typeof queueClient;
+  updateClientNextStep: typeof updateClientNextStep;
+  warmCaches: typeof warmCaches;
   rebuildDashboardForm: typeof rebuildDashboardForm;
   regenerateBrandPages: typeof regenerateBrandPages;
   runSetup: typeof runSetup;

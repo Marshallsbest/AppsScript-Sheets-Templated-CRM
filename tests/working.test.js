@@ -2109,3 +2109,59 @@ test('v80 _isImageSource_/_cleanEmptyEmailBits_ preview matches send', () => {
   assert.equal(env.sentMail[0].options.name,
     'Brand 1 North America');
 });
+
+test('_clientStage_ _todayClients_ getTodayState counts pipeline reporting', () => {
+  const { env, lib } = workingSetup();
+  assert.equal(lib._clientStage_({ Status: 'Dropped' }), 'Dropped');
+  assert.equal(lib._clientStage_({}), 'New');
+  const crm = env.sheet('work1', 'CRM');
+  const past = new Date(Date.now() - 86400000).toISOString();
+  crm.appendRow(crmRow(lib, { 'Customer Number': 'C1', Brand: 'Brand 1',
+    'Company Name': 'Salon A', Status: '-- In Progress --',
+    'Follow-up date/time': past, 'Lead Source': 'Meta Leads',
+    'Last Contacted': past }));
+  crm.appendRow(crmRow(lib, { 'Customer Number': 'C2', Brand: 'Brand 2',
+    'Company Name': 'Spa B', Status: 'Save to CRM',
+    'Lead Source': 'Trade Show', 'Last Contacted': new Date().toISOString() }));
+  assert.equal(lib._todayClients_(env.spreadsheet('work1')).length, 2);
+  const state = plain(lib.getTodayState('work1'));
+  assert.equal(state.counts.overdue, 1);
+  assert.equal(state.counts.total, 2);
+  assert.equal(state.pipeline.byStage['Saved / won'].length, 1);
+  assert.equal(state.reporting.byBrand.length, 2);
+  assert.ok(state.clients[0].neglected);
+});
+
+test('queueClient loads client and updateClientNextStep saves stage/date/note', () => {
+  const { env, lib } = workingSetup();
+  const crm = env.sheet('work1', 'CRM');
+  crm.appendRow(crmRow(lib, { 'Customer Number': 'C9', Brand: 'Brand 1',
+    'Company Name': 'Salon C', Phone: '5551234567' }));
+  const q = lib.queueClient('work1', 'C9', 'Brand 1');
+  assert.equal(q.ok, true);
+  assert.equal(lib.queueClient('work1', 'ZZ', 'Brand 1').ok, false);
+  const when = new Date(Date.now() + 86400000).toISOString();
+  const r = lib.updateClientNextStep('work1',
+    { customerNumber: 'C9', brand: 'Brand 1',
+      status: 'Follow-up booked', followUpAt: when, notes: 'Call back' });
+  assert.equal(r.ok, true);
+  const state = plain(lib.getTodayState('work1'));
+  const c = state.clients.find((x) => x.customerNumber === 'C9');
+  assert.equal(c.stage, 'Follow-up booked');
+  assert.ok(c.notes.includes('Call back'));
+});
+
+test('warmCaches preloads settings send today without throwing', () => {
+  const { lib } = workingSetup();
+  const r = plain(lib.warmCaches('work1'));
+  assert.equal(r.ok, true);
+  assert.ok(r.warmed.includes('settings'));
+  assert.ok(r.warmed.includes('today'));
+});
+
+test('_queueLock_ returns a release function', () => {
+  const { lib } = workingSetup();
+  const release = lib._queueLock_();
+  assert.equal(typeof release, 'function');
+  release();
+});

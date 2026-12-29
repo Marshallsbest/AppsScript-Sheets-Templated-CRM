@@ -722,6 +722,7 @@ function handleBrandPageEdit(spreadsheetId, sheetName, row, col, value) {
   sh.getRange(row, 1, 1, 2)
     .deleteCells(SpreadsheetApp.Dimension.ROWS);
   sh.getRange(501, 1).insertCheckboxes();
+  _invalidateCaches_(spreadsheetId);
   return { ok: true, customerNumber: customerNumber,
            movedToAlreadyAdded: !!moved };
 }
@@ -1150,6 +1151,7 @@ function saveOutcome(spreadsheetId, payload) {
       _loadDashboardForm_(ss, null);
     }
   }
+  _invalidateCaches_(spreadsheetId);
   return { ok: true, crmRow: targetRow, booking: booking };
 }
 
@@ -2946,6 +2948,8 @@ function getEmailDialogueState(spreadsheetId) {
  * @returns {SendEditorState} send editor opening state
  */
 function getSendEditorState(spreadsheetId) {
+  var cachedSend = _cacheGetJson_('mscrm:send:' + spreadsheetId);
+  if (cachedSend) return cachedSend;
   var base = getEmailDialogueState(spreadsheetId);
   var lead = base.lead;
   var brand = lead && _norm_(lead['Brand'])
@@ -2956,7 +2960,7 @@ function getSendEditorState(spreadsheetId) {
   var edit = selectedKey
     ? getTemplateForEdit(spreadsheetId, brand, selectedKey)
     : null;
-  return {
+  var sendState = {
     brands: base.brands,
     brandProfiles: getTemplateDesignerState(spreadsheetId)
       .brandProfiles,
@@ -2972,6 +2976,8 @@ function getSendEditorState(spreadsheetId) {
     hasTemplate: edit ? !!edit.hasTemplate : false,
     layout: edit ? edit.layout : null
   };
+  _cachePutJson_('mscrm:send:' + spreadsheetId, sendState, 60);
+  return sendState;
 }
 /**
  * @function senderForBrand
@@ -3203,6 +3209,379 @@ function _removeEditorButton_(dash) {
     }
     return removed;
   } catch (e) { return 0; }
+}
+
+
+/**
+ * @function _queueLock_
+ * @description Script lock guarding queue writes so two ticks/clicks cannot interleave appends (speed/correctness round); returns a release function, no-op when locking is unavailable.
+ * @returns {Function} release function
+ */
+function _queueLock_() {
+  try {
+    var lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    return function () { try { lock.releaseLock(); } catch (e) {} };
+  } catch (e) { return function () {}; }
+}
+
+/* -------- Today / Pipeline / Client / Reporting (Luke, Dec 29
+ * mock-up approved: daily dashboard, pipeline board, individual
+ * client pipeline, reporting — real records, plain language) --- */
+/**
+ * @function _clientStage_
+ * @description Plain-language pipeline stage for one record, derived from its Status, follow-up and last-contacted fields so existing records need no migration.
+ * @param {LeadRecord} rec  lead/client record
+ * @returns {string} stage name
+ */
+function _clientStage_(rec) {
+  var status = _key_(rec['Status']);
+  if (status === 'dropped') return 'Dropped';
+  if (status === 'on hold') return 'On hold';
+  if (status === 'save to crm' || _norm_(rec['Purchased']) === 'true') {
+    return 'Saved / won';
+  }
+  if (_norm_(rec['Follow-up date/time'])) return 'Follow-up booked';
+  if (_norm_(rec['Last Contacted']) ||
+      status === '-- in progress --') return 'Working';
+  return 'New';
+}
+/**
+ * @function _todayClients_
+ * @description Merges CRM records with queued records (queue wins, it is the live working copy) into plain client cards for Today/Pipeline/Client/Reporting, flagging neglected clients (overdue, or no next step and untouched for 14+ days).
+ * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss  working spreadsheet
+ * @param {string} [spreadsheetId]  for advanced Sheets batchGet
+ * @returns {ClientCard[]} client cards
+ */
+function _todayClients_(ss, spreadsheetId) {
+  /** @type {Object.<string, LeadRecord>} */
+  var byKey = {};
+  /** @type {Object.<string, boolean>} */
+  var queued = {};
+  var batch = spreadsheetId ? _batchGetValues_(spreadsheetId,
+    ['CRM!A:AZ', QUEUE_DATA_SHEET + '!A:AZ']) : null;
+  ['CRM', QUEUE_DATA_SHEET].forEach(function (name, sheetIdx) {
+    var sh = _sheet_(ss, name);
+    if (!sh && !(batch && batch[sheetIdx])) return;
+    var grid = batch && batch[sheetIdx] && batch[sheetIdx].length
+      ? batch[sheetIdx] : null;
+    var headers = grid
+      ? grid[0].map(function (h) { return _norm_(h); })
+          .filter(Boolean)
+      : _headers_(/** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (sh)).filter(Boolean);
+    var map = _headerMap_(headers);
+    (grid ? grid.slice(1) : _rows_(
+      /** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (sh)))
+      .forEach(function (r) {
+      var cn = _norm_(r[map['Customer Number']]);
+      if (!cn) return;
+      /** @type {LeadRecord} */
+      var rec = {};
+      headers.forEach(function (h) { rec[h] = r[map[h]]; });
+      var key = _key_(cn) + '|' + _key_(rec['Brand']);
+      byKey[key] = rec;
+      if (name === QUEUE_DATA_SHEET) queued[key] = true;
+    });
+  });
+  var now = Date.now();
+  return Object.keys(byKey).map(function (key) {
+    var rec = byKey[key];
+    var followAt = rec['Follow-up date/time']
+      ? new Date(/** @type {string} */ (rec['Follow-up date/time']))
+      : null;
+    var lastAt = rec['Last Contacted']
+      ? new Date(/** @type {string} */ (rec['Last Contacted']))
+      : null;
+    var stage = _clientStage_(rec);
+    var terminal = stage === 'Dropped' || stage === 'Saved / won';
+    var overdue = !!(followAt && !isNaN(followAt.getTime()) &&
+      followAt.getTime() < now && !terminal);
+    var stale = !terminal && !followAt &&
+      (!lastAt || isNaN(lastAt.getTime()) ||
+       now - lastAt.getTime() > 14 * 86400000);
+    return {
+      customerNumber: _norm_(rec['Customer Number']),
+      brand: _norm_(rec['Brand']),
+      company: _norm_(rec['Company Name']),
+      customer: _norm_(rec['Customer Name'] ||
+        rec['Contact Name']),
+      phone: _norm_(rec['Phone']), email: _norm_(rec['Email']),
+      status: _norm_(rec['Status']), stage: stage,
+      leadSource: _norm_(rec['Lead Source']),
+      followUp: _norm_(rec['Follow-up']),
+      followUpAt: followAt && !isNaN(followAt.getTime())
+        ? followAt.toISOString() : '',
+      lastContacted: lastAt && !isNaN(lastAt.getTime())
+        ? lastAt.toISOString() : '',
+      notes: [_norm_(rec['Notes']), _norm_(rec['Notes 2']),
+        _norm_(rec['Notes 3'])].filter(Boolean).join('\n'),
+      neglected: overdue || stale, overdue: overdue,
+      queued: !!queued[key],
+      nextStep: _norm_(rec['Follow-up']) ||
+        (followAt ? 'Follow up' : '')
+    };
+  }).sort(function (a, b) {
+    return String(a.followUpAt || '9999')
+      .localeCompare(String(b.followUpAt || '9999'));
+  });
+}
+/**
+ * @function getTodayState
+ * @description Opening state for Today & pipeline (mock-up approved Dec 29): overdue/due/new/no-next-step counts, today's list, pipeline board by stage with brand filter data and neglected flags, client cards, and reporting (today/week/month contacted + converted, by brand and by source). Cached briefly; every save invalidates.
+ * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
+ * @returns {Object} today/pipeline/reporting state
+ */
+function getTodayState(spreadsheetId) {
+  var cached = _cacheGetJson_('mscrm:today:' + spreadsheetId);
+  if (cached) return cached;
+  var ss = _ss_(spreadsheetId);
+  var clients = _todayClients_(ss, spreadsheetId);
+  var brands = getBrands(spreadsheetId);
+  clients.forEach(function (c) {
+    if (c.brand && brands.indexOf(c.brand) < 0) brands.push(c.brand);
+  });
+  var stages = ['New', 'Working', 'Follow-up booked', 'On hold',
+    'Saved / won', 'Dropped'];
+  /** @type {Object.<string, ClientCard[]>} */
+  var byStage = {};
+  stages.forEach(function (s) { byStage[s] = []; });
+  clients.forEach(function (c) {
+    (byStage[c.stage] || byStage['New']).push(c);
+  });
+  var startToday = new Date(); startToday.setHours(0, 0, 0, 0);
+  var endToday = startToday.getTime() + 86400000;
+  var today = clients.filter(function (c) {
+    var t = c.followUpAt ? Date.parse(c.followUpAt) : 0;
+    return c.overdue || (t >= startToday.getTime() && t < endToday);
+  });
+  /**
+   * @param {number} days  window length in days
+   * @returns {{contacted: number, converted: number}} counts
+   */
+  function windowCounts(days) {
+    var from = Date.now() - days * 86400000;
+    var contacted = 0, converted = 0;
+    clients.forEach(function (c) {
+      var t = c.lastContacted ? Date.parse(c.lastContacted) : 0;
+      if (t >= from) {
+        contacted++;
+        if (c.stage === 'Saved / won') converted++;
+      }
+    });
+    return { contacted: contacted, converted: converted };
+  }
+  /**
+   * @param {string} field  client field to group by
+   * @returns {Array<{name:string,total:number,converted:number,rate:number}>} grouped totals with conversion rate
+   */
+  function grouped(field) {
+    /** @type {Object.<string, {name:string,total:number,converted:number,rate:number}>} */
+    var out = {};
+    clients.forEach(function (c) {
+      var name = /** @type {Object.<string,string>} */ (/** @type {*} */ (c))[field] || 'Unassigned';
+      if (!out[name]) {
+        out[name] = { name: name, total: 0, converted: 0, rate: 0 };
+      }
+      out[name].total++;
+      if (c.stage === 'Saved / won') out[name].converted++;
+    });
+    return Object.keys(out).map(function (k) {
+      out[k].rate = out[k].total
+        ? Math.round(100 * out[k].converted / out[k].total) : 0;
+      return out[k];
+    }).sort(function (a, b) { return b.total - a.total; });
+  }
+  var state = {
+    generatedAt: new Date().toISOString(), brands: brands,
+    counts: {
+      overdue: clients.filter(function (c) {
+        return c.overdue; }).length,
+      dueToday: today.length,
+      newLeads: byStage['New'].length,
+      noNextStep: clients.filter(function (c) {
+        return !c.nextStep && c.stage !== 'Dropped' &&
+          c.stage !== 'Saved / won'; }).length,
+      queued: clients.filter(function (c) {
+        return c.queued; }).length,
+      total: clients.length
+    },
+    today: today, clients: clients,
+    pipeline: { stages: stages, byStage: byStage },
+    reporting: {
+      today: windowCounts(1), week: windowCounts(7),
+      month: windowCounts(30),
+      byBrand: grouped('brand'), bySource: grouped('leadSource')
+    }
+  };
+  _cachePutJson_('mscrm:today:' + spreadsheetId, state, 60);
+  return state;
+}
+/**
+ * @function queueClient
+ * @description One-click queue from Today/Pipeline: puts the client into the calling queue (if not already there) and loads them into the Action Dashboard form, ready to call.
+ * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
+ * @param {string} customerNumber  client customer number
+ * @param {string} brand  client brand
+ * @returns {Object} { ok, message }
+ */
+function queueClient(spreadsheetId, customerNumber, brand) {
+  var releaseLock = _queueLock_();
+  try {
+  var ss = _ss_(spreadsheetId);
+  var clients = _todayClients_(ss, spreadsheetId);
+  /** @type {ClientCard|null} */
+  var found = null;
+  clients.forEach(function (c) {
+    if (_key_(c.customerNumber) === _key_(customerNumber) &&
+        _key_(c.brand) === _key_(brand)) found = c;
+  });
+  if (!found) return { ok: false,
+    message: 'That client could not be found. Refresh and retry.' };
+  var client = /** @type {ClientCard} */ (found);
+  var q = _ensureQueue_(ss);
+  var map = _headerMap_(q.dataHeaders);
+  var exists = _rows_(q.data).some(function (r) {
+    return _key_(r[map['Customer Number']]) ===
+        _key_(customerNumber) &&
+      _key_(r[map['Brand']]) === _key_(brand);
+  });
+  /** @type {LeadRecord} */
+  var rec = {};
+  q.dataHeaders.forEach(function (h) { rec[h] = ''; });
+  rec['Customer Number'] = client.customerNumber;
+  rec['Brand'] = client.brand;
+  rec['Company Name'] = client.company;
+  rec['Customer Name'] = client.customer;
+  rec['Phone'] = client.phone; rec['Email'] = client.email;
+  rec['Status'] = client.status;
+  rec['Lead Source'] = client.leadSource;
+  rec['Follow-up'] = client.followUp;
+  rec['Follow-up date/time'] = client.followUpAt;
+  rec['Notes'] = client.notes;
+  if (!exists) {
+    q.data.appendRow(q.dataHeaders.map(function (h) {
+      return rec[h] || ''; }));
+    q = _ensureQueue_(ss);
+  }
+  _loadDashboardForm_(ss, _prepareLeadForQueue_(ss, rec));
+  _invalidateCaches_(spreadsheetId);
+  return { ok: true, message: (client.company || client.customer ||
+    client.customerNumber) + ' is loaded on the Action Dashboard.' };
+  } finally { releaseLock(); }
+}
+/**
+ * @function updateClientNextStep
+ * @description Saves a client's stage/status, next-step date and a dated note from the Client view into CRM (creating the row when the client only exists in the queue) and mirrors status/date into Queue Data.
+ * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
+ * @param {NextStepPayload} payload  { customerNumber, brand, status, followUpAt, notes }
+ * @returns {Object} { ok, message }
+ */
+function updateClientNextStep(spreadsheetId, payload) {
+  var p = payload || {};
+  var ss = _ss_(spreadsheetId);
+  var crm = _ensureSheet_(ss, 'CRM');
+  if (!_headers_(crm).length) _setHeaders_(crm, CRM_HEADERS);
+  var headers = _ensureHeaders_(crm, CRM_HEADERS);
+  var map = _headerMap_(headers);
+  var rows = _rows_(crm);
+  var target = 0;
+  rows.forEach(function (r, i) {
+    if (_key_(r[map['Customer Number']]) ===
+          _key_(p.customerNumber) &&
+        _key_(r[map['Brand']]) === _key_(p.brand)) target = i + 2;
+  });
+  if (!target) {
+    target = crm.getLastRow() + 1;
+    var seed = headers.map(function () { return ''; });
+    seed[map['Customer Number']] = _norm_(p.customerNumber);
+    seed[map['Brand']] = _norm_(p.brand);
+    crm.getRange(target, 1, 1, headers.length).setValues([seed]);
+  }
+  /** @type {Object.<string,string>} */
+  var stageStatus = {
+    'New': '', 'Working': '-- In Progress --',
+    'Follow-up booked': '-- In Progress --',
+    'On hold': 'On Hold', 'Saved / won': 'Save to CRM',
+    'Dropped': 'Dropped'
+  };
+  var status = stageStatus[_norm_(p.status)] !== undefined
+    ? stageStatus[_norm_(p.status)] : _norm_(p.status);
+  /** @param {number} col @returns {string} */
+  var colLetter = function (col) {
+    var out = '';
+    while (col > 0) { var m = (col - 1) % 26;
+      out = String.fromCharCode(65 + m) + out;
+      col = Math.floor((col - 1) / 26); }
+    return out;
+  };
+  var writes = [{ range: 'CRM!' +
+    colLetter(map['Status'] + 1) + target, values: [[status]] }];
+  if (_norm_(p.followUpAt)) {
+    writes.push({ range: 'CRM!' +
+      colLetter(map['Follow-up date/time'] + 1) + target,
+      values: [[new Date(String(p.followUpAt)).toISOString()]] });
+    writes.push({ range: 'CRM!' +
+      colLetter(map['Follow-up'] + 1) + target,
+      values: [['Custom date/time']] });
+  }
+  if (!_batchUpdateValues_(spreadsheetId, writes)) {
+    writes.forEach(function (w) {
+      crm.getRange(w.range.split('!')[1]).setValues(w.values);
+    });
+  }
+  var stamp = '';
+  if (_norm_(p.notes)) {
+    stamp = Utilities.formatDate(new Date(),
+      Session.getScriptTimeZone(), 'yyyy-MM-dd') + ': ' + p.notes;
+    var slots = ['Notes', 'Notes 2', 'Notes 3'];
+    for (var i = 0; i < slots.length; i++) {
+      var cell = crm.getRange(target, map[slots[i]] + 1);
+      if (!_norm_(cell.getValue())) { cell.setValue(stamp); break; }
+      if (i === slots.length - 1) {
+        cell.setValue(cell.getValue() + '\n' + stamp);
+      }
+    }
+  }
+  var qd = /** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (_sheet_(ss, QUEUE_DATA_SHEET));
+  if (qd) {
+    var qHeaders = _headers_(qd).filter(Boolean);
+    var qMap2 = _headerMap_(qHeaders);
+    _rows_(qd).forEach(function (r, i) {
+      if (_key_(r[qMap2['Customer Number']]) ===
+            _key_(p.customerNumber) &&
+          _key_(r[qMap2['Brand']]) === _key_(p.brand)) {
+        qd.getRange(i + 2, qMap2['Status'] + 1).setValue(status);
+        if (_norm_(p.notes) && qMap2['Notes'] !== undefined &&
+            !_norm_(r[qMap2['Notes']])) {
+          qd.getRange(i + 2, qMap2['Notes'] + 1).setValue(stamp);
+        }
+        if (_norm_(p.followUpAt)) {
+          qd.getRange(i + 2, qMap2['Follow-up date/time'] + 1)
+            .setValue(new Date(String(p.followUpAt)));
+          qd.getRange(i + 2, qMap2['Follow-up'] + 1)
+            .setValue('Custom date/time');
+        }
+      }
+    });
+  }
+  _invalidateCaches_(spreadsheetId);
+  return { ok: true, message: 'Next step saved.' };
+}
+/**
+ * @function warmCaches
+ * @description Predict-and-preload (Luke, Dec 29): warms Settings dialogue state on open/first run and the likely Send-email editor state on dashboard load, so the first click hits cache instead of the library. Best-effort; failures never block opening.
+ * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
+ * @returns {Object} { ok, warmed }
+ */
+function warmCaches(spreadsheetId) {
+  var warmed = [];
+  try { getSettingsDialogueState(spreadsheetId);
+    warmed.push('settings'); } catch (e) {}
+  try { getSendEditorState(spreadsheetId);
+    warmed.push('send'); } catch (e) {}
+  try { getTodayState(spreadsheetId);
+    warmed.push('today'); } catch (e) {}
+  return { ok: true, warmed: warmed };
 }
 
 /**

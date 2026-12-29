@@ -584,6 +584,9 @@ function createEnv(opts) {
     tasksInserted: [],
     tasksThrow: false,
     scriptProperties: new Map(),
+    scriptCache: new Map(),
+    batchGets: [],
+    batchUpdates: [],
     userProperties: new Map(),
     userPropertiesThrow: false,
     triggers: [],
@@ -901,6 +904,41 @@ function createEnv(opts) {
           ? env.scriptProperties.get(k) : null,
         setProperty: (k, v) => { env.scriptProperties.set(k, v); },
         deleteProperty: (k) => { env.scriptProperties.delete(k); },
+      }),
+    },
+    Sheets: {
+      Spreadsheets: { Values: {
+        batchGet: (id, req) => { env.batchGets.push({id, ranges:req.ranges});
+          const ss = env.spreadsheets.get(id);
+          return { valueRanges: req.ranges.map((range) => {
+            const bang = range.lastIndexOf('!');
+            const sh = ss && ss.getSheetByName(range.slice(0, bang));
+            if (!sh) return { values: [] };
+            const ref = range.slice(bang + 1);
+            const a = parseA1(ref.includes(':') ? ref : ref + ':' + ref);
+            const rows = Math.min(a.numRows, Math.max(sh.getLastRow() - a.row + 1, 0));
+            return { values: rows > 0
+              ? sh.getRange(a.row, a.col, rows, a.numCols).getValues() : [] };
+          }) }; },
+        batchUpdate: (body, id) => { env.batchUpdates.push({id, body});
+          const ss = env.spreadsheets.get(id);
+          (body.data || []).forEach(({range, values}) => {
+            const bang = range.lastIndexOf('!');
+            const sh = ss && ss.getSheetByName(range.slice(0, bang));
+            if (!sh) return;
+            const a = parseA1(range.slice(bang + 1));
+            sh.getRange(a.row, a.col, values.length, values[0].length)
+              .setValues(values);
+          });
+          return {}; },
+      } },
+    },
+    CacheService: {
+      getScriptCache: () => ({
+        get: (k) => env.scriptCache.has(k) ? env.scriptCache.get(k) : null,
+        put: (k, v) => { env.scriptCache.set(k, String(v)); },
+        remove: (k) => { env.scriptCache.delete(k); },
+        removeAll: (ks) => { (ks||[]).forEach(k=>env.scriptCache.delete(k)); },
       }),
     },
     LockService: {

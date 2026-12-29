@@ -423,6 +423,7 @@ test('onOpenInstallable prepares by role once setup is complete', () => {
     { method: 'hasConnectedFeeder', args: ['bound1'] },
     { method: 'ensureWelcomeSheet', args: ['bound1', true, false] },
     { method: 'prepareWorking', args: ['bound1'] },
+    { method: 'warmCaches', args: ['bound1'] },
     { method: 'takeTickedLeads', args: ['bound1'] }]);
   const incomplete = setup(null, SETTINGS('working', 'FALSE'));
   incomplete.ctx.onOpenInstallable();
@@ -1751,4 +1752,20 @@ test('v80 CTA picker, template-name overwrite, per-break dividers, From name', (
     assert.ok(sd.includes('b_fromName'), dir + ' From name field');
     assert.ok(sd.includes('From name'), dir + ' From name label');
   }
+});
+
+test('openToday apiTodayState apiQueueClient apiUpdateClientNextStep wire to library', () => {
+  const env = createEnv();
+  env.addSpreadsheet('work1', 'Working Sheet');
+  const stub = mscrmStub({
+    getSettings: () => ({ SHEET_ROLE: 'working', SETUP_COMPLETE: 'TRUE' }),
+    getTodayState: () => ({ counts: {} }),
+    queueClient: () => ({ ok: true }),
+    updateClientNextStep: () => ({ ok: true }),
+  });
+  const tpl = loadTemplate(env, stub);
+  tpl.openToday();
+  assert.deepEqual(plain(tpl.apiTodayState()), { counts: {} });
+  assert.equal(tpl.apiQueueClient('C1', 'Brand 1').ok, true);
+  assert.equal(tpl.apiUpdateClientNextStep({}).ok, true);
 });

@@ -315,6 +315,84 @@ function _refreshPlaceholderReference_(ss) {
 }
 
 /**
+ * @function _cacheGetJson_
+ * @description Reads a JSON value from CacheService (speed round, Luke Dec 29: predict, preload, cache). Any cache failure is a miss, never an error.
+ * @param {string} key  cache key
+ * @returns {*} parsed value, or null on miss/failure
+ */
+function _cacheGetJson_(key) {
+  try {
+    var raw = CacheService.getScriptCache().get(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+/**
+ * @function _cachePutJson_
+ * @description Stores a JSON value in CacheService for a short TTL; oversized or failing puts are ignored (cache is an accelerator, never the record).
+ * @param {string} key  cache key
+ * @param {*} value  JSON-serializable value
+ * @param {number} seconds  time to live in seconds
+ * @returns {void}
+ */
+function _cachePutJson_(key, value, seconds) {
+  try {
+    var raw = JSON.stringify(value);
+    if (raw && raw.length < 95000) {
+      CacheService.getScriptCache().put(key, raw, seconds || 90);
+    }
+  } catch (e) {}
+}
+/**
+ * @function _invalidateCaches_
+ * @description Drops every cached opening state for one spreadsheet after a mutation, so preloaded Settings/email/Today state can never go stale behind a save (Luke, Dec 29).
+ * @param {string} spreadsheetId  ID of the spreadsheet
+ * @returns {void}
+ */
+function _invalidateCaches_(spreadsheetId) {
+  try {
+    var id = String(spreadsheetId || '');
+    CacheService.getScriptCache().removeAll([
+      'mscrm:settings:' + id, 'mscrm:send:' + id,
+      'mscrm:today:' + id, 'mscrm:theme:' + id]);
+  } catch (e) {}
+}
+
+/**
+ * @function _batchGetValues_
+ * @description Advanced Sheets batchGet for scattered ranges in one call (speed round); returns null when the advanced service is unavailable so callers fall back to ordinary reads.
+ * @param {string} spreadsheetId  spreadsheet ID
+ * @param {string[]} ranges  A1 ranges
+ * @returns {Array<Array<CellValue[]>>|null} values per range, or null
+ */
+function _batchGetValues_(spreadsheetId, ranges) {
+  try {
+    if (typeof Sheets === 'undefined' || !Sheets.Spreadsheets ||
+        !Sheets.Spreadsheets.Values) return null;
+    var res = Sheets.Spreadsheets.Values.batchGet(spreadsheetId,
+      { ranges: ranges });
+    return (res.valueRanges || []).map(function (v) {
+      return v.values || []; });
+  } catch (e) { return null; }
+}
+/**
+ * @function _batchUpdateValues_
+ * @description Advanced Sheets batchUpdate for scattered cell writes in one call; false when unavailable so callers fall back to ordinary writes.
+ * @param {string} spreadsheetId  spreadsheet ID
+ * @param {Array<{range: string, values: CellValue[][]}>} data  value ranges to write
+ * @returns {boolean} true when written via batchUpdate
+ */
+function _batchUpdateValues_(spreadsheetId, data) {
+  try {
+    if (typeof Sheets === 'undefined' || !Sheets.Spreadsheets ||
+        !Sheets.Spreadsheets.Values || !data.length) return false;
+    Sheets.Spreadsheets.Values.batchUpdate(
+      { valueInputOption: 'USER_ENTERED', data: data },
+      spreadsheetId);
+    return true;
+  } catch (e) { return false; }
+}
+
+/**
  * @function getSettings
  * @description Reads the Settings key/value table into an object.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
@@ -356,12 +434,14 @@ function setSetting(spreadsheetId, key, value) {
   for (var i = 0; i < rows.length; i++) {
     if (_norm_(rows[i][0]) === key) {
       sh.getRange(i + 2, 2).setValue(value);
+      _invalidateCaches_(spreadsheetId);
       return true;
     }
   }
   var row = Math.max(sh.getLastRow(), 1) + 1;
   sh.getRange(row, 1, 1, 3).setValues([[key, value, false]]);
   sh.getRange(row, 3).insertCheckboxes();
+  _invalidateCaches_(spreadsheetId);
   return true;
 }
 /**
@@ -658,6 +738,9 @@ function _writeSettingsList_(sh, name, values) {
  * @returns {SettingsDialogueState} dialogue opening state
  */
 function getSettingsDialogueState(spreadsheetId) {
+  var cachedState = _cacheGetJson_(
+    'mscrm:settings:' + spreadsheetId);
+  if (cachedState) return cachedState;
   var ss = _ss_(spreadsheetId);
   var grid = _settingsGrid_(ss);
   /** @type {SettingsMap} */
@@ -729,7 +812,7 @@ function getSettingsDialogueState(spreadsheetId) {
       if (mins) { callLength = mins; break; }
     }
   }
-  return {
+  var state = {
     details: {
       fullName: settings['USER_FULLNAME'] || '',
       mobile: settings['USER_MOBILE'] || '',
@@ -773,6 +856,8 @@ function getSettingsDialogueState(spreadsheetId) {
       WEBAPP_URL: settings['WEBAPP_URL'] || ''
     }
   };
+  _cachePutJson_('mscrm:settings:' + spreadsheetId, state, 90);
+  return state;
 }
 /**
  * @function _renameBrandRecords_
@@ -1152,6 +1237,7 @@ function saveSettingsDialogue(spreadsheetId, payload) {
         '). Maintenance -> Rebuild dashboard form retries it.');
     }
   }
+  _invalidateCaches_(spreadsheetId);
   return {
     ok: true,
     message: 'Settings saved.' +

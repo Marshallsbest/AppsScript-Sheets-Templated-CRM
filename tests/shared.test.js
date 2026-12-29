@@ -1285,3 +1285,23 @@ test('v71 getSettingsDialogueState saveSettingsDialogue _renameBrandRecords_ _pr
   assert.equal(lib.getSetting('ss1', 'TUTORIAL_VIDEO_URL'),
     'https://example.com/video');
 });
+
+test('_cacheGetJson_ _cachePutJson_ _invalidateCaches_ round-trip and clear', () => {
+  const { lib } = setup();
+  lib._cachePutJson_('k1', { a: 1 }, 60);
+  assert.deepEqual(plain(lib._cacheGetJson_('k1')), { a: 1 });
+  lib._cachePutJson_('mscrm:settings:work1', { x: 1 }, 60);
+  lib._invalidateCaches_('work1');
+  assert.equal(lib._cacheGetJson_('mscrm:settings:work1'), null);
+  assert.equal(lib._cacheGetJson_('missing'), null);
+});
+
+test('_batchGetValues_ _batchUpdateValues_ use advanced Sheets with fallback shape', () => {
+  const { env, lib } = setup();
+  assert.deepEqual(plain(lib._batchGetValues_('work1', ['CRM!A:AZ'])), [[]]);
+  assert.equal(env.batchGets.length, 1);
+  assert.equal(lib._batchUpdateValues_('work1',
+    [{ range: 'CRM!A1', values: [['x']] }]), true);
+  assert.equal(env.batchUpdates.length, 1);
+  assert.equal(lib._batchUpdateValues_('work1', []), false);
+});

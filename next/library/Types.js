@@ -845,3 +845,33 @@
  * @property {GoogleAppsScript.Spreadsheet.Range} range edited range
  * @property {string|boolean} [value] new value of the edited cell
  */
+
+/* ---- Today / Pipeline / Client / Reporting (Dec 29) ---- */
+/**
+ * @typedef {Object} ClientCard
+ * @property {string} customerNumber
+ * @property {string} brand
+ * @property {string} company
+ * @property {string} customer
+ * @property {string} phone
+ * @property {string} email
+ * @property {string} status
+ * @property {string} stage
+ * @property {string} leadSource
+ * @property {string} followUp
+ * @property {string} followUpAt ISO date or ''
+ * @property {string} lastContacted ISO date or ''
+ * @property {string} notes
+ * @property {boolean} neglected
+ * @property {boolean} overdue
+ * @property {boolean} queued
+ * @property {string} nextStep
+ */
+/**
+ * @typedef {Object} NextStepPayload
+ * @property {string} [customerNumber]
+ * @property {string} [brand]
+ * @property {string} [status]
+ * @property {string} [followUpAt]
+ * @property {string} [notes]
+ */

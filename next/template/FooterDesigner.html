@@ -21,6 +21,9 @@ font-size:14px;cursor:pointer}
 #msg{font-size:13px;margin-top:10px;white-space:pre-wrap}
 #previewWrap{margin-top:14px;border:1px solid var(--mscrm-border,#ccc);border-radius:8px;
 overflow:hidden;background:#fff}
+.mscrm-spin{display:inline-block;width:18px;height:18px;box-sizing:border-box;border:3px solid rgba(128,128,128,.35);border-top-color:#4a5568;border-radius:50%;vertical-align:-4px;margin-right:9px;animation:mscrm-spin .8s linear infinite}
+@keyframes mscrm-spin{to{transform:rotate(360deg)}}
+.mscrm-elapsed{font-weight:400;opacity:.75}
 </style></head><body>
 <h2>Build or edit email templates — Footers</h2>
 <div id="loadMsg">Loading…</div>
@@ -118,14 +121,28 @@ function preview(){
   (d.brandLine?';border-top:4px solid '+d.brandColor:'')+
   ';"><table role="presentation" width="100%" cellpadding="0" '+
   'cellspacing="0" border="0">'+inner+'</table></td></tr>';}
+var _loadTimer=null,_loadStart=0;
+function _loadElapsedStart(){
+ clearInterval(_loadTimer);_loadStart=Date.now();
+ _loadTimer=setInterval(function(){
+  var e=document.getElementById('loadElapsed');
+  if(e)e.textContent=' ('+
+   Math.floor((Date.now()-_loadStart)/1000)+'s)';},250);}
+function _loadElapsedStop(){
+ clearInterval(_loadTimer);_loadTimer=null;}
 function setLoading(on,text){
  var box=document.getElementById('loadMsg');
  box.style.display=on?'block':'none';
  box.className='';
- if(on)box.textContent=text||'Loading…';
+ _loadElapsedStop();
+ if(on){box.innerHTML='<span class="mscrm-spin"></span>'+
+  esc(text||'Loading…')+
+  '<span class="mscrm-elapsed" id="loadElapsed"></span>';
+  _loadElapsedStart();}
  document.querySelectorAll('input,select,textarea,button')
   .forEach(function(el){el.disabled=!!on;});}
 function failTop(e){
+ _loadElapsedStop();
  var box=document.getElementById('loadMsg');
  box.style.display='block';box.className='error';
  box.textContent='Something went wrong loading this dialogue: '+

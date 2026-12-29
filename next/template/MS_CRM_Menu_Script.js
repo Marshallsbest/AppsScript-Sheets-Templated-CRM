@@ -344,7 +344,8 @@ function buildMenu_(settings) {
       .addItem('Templates\u2026', 'menuTemplates')
       .addItem('Footers\u2026', 'menuDesignFooter')
       .addItem('Call to actions\u2026', 'menuCallToActions');
-    menu.addItem('Open calling sidebar', 'openSidebar')
+    menu.addItem('Today & pipeline\u2026', 'openToday')
+      .addItem('Open calling sidebar', 'openSidebar')
       .addItem('Log call time', 'menuLogCallTime')
       .addItem('Send email\u2026', 'openEmailDialogue')
       .addSubMenu(emailTemplates)
@@ -442,6 +443,7 @@ function onOpenInstallable() {
       String(settings['SETUP_COMPLETE'] || '').toUpperCase() ===
         'TRUE') {
     try { MSCRM.prepareWorking(_ssId_()); } catch (e) {}
+    try { MSCRM.warmCaches(_ssId_()); } catch (e) {}
     // Already-ticked sweep: a tick that could not transfer at
     // click time still lands on open (Luke, Dec 22).
     try {
@@ -604,6 +606,11 @@ function _dialog_(file, title, width, height, vars) {
  * @returns {string} a style block defining --mscrm-bg/card/border and body background
  */
 function _themeCss_() {
+  try {
+    var cachedTheme = CacheService.getScriptCache()
+      .get('mscrm:theme:' + _ssId_());
+    if (cachedTheme) return cachedTheme;
+  } catch (e) {}
   /** @type {SettingsMap} */
   var settings = {};
   try { settings = _settings_(); } catch (e) {}
@@ -616,13 +623,18 @@ function _themeCss_() {
     return /^#[0-9a-fA-F]{6}$/.test(String(value || '').trim())
       ? String(value).trim().toLowerCase() : fallback;
   };
-  return '<style>:root{--mscrm-bg:' +
+  var themeCss = '<style>:root{--mscrm-bg:' +
     hex(settings['SHEET_BG_COLOR'], '#ededed') +
     ';--mscrm-card:' +
     hex(settings['FORM_CELL_COLOR'], '#ffffff') +
     ';--mscrm-border:' +
     hex(settings['BORDER_COLOR'], '#a6a6a6') +
     '}body{background:var(--mscrm-bg)}</style>';
+  try {
+    CacheService.getScriptCache().put(
+      'mscrm:theme:' + _ssId_(), themeCss, 300);
+  } catch (e) {}
+  return themeCss;
 }
 /**
  * @function _themedHtml_
@@ -681,6 +693,41 @@ function openYourDetails() {
  */
 function openSettings() {
   _dialog_('SettingsDialogue', 'Settings', 920, 760);
+}
+/**
+ * @function openToday
+ * @description Menu opener: Today & pipeline — daily counts, one-click calling queue, pipeline board by stage with brand filter and neglected flags, individual client stage/history/next step, and reporting (mock-up approved Luke, Dec 29).
+ * @returns {void}
+ */
+function openToday() {
+  _dialog_('TodayDialogue', 'Today & pipeline', 920, 760);
+}
+/**
+ * @function apiTodayState
+ * @description Today & pipeline pass-through: counts, today list, pipeline, clients and reporting from real CRM + queue records.
+ * @returns {Object} library getTodayState result
+ */
+function apiTodayState() {
+  return MSCRM.getTodayState(_ssId_());
+}
+/**
+ * @function apiQueueClient
+ * @description Today & pipeline pass-through: one-click queue — loads the client into the Action Dashboard form ready to call.
+ * @param {string} customerNumber  client customer number
+ * @param {string} brand  client brand
+ * @returns {Object} library queueClient result
+ */
+function apiQueueClient(customerNumber, brand) {
+  return MSCRM.queueClient(_ssId_(), customerNumber, brand);
+}
+/**
+ * @function apiUpdateClientNextStep
+ * @description Today & pipeline pass-through: saves client stage/status, next-step date and dated note.
+ * @param {Object} payload  { customerNumber, brand, status, followUpAt, notes }
+ * @returns {Object} library updateClientNextStep result
+ */
+function apiUpdateClientNextStep(payload) {
+  return MSCRM.updateClientNextStep(_ssId_(), payload || {});
 }
 /**
  * @function menuWatchTutorial

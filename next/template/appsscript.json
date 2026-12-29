@@ -5,6 +5,11 @@
         "serviceId": "tasks",
         "userSymbol": "Tasks",
         "version": "v1"
+      },
+      {
+        "serviceId": "sheets",
+        "userSymbol": "Sheets",
+        "version": "v4"
       }
     ],
     "libraries": [
@@ -12,7 +17,7 @@
         "developmentMode": false,
         "libraryId": "1x7mHlMqt5FnS9AIjvw75wUTo5GJQhdkoskl84Ih293jRZmTQc8v7PgcI",
         "userSymbol": "MSCRM",
-        "version": "80"
+        "version": "81"
       }
     ]
   },

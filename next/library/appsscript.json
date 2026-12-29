@@ -1,1 +1,19 @@
-{"dependencies":{"enabledAdvancedServices":[{"serviceId":"tasks","userSymbol":"Tasks","version":"v1"}]},"exceptionLogging":"STACKDRIVER","runtimeVersion":"V8","timeZone":"America/Toronto"}
+{
+  "dependencies": {
+    "enabledAdvancedServices": [
+      {
+        "serviceId": "tasks",
+        "userSymbol": "Tasks",
+        "version": "v1"
+      },
+      {
+        "serviceId": "sheets",
+        "userSymbol": "Sheets",
+        "version": "v4"
+      }
+    ]
+  },
+  "exceptionLogging": "STACKDRIVER",
+  "runtimeVersion": "V8",
+  "timeZone": "America/Toronto"
+}
