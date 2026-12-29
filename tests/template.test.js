@@ -1809,3 +1809,20 @@ test('v82 apiLogCallTime apiOpenEmailDialogue per-field toolbar, row spacing, si
   assert.match(sidebar, /apiLogCallTime/);
   assert.match(sidebar, /r\['Email'\]=document\.getElementById\('email'\)/);
 });
+
+test('every dialogue script parses (v85: duplicated makeRow killed editor init)', () => {
+  const vm = require('node:vm');
+  for (const dir of ['next/template', 'next/feeder-brand-1']) {
+    for (const file of fs.readdirSync(path.join(ROOT, dir))) {
+      if (!file.endsWith('.html')) continue;
+      const html = fs.readFileSync(path.join(ROOT, dir, file), 'utf8');
+      const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+      for (const [, src] of scripts) {
+        const clean = src.replace(/<\?[\s\S]*?\?>/g, 'send');
+        assert.doesNotThrow(
+          () => new vm.Script(clean, { filename: file }),
+          dir + '/' + file + ' script must parse');
+      }
+    }
+  }
+});

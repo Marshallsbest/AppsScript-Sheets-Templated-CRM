@@ -621,7 +621,7 @@ function attachToolbar(field){
   field.addEventListener(ev,function(){saveSel(field);});});}
 function attachAllToolbars(scope){
  (scope||document).querySelectorAll('.rich').forEach(attachToolbar);}
-function makeRowfunction makeRow(lt,lc,rt,rc,mode,ft,fc,bg,divider,spacing){
+function makeRow(lt,lc,rt,rc,mode,ft,fc,bg,divider,spacing){
  var div=document.createElement('div');
  div.className='layout-row';
  div.innerHTML=
