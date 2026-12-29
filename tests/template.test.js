@@ -1728,3 +1728,27 @@ test('v79 row background does not tint the editor card', () => {
       dir + ' preview still carries row colour');
   }
 });
+
+test('v80 CTA picker, template-name overwrite, per-break dividers, From name', () => {
+  for (const dir of ['next/template', 'next/feeder-brand-1']) {
+    const d = fs.readFileSync(
+      path.join(ROOT, dir, 'TemplateDesigner.html'), 'utf8');
+    assert.ok(d.includes('id="ctaPick"'), dir + ' CTA dropdown');
+    assert.ok(d.includes('function pickCta()'), dir + ' CTA loads');
+    assert.ok(d.includes('ctaDetailsByBrand'), dir + ' CTA details');
+    assert.ok(d.includes('id="titlePick"'), dir + ' name picker');
+    assert.ok(d.includes('Tap again to overwrite'),
+      dir + ' overwrite confirmation');
+    assert.ok(d.includes('class="rdivider"'),
+      dir + ' per-row divider toggle');
+    assert.ok(d.includes('id="ctaDivider"') &&
+      d.includes('id="footerDivider"'),
+      dir + ' Section 4/5 divider toggles');
+    assert.ok(d.includes('function coerceHalfType'),
+      dir + ' image/text mismatch coerced');
+    const sd = fs.readFileSync(
+      path.join(ROOT, dir, 'SettingsDialogue.html'), 'utf8');
+    assert.ok(sd.includes('b_fromName'), dir + ' From name field');
+    assert.ok(sd.includes('From name'), dir + ' From name label');
+  }
+});

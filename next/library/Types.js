@@ -168,6 +168,7 @@
  * @property {string} secondaryColor secondary brand colour hex
  * @property {string} link brand homepage / brand page link
  * @property {string} affiliateLink affiliate link
+ * @property {string} fromName sender display name for this brand (Luke, Dec 29); '' falls back to the user's name
  * @property {string} feederUrl connected feeder spreadsheet URL, '' when none
  * @property {boolean} connected a feeder is connected for this brand
  * @property {CallToAction[]} ctas saved call to actions for this brand
@@ -483,6 +484,7 @@
  * @property {TemplateHalf} left left half
  * @property {TemplateHalf} right right half
  * @property {string} [backgroundColor] row background colour hex (Luke, Dec 28); absent = no background, so saved layouts open unchanged
+ * @property {boolean} [dividerBefore] brand-colour divider line above this row (Luke, Dec 29); absent follows the layout dividers default
  */
 /**
  * Section layout grid choices for building a template
@@ -504,7 +506,11 @@
  * @property {string} [footerColor] footer background colour
  * @property {string} [brandColor] brand primary colour for dividers/CTA
  * @property {string} [secondaryColor] brand secondary colour (footer background default)
- * @property {boolean} [dividers] brand-colour lines between sections
+ * @property {boolean} [dividers] default for brand-colour lines between sections; per-break toggles override it (Luke, Dec 29)
+ * @property {boolean} [ctaDividerBefore] divider line above Section 4; absent follows dividers
+ * @property {boolean} [footerDividerBefore] divider line above Section 5 footer; absent follows dividers
+ * @property {string} [ctaTitle] pre-made call to action loaded into Section 4, when picked from the brand library
+ * @property {string} [ctaColor] Section 4 button colour hex; absent uses brand primary
  * @property {boolean} [approved] Approved for send stamp to write on save (Settings AA)
  * @property {string} [subject] subject line to save with the template (Save template and send, Luke Dec 27); absent leaves the saved subject
  */
@@ -585,6 +591,7 @@
  * @property {string[]} templateKeys template titles across brands
  * @property {Object.<string, string[]>} templatesByBrand template titles per brand (expandable)
  * @property {Object.<string, string[]>} ctasByBrand call-to-action titles per brand (expandable)
+ * @property {Object.<string, CallToAction[]>} [ctaDetailsByBrand] saved call to actions per brand
  */
 /**
  * Save-outcome payload from the calling form: the worked lead
@@ -641,6 +648,7 @@
  * @typedef {Object} PreparedEmail
  * @property {string} to lead email address, '' when none
  * @property {string} from sender address (brand alias or account)
+ * @property {string} fromName sender display name (brand card From name, else user name)
  * @property {string} subject filled subject line
  * @property {string} htmlBody full HTML body as it will send
  * @property {string} textBody plain-text part
@@ -662,6 +670,7 @@
  * @property {string[]} templateKeys template titles across brands
  * @property {Object.<string, string[]>} templatesByBrand template titles per brand (expandable)
  * @property {Object.<string, string[]>} ctasByBrand call-to-action titles per brand (expandable)
+ * @property {Object.<string, CallToAction[]>} ctaDetailsByBrand saved call to actions per brand, for the editor picker
  * @property {LeadRecord|null} lead first queued lead, or null
  * @property {string} selectedKey dashboard Info to be sent value
  * @property {Object.<string, string>} templateLinks brand|key to Drive link
@@ -679,6 +688,7 @@
  * @property {string[]} approvedKeys approved template titles across brands
  * @property {Object.<string, boolean>} templateApproved brand|key to Approved stamp
  * @property {Object.<string, string[]>} ctasByBrand call-to-action titles per brand (expandable)
+ * @property {Object.<string, CallToAction[]>} ctaDetailsByBrand saved call to actions per brand (title/text/link/color)
  */
 /**
  * Dashboard Info to be sent selection (template, brand,
@@ -701,6 +711,7 @@
  * @property {Object.<string, string[]>} templatesByBrand approved template titles per brand
  * @property {string[]} templateKeys approved template titles across brands
  * @property {Object.<string, string[]>} ctasByBrand call-to-action titles per brand
+ * @property {Object.<string, CallToAction[]>} ctaDetailsByBrand saved call to actions per brand, for the editor picker
  * @property {LeadRecord|null} lead first queued lead, or null
  * @property {string} selectedKey approved template selected on open
  * @property {string} subject raw template subject (placeholders unfilled)
@@ -716,6 +727,8 @@
  * @property {string} brand first brand, selected on open
  * @property {Object.<string, string[]>} templatesByBrand template titles per brand (expandable)
  * @property {string[]} templateKeys template titles across brands
+ * @property {Object.<string, string[]>} ctasByBrand call-to-action titles per brand
+ * @property {Object.<string, CallToAction[]>} ctaDetailsByBrand saved call to actions per brand, for the editor picker
  * @property {string} selectedKey template selected on open
  */
 /**
@@ -725,6 +738,7 @@
  * @property {boolean} ok
  * @property {string} [to] address sent to
  * @property {string} [from] sender address used
+ * @property {string} [fromName] sender display name used
  * @property {string} [subject] subject sent
  * @property {boolean} [duplicate] blocked as a duplicate send
  * @property {string} [message] why it did not send

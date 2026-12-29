@@ -226,6 +226,10 @@ function renderBrands(){
    colourLine('b_primary'+i,'Primary colour',b.primaryColor)+
    colourLine('b_secondary'+i,'Secondary colour',b.secondaryColor)+
   '</div>'+
+  '<label>From name <span class="hint">(sender display name '+
+   'for this brand\'s email, e.g. Brand North America; blank '+
+   'uses your name)</span></label>'+
+   '<input id="b_fromName'+i+'" value="'+esc(b.fromName||'')+'">'+
   '<div class="row"><div><label>Brand page link '+
    '<span class="hint">[BRAND_LINK] — homepage / brand page</span></label>'+
    '<input id="b_link'+i+'" value="'+esc(b.link)+'"></div>'+
@@ -259,7 +263,8 @@ function addBrand(){
  collectBrands();
  S.brands.push({originalName:'',name:'',industry:'',logo:'',
   primaryColor:'#4a5568',secondaryColor:'#f3f0ea',link:'',
-  affiliateLink:'',feederUrl:'',connected:false,ctas:[]});
+  affiliateLink:'',fromName:'',feederUrl:'',connected:false,
+  ctas:[]});
  renderBrands();markDirty();
  $('b_name'+(S.brands.length-1)).focus();}
 function pickLogo(i){
@@ -331,6 +336,7 @@ function collectBrands(){
    secondaryColor:$('b_secondary'+i).value,
    link:$('b_link'+i).value.trim(),
    affiliateLink:$('b_affiliate'+i).value.trim(),
+   fromName:$('b_fromName'+i).value.trim(),
    feederUrl:b.feederUrl,connected:b.connected,ctas:b.ctas};});}
 function colourPreview(){
  ['a_bg','a_card','a_border'].forEach(function(id){

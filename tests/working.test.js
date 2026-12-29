@@ -637,7 +637,9 @@ test('prepareEmail editedText rebuilds body, subject override wins', () => {
   const untouched = plain(lib.prepareEmail(
     'work1', 'Brand 1', 'Pricing', lead,
     { editedText: original.editableText }));
-  assert.equal(untouched.htmlBody, original.htmlBody);
+  const reprepared = plain(lib.prepareEmail(
+    'work1', 'Brand 1', 'Pricing', lead));
+  assert.equal(untouched.htmlBody, reprepared.htmlBody);
 });
 
 test('senderForBrand picks a verified alias, else the account', () => {
@@ -666,6 +668,7 @@ test('sendEmail sends via alias and blocks duplicate tokens', () => {
     'work1', 'Brand 1', 'Pricing', lead, 'token-1'));
   assert.deepEqual(res, {
     ok: true, to: 'ada@example.com', from: 'brand1@example.com',
+    fromName: 'Owner One',
     subject: 'Brand 1 pricing for Salon A',
   });
   assert.equal(env.sentMail.length, 1);
@@ -2027,4 +2030,82 @@ test('v78 _layoutWithBrandColors_ brand card colours load, explicit preserved', 
     'Custom One'));
   assert.equal(edit.layout.brandColor, '#aa1100');
   assert.equal(edit.layout.footerColor, '#bb2200');
+});
+
+test('v80 _isImageSource_/_cleanEmptyEmailBits_ preview matches send', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  assert.equal(lib._isImageSource_('https://x.example/a.jpg'), true);
+  assert.equal(lib._isImageSource_('[BRAND_LOGO]'), true);
+  assert.equal(lib._isImageSource_('Made from Nature, powered by science'), false);
+  assert.equal(lib._isImageSource_(''), false);
+  // Image half holding prose renders the words (Luke, Dec 29:
+  // General Info preview blank right half).
+  const half = lib._layoutHalf_(
+    { type: 'image', content: 'Words beside the picture' }, 'right');
+  assert.ok(half.includes('Words beside the picture'));
+  assert.ok(!half.includes('<img'), 'no broken img');
+  const emptyHalf = lib._layoutHalf_(
+    { type: 'image', content: '' }, 'left');
+  assert.ok(!emptyHalf.includes('<img'));
+  // Saved-template repair in prepareEmail cleanup.
+  const cleaned = lib._cleanEmptyEmailBits_(
+    '<img src=""><img src="Prose trapped in src">' +
+    '<a href="" style="background-color:#111">Book a call</a>' +
+    '<a href="">plain</a>',
+    { BOOKING_LINK: '', BRAND_LINK: '' });
+  assert.ok(!cleaned.includes('src=""'));
+  assert.ok(cleaned.includes('Prose trapped in src'));
+  assert.ok(!cleaned.includes('href=""'), 'no dead links');
+  assert.ok(cleaned.includes('<span'), 'button plainly not a link');
+  const linked = lib._cleanEmptyEmailBits_(
+    '<a href="">Book</a>',
+    { BOOKING_LINK: 'https://example.com/book', BRAND_LINK: '' });
+  assert.ok(linked.includes('href="https://example.com/book"'),
+    'empty CTA takes booking link');
+  // Per-break dividers + empty footer image omitted.
+  const html = lib.buildTemplateHtml('Brand 1', 'General Info', {
+    brandColor: '#112233', dividers: true, heroEnabled: false,
+    titleEnabled: false,
+    rows: [
+      { dividerBefore: false,
+        left: { type: 'image', content: 'https://x.example/a.jpg' },
+        right: { type: 'image', content: 'Right words here' } },
+      { dividerBefore: true,
+        left: { type: 'text', content: 'Second row' },
+        right: { type: 'text', content: 'More' } }],
+    ctaEnabled: true, ctaText: 'Book a call', ctaLink: '',
+    ctaDividerBefore: false, footerDividerBefore: true,
+    footerType: 'image', footerImage: '', footerText: '' });
+  assert.ok(html.includes('Right words here'));
+  assert.equal((html.match(/border-top:3px/g) || []).length, 2,
+    'only the two breaks switched on carry a line');
+  assert.ok(!html.includes('<img src=""'), 'empty footer omitted');
+  // CTA library details reach designer + send states.
+  lib.saveCallToAction('work1', 'Brand 1',
+    { title: 'Book a call', text: 'Book a call',
+      link: '[BOOKING_LINK]', color: '#112233' }, '');
+  const designer = plain(lib.getTemplateDesignerState('work1'));
+  assert.equal(designer.ctaDetailsByBrand['Brand 1'][0].text,
+    'Book a call');
+  const sendState = plain(lib.getSendEditorState('work1'));
+  assert.ok(sendState.ctaDetailsByBrand['Brand 1'].length >= 1);
+  // _ctaHtml_ with no link anywhere renders nothing.
+  assert.equal(lib._ctaHtml_(
+    { title: 'Book', text: 'Book', link: '[BOOKING_LINK]',
+      color: '#112233' },
+    { BOOKING_LINK: '', BRAND_LINK: '' }), '');
+  // From name per brand, fallback user name.
+  lib.setSetting('work1', 'USER_FULLNAME', 'Owner One');
+  lib.setSetting('work1', 'BRAND_BRAND_1_FROM_NAME',
+    'Brand 1 North America');
+  const draft = plain(lib.prepareEmail('work1', 'Brand 1',
+    'Pricing', { Email: 'ada@example.com' }));
+  assert.equal(draft.fromName, 'Brand 1 North America');
+  assert.ok(!draft.htmlBody.includes('href=""'));
+  lib._stampApproved_(lib._ss_('work1'), 'Brand 1', 'Pricing', true);
+  const sent = plain(lib.sendEmail('work1', 'Brand 1', 'Pricing',
+    { Email: 'ada@example.com' }, 'v80-token'));
+  assert.equal(sent.fromName, 'Brand 1 North America');
+  assert.equal(env.sentMail[0].options.name,
+    'Brand 1 North America');
 });

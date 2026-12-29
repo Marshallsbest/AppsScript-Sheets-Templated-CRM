@@ -130,7 +130,11 @@ adjustments) is CRM Menu → Send email…</p>
 <label class="designOnly">New template title
 <span class="hint">(this title joins the Send email dropdown
 for the brand)</span></label>
-<input id="newTitle" class="designOnly" placeholder="e.g. Spring Promo">
+<select id="titlePick" class="designOnly"></select>
+<input id="newTitle" class="designOnly" placeholder="…or type a new name, e.g. Spring Promo">
+<p class="hint designOnly">Pick a pre-made template name above
+to overwrite that template with this layout (you will be asked
+to confirm), or type a brand-new name.</p>
 <p><span class="step">Layout grid.</span> Choose the sections
 first, then the fields follow your choices. The template is
 saved as “&lt;Title&gt; - &lt;Brand&gt;.html” in Drive MS-CRM
@@ -149,7 +153,11 @@ follows the grid while you build.</p>
 <span class="hint" id="footerColorHex"></span></div>
 </div>
 <label><input type="checkbox" id="dividers" checked
- style="width:auto"> Brand-colour lines between sections</label>
+ style="width:auto" onchange="setAllDividers(this.checked)">
+ Brand-colour divider lines between sections
+ <span class="hint">(sets every section break; each break
+ below — every row, Section 4, Section 5 — can then be
+ switched on or off on its own)</span></label>
 <p><b>Section 1</b></p>
 <label><input type="checkbox" id="heroEnabled" checked
  style="width:auto"> Main header image (hero banner)</label>
@@ -168,8 +176,15 @@ its own background colour.)</span></p>
 <div class="btns" style="justify-content:flex-start">
 <button class="ghost" onclick="addRow()">+ Add row</button></div>
 <p><b>Section 4</b></p>
+<label><input type="checkbox" id="ctaDivider" checked
+ style="width:auto" onchange="gridPreview()">
+ Divider line above Section 4</label>
 <label><input type="checkbox" id="ctaEnabled" checked
  style="width:auto"> Full-width centre call-to-action button</label>
+<label>Load a pre-made call to action
+<span class="hint">(your saved buttons for this brand — picking
+one fills the button text and link below)</span></label>
+<select id="ctaPick"></select>
 <div class="row">
 <div><label>Button text</label>
 <input id="ctaText" value="Book a call"></div>
@@ -177,6 +192,9 @@ its own background colour.)</span></p>
 <input id="ctaLink" placeholder="[BOOKING_LINK]"></div>
 </div>
 <p><b>Section 5 — footer signature</b></p>
+<label><input type="checkbox" id="footerDivider" checked
+ style="width:auto" onchange="gridPreview()">
+ Divider line above Section 5</label>
 <label>Footer type</label>
 <select id="footerType">
 <option value="designed">Use my designed footer</option>
@@ -189,7 +207,7 @@ its own background colour.)</span></p>
 <button class="ghost" onclick="togglePicker()">
 Pick an image from my Drive</button></div>
 <div class="btns designOnly">
-<button class="primary" onclick="createFromLayout()">
+<button class="primary" id="createBtn" onclick="createFromLayout()">
 Create template from this layout</button>
 <label style="display:inline-block;margin-left:10px"><input
  type="checkbox" id="approvedCreate" style="width:auto">
@@ -255,6 +273,7 @@ var sendLead=null, sendEditing=false, sendLayoutLoaded=false;
 var sendBaselineText='', sendToken='', sendBaselineLayout='';
 var baselineSubject='', baselineText='', baselineApproved=false;
 var saveArmed=false, saveArmTimer=null;
+var createArmed=false, createArmTimer=null, ctaColorValue='';
 function val(id){return document.getElementById(id).value;}
 function getRich(id){var el=document.getElementById(id);
  return cleanRichClient(el.innerHTML).trim();}
@@ -297,7 +316,71 @@ function fillTitles(keep){
    state.templatesByBrand[val('brand')])||
    state.templateKeys||[];
  fillSelect('key',titles,keep||val('key'));
- fillSelect('sendKey',titles,keep||val('key'));}
+ fillSelect('sendKey',titles,keep||val('key'));
+ fillTitlePick();fillCtaPick();}
+function fillTitlePick(){
+ if(!state)return;
+ var titles=(state.templatesByBrand&&
+   state.templatesByBrand[val('brand')])||
+   state.templateKeys||[];
+ var el=document.getElementById('titlePick');
+ el.innerHTML='';
+ var first=document.createElement('option');
+ first.value='';first.textContent=
+  '— pick a pre-made template name to overwrite —';
+ el.appendChild(first);
+ titles.forEach(function(t){
+  var o=document.createElement('option');
+  o.value=t;o.textContent=t;el.appendChild(o);});
+ if(titles.indexOf(val('newTitle'))>=0)
+  el.value=val('newTitle');}
+function fillCtaPick(){
+ if(!state)return;
+ var details=(state.ctaDetailsByBrand&&
+   state.ctaDetailsByBrand[val('brand')])||[];
+ var el=document.getElementById('ctaPick');
+ var keep=el.value;el.innerHTML='';
+ var first=document.createElement('option');
+ first.value='';first.textContent=details.length
+  ? '— pick a saved call to action —'
+  : '— none saved yet for this brand —';
+ el.appendChild(first);
+ details.forEach(function(c){
+  var o=document.createElement('option');
+  o.value=c.title;o.textContent=c.title;el.appendChild(o);});
+ if(details.some(function(c){return c.title===keep;}))
+  el.value=keep;}
+function pickCta(){
+ var title=val('ctaPick');if(!title)return;
+ var details=(state.ctaDetailsByBrand&&
+   state.ctaDetailsByBrand[val('brand')])||[];
+ var c=details.filter(function(x){
+  return x.title===title;})[0];
+ if(!c)return;
+ document.getElementById('ctaEnabled').checked=true;
+ document.getElementById('ctaText').value=c.text||c.title;
+ document.getElementById('ctaLink').value=c.link||'';
+ ctaColorValue=c.color||'';
+ document.getElementById('msg').textContent=
+  'Loaded call to action “'+c.title+'” — button text and '+
+  'link filled in below; edit them if you like.';
+ gridPreview();}
+function setAllDividers(on){
+ document.querySelectorAll('.rdivider').forEach(
+  function(el){el.checked=!!on;});
+ document.getElementById('ctaDivider').checked=!!on;
+ document.getElementById('footerDivider').checked=!!on;
+ gridPreview();}
+function isImageSourceClient(content){
+ var v=String(content||'').trim();
+ return /^(https?:\/\/|\/\/|data:image\/|cid:)/i.test(v)||
+  /^\[[A-Z_]+\]$/.test(v)||/^[\w-]{25,}$/.test(v);}
+function coerceHalfType(type,content){
+ // A half set to Image but holding words is text (Luke,
+ // Dec 29) — show and save it as text, never a broken image.
+ if(type==='image'&&String(content||'').trim()&&
+    !isImageSourceClient(content))return 'text';
+ return type||'text';}
 function showEdit(){
  view='edit';
  document.getElementById('createView').style.display='none';
@@ -485,7 +568,7 @@ function richColorPreview(){
 function richLink(){
  var url=prompt('Link address (https://… or [BOOKING_LINK])');
  if(url)richCmd('createLink',url);}
-function makeRow(lt,lc,rt,rc,mode,ft,fc,bg){
+function makeRow(lt,lc,rt,rc,mode,ft,fc,bg,divider){
  var div=document.createElement('div');
  div.className='layout-row';
  div.innerHTML=
@@ -506,7 +589,10 @@ function makeRow(lt,lc,rt,rc,mode,ft,fc,bg){
   '<input type="color" class="rbg" value="#f3f0ea" '+
   'style="width:44px;padding:2px;vertical-align:middle" '+
   'oninput="rowBgPreview(this)"> '+
-  '<span class="hint rbgHex">No background</span></p>'+
+  '<span class="hint rbgHex">No background</span> '+
+  '<label style="display:inline"><input type="checkbox" '+
+  'class="rdivider" style="width:auto" checked '+
+  'onchange="gridPreview()"> Divider line above</label></p>'+
   '<div class="fullBlock" style="display:none">'+
   '<label>Full-width block</label><select class="ft">'+
   '<option value="text">Text</option>'+
@@ -521,14 +607,20 @@ function makeRow(lt,lc,rt,rc,mode,ft,fc,bg){
   '<option value="text">Text</option>'+
   '<option value="image">Image</option></select>'+
   '<div class="rc rich" contenteditable="true"></div></div></div>';
- div.querySelector('.lt').value=lt||'text';
+ lt=coerceHalfType(lt||'text',lc);
+ rt=coerceHalfType(rt||'image',rc);
+ div.querySelector('.lt').value=lt;
  setHalf(div.querySelector('.lc'),lt,lc);
- div.querySelector('.rt').value=rt||'image';
+ div.querySelector('.rt').value=rt;
  setHalf(div.querySelector('.rc'),rt,rc);
  div.querySelector('.rmode').value=mode==='full'?'full':'halves';
- div.querySelector('.ft').value=ft||lt||'text';
- setHalf(div.querySelector('.fc'),ft||lt,
-  fc!==undefined&&fc!==null?fc:(lc||''));
+ var fullContent=fc!==undefined&&fc!==null?fc:(lc||'');
+ ft=coerceHalfType(ft||lt,fullContent);
+ div.querySelector('.ft').value=ft;
+ setHalf(div.querySelector('.fc'),ft,fullContent);
+ div.querySelector('.rdivider').checked=
+  divider!=null?!!divider
+   :document.getElementById('dividers').checked;
  if(bg&&/^#[0-9a-fA-F]{6}$/.test(bg)){
   div.querySelector('.rbgOn').checked=true;
   div.querySelector('.rbg').value=bg;}
@@ -559,9 +651,9 @@ function renumberRows(){
   row.querySelector('.rowUp').disabled=i===0;
   row.querySelector('.rowDown').disabled=i===rows.length-1;
   row.querySelector('.rowRemove').disabled=rows.length<=1;});}
-function addRow(lt,lc,rt,rc,mode,ft,fc,bg){
+function addRow(lt,lc,rt,rc,mode,ft,fc,bg,divider){
  document.getElementById('rows')
-  .appendChild(makeRow(lt,lc,rt,rc,mode,ft,fc,bg));
+  .appendChild(makeRow(lt,lc,rt,rc,mode,ft,fc,bg,divider));
  renumberRows();gridPreview();}
 function removeRow(btn){
  if(document.querySelectorAll('.layout-row').length<=1)return;
@@ -592,6 +684,7 @@ function collectRows(){
   if(mode==='full')item.mode='full';
   if(row.querySelector('.rbgOn').checked)
    item.backgroundColor=row.querySelector('.rbg').value;
+  item.dividerBefore=row.querySelector('.rdivider').checked;
   out.push(item);});
  return out;}
 function setRows(rows){
@@ -604,7 +697,8 @@ function setRows(rows){
    r?r.mode:null,
    r&&r.full?r.full.type:null,
    r&&r.full?r.full.content:null,
-   r?r.backgroundColor:null));});
+   r?r.backgroundColor:null,
+   r?r.dividerBefore:null));});
  renumberRows();}
 function applyLayout(layout,title){
  if(!layout)return;
@@ -619,6 +713,12 @@ function applyLayout(layout,title){
    layout.footerColor;
  document.getElementById('dividers').checked=
   layout.dividers!==false;
+ document.getElementById('ctaDivider').checked=
+  layout.ctaDividerBefore!=null
+   ?!!layout.ctaDividerBefore:layout.dividers!==false;
+ document.getElementById('footerDivider').checked=
+  layout.footerDividerBefore!=null
+   ?!!layout.footerDividerBefore:layout.dividers!==false;
  document.getElementById('heroEnabled').checked=
   !!layout.heroEnabled;
  document.getElementById('heroImage').value=
@@ -634,12 +734,20 @@ function applyLayout(layout,title){
  document.getElementById('ctaText').value=
   layout.ctaText||'Book a call';
  document.getElementById('ctaLink').value=layout.ctaLink||'';
+ ctaColorValue=layout.ctaColor||'';
+ fillCtaPick();
+ if(layout.ctaTitle)
+  document.getElementById('ctaPick').value=layout.ctaTitle;
  document.getElementById('footerType').value=
   layout.footerType||'designed';
  document.getElementById('footerImage').value=
   layout.footerImage||'';
  setRich('footerText',layout.footerText||'');
  colourHex();}
+function disarmCreate(){
+ createArmed=false;clearTimeout(createArmTimer);
+ var b=document.getElementById('createBtn');
+ if(b)b.textContent='Create template from this layout';}
 function createFromLayout(){
  var title=val('newTitle').trim();
  if(!title){
@@ -647,6 +755,21 @@ function createFromLayout(){
    'Give the new template a title first — that title joins '+
    'the Send email dropdown for '+val('brand')+'.';
   return;}
+ var existing=(state&&state.templatesByBrand&&
+   state.templatesByBrand[val('brand')])||[];
+ if(existing.indexOf(title)>=0&&!createArmed){
+  createArmed=true;
+  document.getElementById('createBtn').textContent=
+   'Tap again to overwrite '+val('brand')+' — '+title;
+  document.getElementById('msg').textContent=
+   '“'+title+'” already exists for '+val('brand')+
+   '. Saving replaces that template with this layout. '+
+   'Tap the button again to overwrite it, or pick/type '+
+   'another name.';
+  clearTimeout(createArmTimer);
+  createArmTimer=setTimeout(disarmCreate,8000);
+  return;}
+ disarmCreate();
  var layout=collectLayout();
  layout.approved=document.getElementById('approvedCreate')
    .checked;
@@ -655,6 +778,9 @@ function createFromLayout(){
   secondaryColor:val('secondaryColor'),
   footerColor:val('footerColor'),
   dividers:document.getElementById('dividers').checked,
+  ctaDividerBefore:document.getElementById('ctaDivider').checked,
+  footerDividerBefore:
+   document.getElementById('footerDivider').checked,
   heroEnabled:document.getElementById('heroEnabled').checked,
   heroImage:val('heroImage'),
   titleEnabled:document.getElementById('titleEnabled').checked,
@@ -662,6 +788,8 @@ function createFromLayout(){
   rows:collectRows(),
   ctaEnabled:document.getElementById('ctaEnabled').checked,
   ctaText:val('ctaText'),ctaLink:val('ctaLink'),
+  ctaTitle:val('ctaPick')||undefined,
+  ctaColor:ctaColorValue||undefined,
   footerType:val('footerType'),footerImage:val('footerImage'),
   footerText:getRich('footerText')}; }
  document.getElementById('msg').textContent=
@@ -969,17 +1097,17 @@ function gridHalf(half,side){
   ? 'padding:24px 0 24px 12px;'
   : 'padding:24px 12px 24px 0;';
  var width=full?'100%':'50%';
- if(half.type==='image'){
+ if(half.type==='image'&&isImageSourceClient(half.content)){
   return '<td class="mscrm-stack" width="'+width+'" valign="top" style="'+gutter+
    'max-width:'+width+';">'+
-   (half.content
-    ? '<img src="'+esc(half.content)+'" alt="" '+
-      'style="display:block;width:100%;max-width:100%;'+
-      'height:auto;">'
-    : '<div style="background:#eee;padding:36px 0;'+
-      'text-align:center;color:#5f5a52;">'+
-      (full?'Full-width image':'Image half')+'</div>')+
-   '</td>';}
+   '<img src="'+esc(half.content)+'" alt="" '+
+   'style="display:block;width:100%;max-width:100%;'+
+   'height:auto;"></td>';}
+ if(half.type==='image'&&!String(half.content||'').trim()){
+  // Exactly as sent: an empty image half is blank, no
+  // placeholder box and no broken image.
+  return '<td class="mscrm-stack" width="'+width+'" valign="top" style="'+gutter+
+   'max-width:'+width+';"></td>';}
  return '<td class="mscrm-stack" width="'+width+'" valign="top" style="'+gutter+
   'max-width:'+width+';font-family:Arial,Helvetica,sans-serif;'+
   'font-size:15px;line-height:1.6;'+
@@ -990,10 +1118,10 @@ function gridPreview(){
  if(view!=='create')return;
  colourHex();updateWhich();
  var brand=esc(val('brandColor'));
- var divider=document.getElementById('dividers').checked
-  ? '<tr><td style="padding:0 36px;"><hr style="border:0;'+
-    'border-top:3px solid '+brand+';margin:0;"></td></tr>'
-  : '';
+ var dividerHtml='<tr><td style="padding:0 36px;">'+
+  '<hr style="border:0;border-top:3px solid '+brand+
+  ';margin:0;"></td></tr>';
+ var dividerFor=function(on){return on?dividerHtml:'';};
  var rows='';
  if(document.getElementById('heroEnabled').checked){
   rows+='<tr><td style="padding:0;">'+
@@ -1015,7 +1143,7 @@ function gridPreview(){
    var bg=r.backgroundColor&&
     /^#[0-9a-fA-F]{6}$/.test(r.backgroundColor)
     ?r.backgroundColor:'';
-   rows+=divider+'<tr><td'+(bg?' bgcolor="'+bg+'"':'')+
+   rows+=dividerFor(r.dividerBefore)+'<tr><td'+(bg?' bgcolor="'+bg+'"':'')+
     ' style="padding:0 36px;'+
     (bg?'background-color:'+bg+';':'')+'">'+
     '<table role="presentation" width="100%" cellpadding="0" '+
@@ -1024,27 +1152,32 @@ function gridPreview(){
      :gridHalf(r.left,'left')+gridHalf(r.right,'right'))+
     '</tr></table></td></tr>';});
  if(document.getElementById('ctaEnabled').checked){
-  rows+=divider+'<tr><td align="center" '+
+  rows+=dividerFor(
+   document.getElementById('ctaDivider').checked)+
+   '<tr><td align="center" '+
    'style="padding:24px 36px;"><span style="background-color:'+
    brand+';color:#ffffff;padding:12px 28px;border-radius:6px;'+
    'font-family:Arial,Helvetica,sans-serif;font-size:15px;'+
    'display:inline-block;">'+
    esc(val('ctaText')||'Book a call')+'</span></td></tr>';}
- rows+=divider;
+ rows+=dividerFor(
+  document.getElementById('footerDivider').checked);
  if(val('footerType')==='designed'){
   rows+='<tr><td style="padding:24px 36px;background-color:'+
    esc(val('footerColor'))+';font-family:Arial,Helvetica,'+
    'sans-serif;font-size:14px;">Your designed footer for '+
    esc(val('brand'))+' goes here.</td></tr>';
  }else if(val('footerType')==='image'){
-  rows+='<tr><td style="padding:0;background-color:'+
-   esc(val('footerColor'))+';">'+
-   (val('footerImage')
-    ? '<img src="'+esc(val('footerImage'))+'" alt="" '+
-      'style="display:block;width:100%;">'
-    : '<div style="padding:36px 0;text-align:center;'+
-      'color:#5f5a52;">Footer signature image</div>')+
-   '</td></tr>';
+  if(isImageSourceClient(val('footerImage')))
+   rows+='<tr><td style="padding:0;background-color:'+
+    esc(val('footerColor'))+';"><img src="'+
+    esc(val('footerImage'))+'" alt="" '+
+    'style="display:block;width:100%;"></td></tr>';
+  else if(getRich('footerText'))
+   rows+='<tr><td style="padding:24px 36px;background-color:'+
+    esc(val('footerColor'))+';font-family:Arial,Helvetica,'+
+    'sans-serif;font-size:14px;line-height:1.6;">'+
+    richPreview(getRich('footerText'))+'</td></tr>';
  }else{
   rows+='<tr><td style="padding:24px 36px;background-color:'+
    esc(val('footerColor'))+';font-family:Arial,Helvetica,'+
@@ -1107,6 +1240,19 @@ document.getElementById('footerText')
  .addEventListener('input',gridPreview);
 document.getElementById('sendCta')
  .addEventListener('change',queueSendPreview);
+document.getElementById('ctaPick')
+ .addEventListener('change',pickCta);
+document.getElementById('titlePick')
+ .addEventListener('change',function(){
+  if(!val('titlePick'))return;
+  document.getElementById('newTitle').value=val('titlePick');
+  disarmCreate();updateWhich();gridPreview();
+  document.getElementById('msg').textContent=
+   '“'+val('titlePick')+'” picked — creating from this '+
+   'layout overwrites that template (confirmation asked '+
+   'before anything is replaced).';});
+document.getElementById('newTitle')
+ .addEventListener('input',disarmCreate);
 if(MODE==='send'){
  // Send mode (Luke, Dec 25): same wide designer editor,
  // preview-only on open — no editable fields visible.

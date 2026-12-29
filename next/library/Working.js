@@ -832,6 +832,8 @@ function _emailListsFromGrid_(grid) {
   var templatesByBrand = {};
   /** @type {Object.<string, string[]>} */
   var ctasByBrand = {};
+  /** @type {Object.<string, CallToAction[]>} */
+  var ctaDetailsByBrand = {};
   /** @type {Object.<string, string>} */
   var links = {};
   /** @type {Object.<string, string[]>} */
@@ -846,6 +848,7 @@ function _emailListsFromGrid_(grid) {
     templatesByBrand[brand] = TEMPLATE_KEYS.slice();
     approvedByBrand[brand] = [];
     ctasByBrand[brand] = [];
+    ctaDetailsByBrand[brand] = [];
     templatesByBrand[brand].forEach(function (t) {
       if (allTitles.indexOf(t) < 0) allTitles.push(t);
       links[brand + '|' + t] = '';
@@ -880,6 +883,10 @@ function _emailListsFromGrid_(grid) {
     if (ctaBrand && ctaTitle &&
         ctasByBrand[ctaBrand].indexOf(ctaTitle) < 0) {
       ctasByBrand[ctaBrand].push(ctaTitle);
+      ctaDetailsByBrand[ctaBrand].push({
+        title: ctaTitle, text: _norm_(r[38]),
+        link: _norm_(r[39]),
+        color: _validHexColor_(r[40], '#4a5568') });
     }
   });
   return {
@@ -891,7 +898,8 @@ function _emailListsFromGrid_(grid) {
     approvedByBrand: approvedByBrand,
     approvedKeys: approvedKeys,
     templateApproved: templateApproved,
-    ctasByBrand: ctasByBrand
+    ctasByBrand: ctasByBrand,
+    ctaDetailsByBrand: ctaDetailsByBrand
   };
 }
 
@@ -958,8 +966,15 @@ function _seedMissingDefaultCtas_(ss, lists) {
         _brandProfileFromSettings_(settings, brand, '', [])
           .primaryColor];
     }));
-  missing.forEach(function (brand) {
+  missing.forEach(function (brand, i) {
     lists.ctasByBrand[brand] = ['Book a call'];
+    if (lists.ctaDetailsByBrand) {
+      lists.ctaDetailsByBrand[brand] = [{
+        title: 'Book a call', text: 'Book a call',
+        link: '[BOOKING_LINK]',
+        color: _brandProfileFromSettings_(settings, brand,
+          '', []).primaryColor }];
+    }
   });
   return lists.ctasByBrand;
 }
@@ -1011,7 +1026,8 @@ function getQueue(spreadsheetId) {
     lists: queueLists,
     templateKeys: lists.approvedKeys.slice(),
     templatesByBrand: lists.approvedByBrand,
-    ctasByBrand: lists.ctasByBrand
+    ctasByBrand: lists.ctasByBrand,
+    ctaDetailsByBrand: lists.ctaDetailsByBrand
   };
 }
 
@@ -1409,6 +1425,56 @@ function _richTextHtml_(content) {
 }
 
 /**
+ * @function _isImageSource_
+ * @description True when a half's content really is an image source — an http(s)/data/cid URL, a Drive link or bare Drive file ID, or a placeholder token — and false for prose. A half set to Image but holding text (Luke, Dec 29: General Info preview showed a blank right half, the words trapped in a broken img src) renders as text instead, in preview and send alike.
+ * @param {string|undefined} content  half content
+ * @returns {boolean} content is an image source
+ */
+function _isImageSource_(content) {
+  var v = _norm_(content);
+  return /^(https?:\/\/|\/\/|data:image\/|cid:)/i.test(v) ||
+    /^\[[A-Z_]+\]$/.test(v) ||
+    /^[\w-]{25,}$/.test(v);
+}
+/**
+ * @function _cleanEmptyEmailBits_
+ * @description Final preview/send cleanup so an email never carries a dead button or broken image (Luke, Dec 29): an anchor with an empty href takes the booking link, else the brand link, else becomes plain text (a button-styled one becomes a plain span, visibly not a link); an img with an empty src is removed; an img whose src is prose (a text half saved as image) becomes that text. Runs in prepareEmail, so preview and sent email match exactly, including templates saved before this fix.
+ * @param {string} html  filled email HTML
+ * @param {PlaceholderValues} values  placeholder values (booking/brand links)
+ * @returns {string} cleaned HTML
+ */
+function _cleanEmptyEmailBits_(html, values) {
+  values = values || {};
+  var fallback = _norm_(values.BOOKING_LINK) ||
+    _norm_(values.BRAND_LINK);
+  var out = String(html || '').replace(
+    /<img\b[^>]*?\bsrc="([^"]*)"[^>]*>/gi,
+    function (tag, src) {
+      var v = _norm_(src);
+      if (!v) return '';
+      if (_isImageSource_(v)) return tag;
+      return '<div style="font-family:Arial,Helvetica,' +
+        'sans-serif;color:#1c1b1f;font-size:15px;' +
+        'line-height:1.6;">' + _richTextHtml_(v) + '</div>';
+    });
+  out = out.replace(
+    /<a\b([^>]*?)\bhref="([^"]*)"([^>]*)>([\s\S]*?)<\/a>/gi,
+    function (tag, before, href, after, inner) {
+      if (_norm_(href)) return tag;
+      if (fallback) {
+        return '<a' + before + 'href="' +
+          _escapeHtml_(fallback) + '"' + after + '>' +
+          inner + '</a>';
+      }
+      var attrs = before + after;
+      if (/background-color/i.test(attrs)) {
+        return '<span' + attrs + '>' + inner + '</span>';
+      }
+      return inner;
+    });
+  return out;
+}
+/**
  * @function _layoutHalf_
  * @description One half of a two-half section (Luke, Dec 24): the image fills its half and the text fills the other, both bound to that half — text never wider than the image half — inside the section's standard 36px edge margin (the same inset the title, call to action and footer use, so it reads as standard formatting on any device), with a 24px gutter between the halves. Table-cell layout only, email-client safe. Each half carries class mscrm-stack so narrow screens stack image full-width over text full-width (Luke, Dec 28); desktop and Outlook keep two columns.
  * @param {TemplateHalf} [half]  { type: 'text'|'image', content }; absent renders an empty text block
@@ -1422,7 +1488,8 @@ function _layoutHalf_(half, side) {
     : side === 'right' ? 'padding:24px 0 24px 12px;'
     : 'padding:24px 12px 24px 0;';
   var width = full ? '100%' : '50%';
-  if (half.type === 'image') {
+  if (half.type === 'image' &&
+      _isImageSource_(half.content)) {
     return '<td class="mscrm-stack" width="' + width +
       '" valign="top" style="' + gutter + 'max-width:' +
       width + ';">' +
@@ -1431,6 +1498,13 @@ function _layoutHalf_(half, side) {
       '" style="display:block;width:100%;' +
       'max-width:100%;height:auto;">' +
       '</td>';
+  }
+  // Image half with no image, or holding prose: empty cell /
+  // the prose as text — never a broken img (Luke, Dec 29).
+  if (half.type === 'image' && !_norm_(half.content)) {
+    return '<td class="mscrm-stack" width="' + width +
+      '" valign="top" style="' + gutter + 'max-width:' +
+      width + ';"></td>';
   }
   return '<td class="mscrm-stack" width="' + width +
     '" valign="top" style="' + gutter + 'max-width:' + width +
@@ -1552,11 +1626,18 @@ function buildTemplateHtml(brand, title, layout) {
   var brandColor = _norm_(layout.brandColor) || '#4a5568';
   var footerColor = _norm_(layout.footerColor) ||
     _norm_(layout.secondaryColor) || '#f3f0ea';
-  var divider = layout.dividers
-    ? '<tr><td style="padding:0 36px;"><hr style="border:0;' +
-      'border-top:3px solid ' + _escapeHtml_(brandColor) +
-      ';margin:0;"></td></tr>'
-    : '';
+  var dividerHtml = '<tr><td style="padding:0 36px;">' +
+    '<hr style="border:0;border-top:3px solid ' +
+    _escapeHtml_(brandColor) + ';margin:0;"></td></tr>';
+  // Per-break toggles (Luke, Dec 29): each section break
+  // carries its own on/off; absent follows the layout-wide
+  // dividers default, so saved templates render unchanged.
+  /** @param {boolean} [explicit] @returns {string} */
+  var dividerFor = function (explicit) {
+    var on = explicit != null ? !!explicit
+      : layout.dividers !== false;
+    return on ? dividerHtml : '';
+  };
   var rows = [];
   if (layout.heroEnabled) {
     rows.push('<tr><td style="padding:0;"><img src="' +
@@ -1576,7 +1657,7 @@ function buildTemplateHtml(brand, title, layout) {
       '</h1></td></tr>');
   }
   _layoutRows_(layout).forEach(function (sec) {
-    rows.push(divider);
+    rows.push(dividerFor(sec.dividerBefore));
     // Standard 36px edge margin around the two halves, matching
     // title/CTA/footer inset; halves share the inset width.
     var rowBg = /^#[0-9a-fA-F]{6}$/.test(
@@ -1596,28 +1677,44 @@ function buildTemplateHtml(brand, title, layout) {
       '</tr></table></td></tr>');
   });
   if (layout.ctaEnabled) {
-    rows.push(divider);
+    rows.push(dividerFor(layout.ctaDividerBefore));
     rows.push('<tr><td align="center" style="padding:24px 36px;">' +
       '<a href="' +
       _escapeHtml_(_norm_(layout.ctaLink) || '[BOOKING_LINK]') +
-      '" style="background-color:' + _escapeHtml_(brandColor) +
+      '" style="background-color:' +
+      _escapeHtml_(_validHexColor_(
+        /** @type {CellValue} */ (layout.ctaColor),
+        brandColor)) +
       ';color:#ffffff;padding:12px 28px;text-decoration:none;' +
       'border-radius:6px;font-family:Arial,Helvetica,sans-serif;' +
       'font-size:15px;display:inline-block;">' +
       _escapeHtml_(_norm_(layout.ctaText) || 'Book a call') +
       '</a></td></tr>');
   }
-  rows.push(divider);
+  rows.push(dividerFor(layout.footerDividerBefore));
   if (layout.footerType === 'designed') {
     // Reference, not a copy: prepareEmail swaps in the current
     // designed footer, so one footer change updates all templates.
     rows.push('<!--MSCRM_FOOTER:' + _escapeHtml_(brand) + '-->');
-  } else if (layout.footerType === 'image') {
+  } else if (layout.footerType === 'image' &&
+      _isImageSource_(layout.footerImage)) {
     rows.push('<tr><td style="padding:0;background-color:' +
       _escapeHtml_(footerColor) + ';"><img src="' +
       _escapeHtml_(_norm_(layout.footerImage)) +
       '" alt="" width="640" style="display:block;width:100%;">' +
       '</td></tr>');
+  } else if (layout.footerType === 'image') {
+    // No footer image chosen: omit it entirely rather than
+    // sending an empty img (Luke, Dec 29). Footer text, when
+    // present, still shows.
+    if (_norm_(layout.footerText)) {
+      rows.push('<tr><td style="padding:24px 36px;' +
+        'background-color:' + _escapeHtml_(footerColor) +
+        ';font-family:Arial,Helvetica,sans-serif;' +
+        'color:#1c1b1f;font-size:14px;line-height:1.6;">' +
+        _richTextHtml_(_norm_(layout.footerText)) +
+        '</td></tr>');
+    }
   } else {
     rows.push('<tr><td style="padding:24px 36px;background-color:' +
       _escapeHtml_(footerColor) + ';font-family:Arial,Helvetica,' +
@@ -2133,6 +2230,12 @@ function _ctaHtml_(cta, values) {
   var color = /^#[0-9a-fA-F]{6}$/.test(_norm_(cta.color))
     ? _norm_(cta.color) : '#4a5568';
   var link = _fillPlaceholders_(_norm_(cta.link), values);
+  if (!_norm_(link)) {
+    link = _norm_(values.BOOKING_LINK) ||
+      _norm_(values.BRAND_LINK);
+  }
+  // No link anywhere: no dead button (Luke, Dec 29).
+  if (!_norm_(link)) return '';
   return '<tr><td align="center" style="padding:24px 36px;">' +
     '<a href="' + _escapeHtml_(link) +
     '" style="background-color:' + color +
@@ -2569,9 +2672,14 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
     }
   }
   finalHtml = finalHtml.replace('<!--MSCRM_CTA_HERE-->', '');
+  finalHtml = _cleanEmptyEmailBits_(finalHtml, values);
+  var fromProfile = _brandProfileFromSettings_(settings,
+    brand, '', []);
   return {
     to: /** @type {string} */ (lead['Email'] || ''),
     from: values.SENDER_EMAIL,
+    fromName: _norm_(fromProfile.fromName) ||
+      settings['USER_FULLNAME'] || '',
     // Editor-passed subject fills placeholders exactly like
     // the stored subject (Luke, Dec 28: [SALON_NAME] went
     // out literally when the editor subject bypassed the
@@ -2792,6 +2900,8 @@ function getTemplateDesignerState(spreadsheetId) {
     brand: lists.brands[0] || '',
     templatesByBrand: lists.templatesByBrand,
     templateKeys: lists.templateKeys,
+    ctasByBrand: lists.ctasByBrand,
+    ctaDetailsByBrand: lists.ctaDetailsByBrand,
     selectedKey: lists.templateKeys.indexOf('Introduction') >= 0
       ? 'Introduction' : (lists.templateKeys[0] || '')
   };
@@ -2821,6 +2931,7 @@ function getEmailDialogueState(spreadsheetId) {
     templateKeys: lists.approvedKeys.slice(),
     templatesByBrand: lists.approvedByBrand,
     ctasByBrand: lists.ctasByBrand,
+    ctaDetailsByBrand: lists.ctaDetailsByBrand,
     lead: items.length ? items[0] : null,
     selectedKey: lists.approvedKeys.indexOf(selectedKey) >= 0
       ? selectedKey : (lists.approvedKeys[0] || ''),
@@ -2853,6 +2964,7 @@ function getSendEditorState(spreadsheetId) {
     templatesByBrand: base.templatesByBrand,
     templateKeys: base.templateKeys,
     ctasByBrand: base.ctasByBrand,
+    ctaDetailsByBrand: base.ctaDetailsByBrand,
     lead: lead,
     selectedKey: selectedKey,
     subject: edit ? edit.subject : '',
@@ -2973,7 +3085,8 @@ function sendEmail(spreadsheetId, brand, key, lead, sendToken, opts) {
   var inlined = _inlineDriveImages_(draft.htmlBody);
   /** @type {GoogleAppsScript.Gmail.GmailAdvancedOptions} */
   var options = { htmlBody: inlined.html,
-                  name: getSetting(spreadsheetId, 'USER_FULLNAME') };
+                  name: draft.fromName ||
+                    getSetting(spreadsheetId, 'USER_FULLNAME') };
   if (Object.keys(inlined.inlineImages).length) {
     options.inlineImages = inlined.inlineImages;
   }
@@ -2985,7 +3098,7 @@ function sendEmail(spreadsheetId, brand, key, lead, sendToken, opts) {
     draft.textBody, options);
   if (sendToken) props.setProperty(tokenKey, new Date().toISOString());
   return { ok: true, to: draft.to, from: options.from || draft.from,
-           subject: draft.subject };
+           fromName: options.name, subject: draft.subject };
 }
 /**
  * @function listAliases

@@ -297,6 +297,12 @@ Deployment and live-testing remain Luke's gate.
   actions auto-saves Settings (refusal stays, plain reason),
   designer Back to Settings reopens saved state; Close with
   unsaved changes is two-tap.
+- v80 (Dec 29): preview = send for content rows (image/text
+  mismatch coerced to text; empty image/footer omitted; dead
+  CTA href repaired to booking/brand link or plain); Section 4
+  pre-made CTA dropdown; pre-made template-name picker with
+  overwrite confirmation; divider line per section break;
+  brand-card From name as sender display name.
 
 
 v76 (Dec 28): WYSIWYG toolbar pinned sticky at top of template/send editor; pasted headings h1-h6 render as styled divs (size/weight/alignment/line-height/letter-spacing/text-transform/margin preserved) so preview matches editor and send.

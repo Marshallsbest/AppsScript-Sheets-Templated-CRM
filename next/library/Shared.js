@@ -567,6 +567,7 @@ function _brandProfileFromSettings_(settings, brand, feederUrl,
       settings[prefix + 'SECONDARY_COLOR'], '#f3f0ea'),
     link: settings[prefix + 'LINK'] || '',
     affiliateLink: settings[prefix + 'AFFILIATE_LINK'] || '',
+    fromName: settings[prefix + 'FROM_NAME'] || '',
     feederUrl: feederUrl || '',
     connected: !!_norm_(feederUrl),
     ctas: ctas || []
@@ -841,6 +842,7 @@ function _propagateBrandProfile_(profile, feederUrl) {
     values[prefix + 'SECONDARY_COLOR'] = profile.secondaryColor;
     values[prefix + 'LINK'] = profile.link;
     values[prefix + 'AFFILIATE_LINK'] = profile.affiliateLink;
+    values[prefix + 'FROM_NAME'] = profile.fromName || '';
     _setSettingsBatch_(feeder, values);
     return '';
   } catch (e) {
@@ -974,6 +976,7 @@ function saveSettingsDialogue(spreadsheetId, payload) {
       secondaryColor: _validHexColor_(b.secondaryColor, ''),
       link: _norm_(b.link),
       affiliateLink: _norm_(b.affiliateLink),
+      fromName: _norm_(b.fromName),
       feederUrl: '', connected: false, ctas: []
     };
   });
@@ -1070,6 +1073,7 @@ function saveSettingsDialogue(spreadsheetId, payload) {
     values[prefix + 'SECONDARY_COLOR'] = c.secondaryColor;
     values[prefix + 'LINK'] = c.link;
     values[prefix + 'AFFILIATE_LINK'] = c.affiliateLink;
+    values[prefix + 'FROM_NAME'] = c.fromName;
   });
   _setSettingsBatch_(ss, values);
   _syncBrandListColumn_(sh);
