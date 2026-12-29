@@ -1673,3 +1673,43 @@ test('v78 toolbar truly pinned: sticky wrap, hint outside', () => {
       dir + ' hint outside sticky wrap, only bar pins');
   }
 });
+
+test('v78 typed hex accepted on brand colour fields', () => {
+  for (const dir of ['next/template', 'next/feeder-brand-1']) {
+    const d = fs.readFileSync(
+      path.join(ROOT, dir, 'TemplateDesigner.html'), 'utf8');
+    for (const id of ['brandColor', 'secondaryColor',
+      'footerColor']) {
+      assert.ok(d.includes('id="' + id + 'HexIn"'), dir + id);
+      assert.ok(d.includes("hexTyped(this,'" + id + "')"),
+        dir + id + ' typed hex wired');
+    }
+    assert.ok(d.includes('function normalizeHex(v)'), dir);
+    assert.ok(d.includes('{3}|[0-9a-fA-F]{6}'),
+      dir + ' 3/6-digit hex, # optional');
+    assert.ok(d.includes('That was not a hex colour'),
+      dir + ' invalid typed hex reverts with plain message');
+    const s = fs.readFileSync(
+      path.join(ROOT, dir, 'SettingsDialogue.html'), 'utf8');
+    assert.ok(s.includes("id+'HexIn'"),
+      dir + ' brand card hex boxes');
+    for (const id of ['a_bg', 'a_card', 'a_border']) {
+      assert.ok(s.includes('id="' + id + 'HexIn"'), dir + id);
+    }
+    assert.ok(s.includes('function hexTyped(input,colorId,commit)'),
+      dir + ' settings typed hex wired');
+  }
+  // normalizeHex behaviour, extracted from the designer.
+  const html = fs.readFileSync(path.join(ROOT,
+    'next/template/TemplateDesigner.html'), 'utf8');
+  const fn = html.slice(html.indexOf('function normalizeHex(v)'),
+    html.indexOf('function hexTyped'));
+  const normalizeHex = new Function(fn + ';return normalizeHex;')();
+  assert.equal(normalizeHex('#D45D00'), '#d45d00');
+  assert.equal(normalizeHex('d45d00'), '#d45d00');
+  assert.equal(normalizeHex('#abc'), '#aabbcc');
+  assert.equal(normalizeHex(' abc '), '#aabbcc');
+  assert.equal(normalizeHex('red'), null);
+  assert.equal(normalizeHex('#12345'), null);
+  assert.equal(normalizeHex(''), null);
+});

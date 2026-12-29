@@ -28,6 +28,7 @@ td,th{border:1px solid var(--mscrm-border);padding:6px 8px;text-align:left;verti
 fieldset{border:0;margin:0;padding:0}fieldset:disabled{opacity:.6}
 .spin{display:inline-block;width:14px;height:14px;border:2.5px solid #e8ddcf;border-top-color:#4a5568;border-radius:50%;vertical-align:-3px;margin-right:8px;animation:sp .8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
+.hexIn{margin-top:6px;font-family:monospace}
 </style></head><body>
 <h2>Settings</h2>
 <div id="loadMsg">Loading your settings…</div>
@@ -80,13 +81,13 @@ and every interface dialogue and card. Pick one and watch this
 page re-skin as you choose.</p>
 <div class="row">
 <div><label>Background colour</label>
-<input type="color" id="a_bg" oninput="colourPreview()">
+<input type="color" id="a_bg" oninput="colourPreview()"><input class="hexIn" id="a_bgHexIn" placeholder="Type hex, e.g. #d45d00" title="Type a hex colour with or without #" oninput="hexTyped(this,'a_bg')" onchange="hexTyped(this,'a_bg',true)">
 <span class="hint" id="a_bgHex"></span></div>
 <div><label>Card / field colour</label>
-<input type="color" id="a_card" oninput="colourPreview()">
+<input type="color" id="a_card" oninput="colourPreview()"><input class="hexIn" id="a_cardHexIn" placeholder="Type hex, e.g. #d45d00" title="Type a hex colour with or without #" oninput="hexTyped(this,'a_card')" onchange="hexTyped(this,'a_card',true)">
 <span class="hint" id="a_cardHex"></span></div>
 <div><label>Border colour</label>
-<input type="color" id="a_border" oninput="colourPreview()">
+<input type="color" id="a_border" oninput="colourPreview()"><input class="hexIn" id="a_borderHexIn" placeholder="Type hex, e.g. #d45d00" title="Type a hex colour with or without #" oninput="hexTyped(this,'a_border')" onchange="hexTyped(this,'a_border',true)">
 <span class="hint" id="a_borderHex"></span></div></div>
 <label>Menu name</label><input id="a_menu"></div>
 
@@ -159,9 +160,36 @@ function colourLine(id,label,value){
  return '<div><label>'+label+'</label>'+
  '<input type="color" id="'+id+'" value="'+esc(value)+'" '+
  'oninput="brandColourPreview(this)">'+
+ '<input class="hexIn" id="'+id+'HexIn" value="'+esc(value)+'" '+
+ 'placeholder="Type hex, e.g. #d45d00" '+
+ 'title="Type a hex colour with or without #" '+
+ 'oninput="hexTyped(this,\''+id+'\')" '+
+ 'onchange="hexTyped(this,\''+id+'\',true)">'+
  '<span class="hint"><span class="swatch" style="background:'+
  esc(value)+'"></span>Selected: <b>'+esc(value)+'</b></span></div>';}
+function normalizeHex(v){
+ var m=String(v||'').trim().match(/^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/);
+ if(!m)return null;
+ var h=m[1].toLowerCase();
+ if(h.length===3)h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+ return '#'+h;}
+function hexTyped(input,colorId,commit){
+ var hex=normalizeHex(input.value);
+ var color=$(colorId);
+ if(!hex){
+  if(commit&&color){input.value=color.value;
+   $('msg').textContent=
+    'That was not a hex colour (try #d45d00 or d45d00) — kept '+
+    color.value+'.';}
+  return;}
+ if(!color)return;
+ color.value=hex;input.value=hex;
+ color.dispatchEvent(new Event('input',{bubbles:true}));
+ color.dispatchEvent(new Event('change',{bubbles:true}));}
 function brandColourPreview(input){
+ var hexIn=$(input.id+'HexIn');
+ if(hexIn&&document.activeElement!==hexIn)
+  hexIn.value=input.value;
  var hint=input.parentNode.querySelector('.hint');
  hint.innerHTML='<span class="swatch" style="background:'+
   input.value+'"></span>Selected: <b>'+input.value+'</b>';}
@@ -305,6 +333,10 @@ function collectBrands(){
    affiliateLink:$('b_affiliate'+i).value.trim(),
    feederUrl:b.feederUrl,connected:b.connected,ctas:b.ctas};});}
 function colourPreview(){
+ ['a_bg','a_card','a_border'].forEach(function(id){
+  var hexIn=$(id+'HexIn');
+  if(hexIn&&document.activeElement!==hexIn)
+   hexIn.value=$(id).value;});
  var root=document.documentElement.style;
  root.setProperty('--mscrm-bg',$('a_bg').value);
  root.setProperty('--mscrm-card',$('a_card').value);

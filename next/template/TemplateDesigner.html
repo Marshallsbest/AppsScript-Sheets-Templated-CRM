@@ -23,6 +23,7 @@ button:disabled{opacity:.45;cursor:default}
 .step{color:#4a5568;font-weight:700}
 .rich{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid var(--mscrm-border,#c9c4bb);border-radius:8px;font-size:14px;font-family:inherit;line-height:1.55;min-height:64px;background:#fff}
 .rich:focus{outline:2px solid #4a5568}
+.hexIn{margin-top:6px;font-family:monospace}
 .layout-row{border-radius:10px;padding:2px 10px 10px;margin-bottom:8px}
 #richBarWrap{position:sticky;top:0;z-index:60;background:var(--mscrm-card,#fff);padding:6px 0}
 #richBar{box-shadow:0 4px 14px rgba(0,0,0,.14)}
@@ -138,13 +139,13 @@ follows the grid while you build.</p>
 
 <div class="row">
 <div><label>Brand primary colour (dividers + button)</label>
-<input type="color" id="brandColor" value="#4a5568">
+<input type="color" id="brandColor" value="#4a5568"><input class="hexIn" id="brandColorHexIn" placeholder="Type hex, e.g. #d45d00" title="Type a hex colour with or without #" oninput="hexTyped(this,'brandColor')" onchange="hexTyped(this,'brandColor',true)">
 <span class="hint" id="brandColorHex"></span></div>
 <div><label>Brand secondary colour</label>
-<input type="color" id="secondaryColor" value="#f3f0ea">
+<input type="color" id="secondaryColor" value="#f3f0ea"><input class="hexIn" id="secondaryColorHexIn" placeholder="Type hex, e.g. #d45d00" title="Type a hex colour with or without #" oninput="hexTyped(this,'secondaryColor')" onchange="hexTyped(this,'secondaryColor',true)">
 <span class="hint" id="secondaryColorHex"></span></div>
 <div><label>Footer background colour</label>
-<input type="color" id="footerColor" value="#f3f0ea">
+<input type="color" id="footerColor" value="#f3f0ea"><input class="hexIn" id="footerColorHexIn" placeholder="Type hex, e.g. #d45d00" title="Type a hex colour with or without #" oninput="hexTyped(this,'footerColor')" onchange="hexTyped(this,'footerColor',true)">
 <span class="hint" id="footerColorHex"></span></div>
 </div>
 <label><input type="checkbox" id="dividers" checked
@@ -931,6 +932,25 @@ function sendNow(saveFirst){
   }).apiSaveTemplateEdits(val('brand'),val('key'),
    val('sendSubject'),sendBaselineText,sendLead||{},true);
  }}
+function normalizeHex(v){
+ var m=String(v||'').trim().match(/^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/);
+ if(!m)return null;
+ var h=m[1].toLowerCase();
+ if(h.length===3)h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+ return '#'+h;}
+function hexTyped(input,colorId,commit){
+ var hex=normalizeHex(input.value);
+ if(!hex){
+  if(commit){input.value=val(colorId);
+   document.getElementById('msg').textContent=
+    'That was not a hex colour (try #d45d00 or d45d00) — kept '+
+    val(colorId)+'.';}
+  return;}
+ var color=document.getElementById(colorId);
+ color.value=hex;input.value=hex;
+ color.dispatchEvent(new Event('input',{bubbles:true}));
+ color.dispatchEvent(new Event('change',{bubbles:true}));
+ colourHex();}
 function colourHex(){
  document.getElementById('brandColorHex').textContent=
   'Selected: '+val('brandColor')+
@@ -938,7 +958,11 @@ function colourHex(){
  document.getElementById('secondaryColorHex').textContent=
   'Selected: '+val('secondaryColor')+' — footer background default.';
  document.getElementById('footerColorHex').textContent=
-  'Selected: '+val('footerColor')+' — see preview.';}
+  'Selected: '+val('footerColor')+' — see preview.';
+ ['brandColor','secondaryColor','footerColor'].forEach(
+  function(id){var hexIn=document.getElementById(id+'HexIn');
+   if(hexIn&&document.activeElement!==hexIn)
+    hexIn.value=val(id);});}
 function gridHalf(half,side){
  var full=side==='full';
  var gutter=full?'padding:24px 0;':side==='right'
