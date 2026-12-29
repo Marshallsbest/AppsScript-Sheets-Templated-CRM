@@ -289,7 +289,8 @@ Deployment and live-testing remain Luke's gate.
   item + Getting Started.
 - New Status retired (not seeded/offered; data untouched).
 - Content rows may carry a background colour (whole row,
-  Outlook bgcolor + inline; absent = unchanged).
+  Outlook bgcolor + inline; absent = unchanged). It shows
+  in preview/send only; the editor card is not tinted (v79).
 - Email halves stack full-width under 620px; desktop/Outlook
   unchanged.
 - Settings jump-outs save first (v73): brand-card Call to

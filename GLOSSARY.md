@@ -565,8 +565,9 @@ project. See `docs/adr/0002-never-pin-library-development-mode.md`.
   (each half text or image) or Full width (one text-or-image
   block across the email; Luke, Dec 28). A row may carry an
   optional Background colour across the whole row edge to
-  edge (picker confirming in place; No background clears it;
-  absent in saved layouts = no background, unchanged).
+  edge in preview/send only, editor card untinted (picker
+  confirming in place; No background clears it; absent in
+  saved layouts = no background, unchanged).
 - **Email size guard**: 90KB warning / 102KB block on generated
   email HTML (Gmail clipping limit).
 

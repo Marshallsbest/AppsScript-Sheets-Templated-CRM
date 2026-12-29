@@ -85,7 +85,8 @@ page per brand in the settings list.
   open as two halves, unchanged; each row has an optional
   Background colour (picker confirming in place, No
   background to clear) across the whole row edge to edge
-  (Luke, Dec 28, v75);
+  in preview/send only — the editor card is not tinted
+  (Luke, Dec 28-29, v75/v79);
   Section 4
   optional centre CTA button; Section 5 footer signature
   image/text toggle on a selectable footer background colour;

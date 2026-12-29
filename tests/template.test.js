@@ -1713,3 +1713,18 @@ test('v78 typed hex accepted on brand colour fields', () => {
   assert.equal(normalizeHex('#12345'), null);
   assert.equal(normalizeHex(''), null);
 });
+
+test('v79 row background does not tint the editor card', () => {
+  for (const dir of ['next/template', 'next/feeder-brand-1']) {
+    const d = fs.readFileSync(
+      path.join(ROOT, dir, 'TemplateDesigner.html'), 'utf8');
+    const fn = d.slice(d.indexOf('function rowBgPreview(el)'),
+      d.indexOf('function renumberRows()'));
+    assert.ok(fn.includes("'Selected: '+c"),
+      dir + ' hex confirms in place');
+    assert.ok(!fn.includes('row.style.background'),
+      dir + ' editor card not tinted');
+    assert.ok(d.includes('background-color:'),
+      dir + ' preview still carries row colour');
+  }
+});
