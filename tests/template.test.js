@@ -1810,6 +1810,9 @@ test('v82 apiLogCallTime apiOpenEmailDialogue per-field toolbar, row spacing, si
   assert.match(designer, /function marginPick\(box\)/);
   assert.match(designer, /item\.spacingTop=getMargin\(row,'rmtop'\)/);
   assert.match(designer, /item\.spacingBottom=getMargin\(row,'rmbottom'\)/);
+  // v87: halves stay half — long image URL wraps, text keeps its half.
+  assert.match(designer, /\.row>div\{flex:1 1 0;min-width:0\}/);
+  assert.match(designer, /\.rich\{[^}]*overflow-wrap:anywhere/);
   const sidebar = fs.readFileSync(path.join(
     ROOT, 'next/template/MS_CRM_Sidebar.html'), 'utf8');
   assert.match(sidebar, /id="email"/);

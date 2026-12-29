@@ -320,3 +320,5 @@ v84 (Dec 29): no width margins in email templates (Luke, recreating the brand we
 v85 (Dec 29): editor loading fix — v82 row-spacing edit duplicated `function makeRow` in TemplateDesigner.html, a syntax error that killed the whole dialogue script so Send email/Templates never called for state and sat on loading with blank fields. Fixed in all bound copies; regression test parses every dialogue script in both bound trees.
 
 v86 (Dec 29): row margins top and bottom separately (Luke, watching the edit) — radio-style checkboxes None/Small/Medium/Large above each row (Space above row) and below each row (Space below row), no dropdown; preview = send; saved templates default Medium (old Normal 24px) unchanged, legacy single spacing still honoured.
+
+v87 (Dec 29): editor halves stay half — left/right row columns are equal flex with min-width 0 and rich fields wrap anywhere, so a long image URL no longer takes two-thirds and squeezes the text to one-third.

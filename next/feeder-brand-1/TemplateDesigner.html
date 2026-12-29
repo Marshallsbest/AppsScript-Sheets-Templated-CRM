@@ -7,7 +7,7 @@ h2{margin:0 0 8px;font-size:17px}p{margin:0 0 12px}
 .hint{font-weight:400;color:#5f5a52;font-size:12.5px}
 input,textarea,select{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid var(--mscrm-border,#c9c4bb);border-radius:8px;font-size:14px;font-family:inherit}
 textarea{line-height:1.55;resize:vertical}
-.row{display:flex;gap:12px}.row>div{flex:1}
+.row{display:flex;gap:12px}.row>div{flex:1 1 0;min-width:0}
 .btns{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
 button{border:0;border-radius:8px;padding:10px 20px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
 .primary{background:#4a5568;color:#fff}.ghost{background:var(--mscrm-card,#fff);border:1.5px solid var(--mscrm-border,#c9c4bb)}
@@ -21,7 +21,7 @@ button:disabled{opacity:.45;cursor:default}
 #previewWrap{margin-top:18px}
 #preview{border:1.5px solid var(--mscrm-border,#ddd6ca);border-radius:10px;padding:18px;background:#fff;overflow:auto}
 .step{color:#4a5568;font-weight:700}
-.rich{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid var(--mscrm-border,#c9c4bb);border-radius:8px;font-size:14px;font-family:inherit;line-height:1.55;min-height:64px;background:#fff}
+.rich{width:100%;box-sizing:border-box;overflow-wrap:anywhere;word-break:break-word;padding:10px 12px;border:1.5px solid var(--mscrm-border,#c9c4bb);border-radius:8px;font-size:14px;font-family:inherit;line-height:1.55;min-height:64px;background:#fff}
 .rich:focus{outline:2px solid #4a5568}
 .hexIn{margin-top:6px;font-family:monospace}
 .layout-row{border-radius:10px;padding:2px 10px 10px;margin-bottom:8px}
