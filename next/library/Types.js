@@ -485,7 +485,9 @@
  * @property {TemplateHalf} right right half
  * @property {string} [backgroundColor] row background colour hex (Luke, Dec 28); absent = no background, so saved layouts open unchanged
  * @property {boolean} [dividerBefore] brand-colour divider line above this row (Luke, Dec 29); absent follows the layout dividers default
- * @property {string} [spacing]  normal|small|tight|none row spacing
+ * @property {string} [spacing]  legacy single row spacing normal|small|tight|none; superseded by spacingTop/spacingBottom, still honoured for saved templates
+ * @property {string} [spacingTop]  none|small|medium|large top row margin (Luke, Dec 29); absent = medium/legacy
+ * @property {string} [spacingBottom]  none|small|medium|large bottom row margin; absent = medium/legacy
  */
 /**
  * Section layout grid choices for building a template

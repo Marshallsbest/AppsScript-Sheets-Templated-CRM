@@ -621,7 +621,34 @@ function attachToolbar(field){
   field.addEventListener(ev,function(){saveSel(field);});});}
 function attachAllToolbars(scope){
  (scope||document).querySelectorAll('.rich').forEach(attachToolbar);}
-function makeRow(lt,lc,rt,rc,mode,ft,fc,bg,divider,spacing){
+var marginSeq=0;
+function marginControl(cls,label){
+ var name=cls+(++marginSeq);
+ var opts=[['none','None'],['small','Small'],
+  ['medium','Medium'],['large','Large']];
+ return '<p class="hint" style="margin:6px 0 2px">'+label+' '+
+  opts.map(function(o){
+   return '<label style="display:inline;margin-right:10px">'+
+    '<input type="checkbox" class="'+cls+'" name="'+name+
+    '" value="'+o[0]+'" style="width:auto" '+
+    'onchange="marginPick(this)"> '+o[1]+'</label>';}).join('')+
+  '</p>';}
+function marginPick(box){
+ var row=box.closest('.layout-row');
+ row.querySelectorAll('input[name="'+box.name+'"]')
+  .forEach(function(b){b.checked=b===box;});
+ gridPreview();}
+function setMargin(row,cls,value,legacy){
+ var map={normal:'medium',tight:'small'};
+ var v=['none','small','medium','large'].indexOf(value)>=0
+  ?value:(map[legacy]||legacy);
+ if(['none','small','medium','large'].indexOf(v)<0)v='medium';
+ row.querySelectorAll('.'+cls).forEach(function(b){
+  b.checked=b.value===v;});}
+function getMargin(row,cls){
+ var b=row.querySelector('.'+cls+':checked');
+ return b?b.value:'medium';}
+function makeRow(lt,lc,rt,rc,mode,ft,fc,bg,divider,spacing,spacingTop,spacingBottom){
  var div=document.createElement('div');
  div.className='layout-row';
  div.innerHTML=
@@ -646,12 +673,8 @@ function makeRow(lt,lc,rt,rc,mode,ft,fc,bg,divider,spacing){
   '<label style="display:inline"><input type="checkbox" '+
   'class="rdivider" style="width:auto" checked '+
   'onchange="gridPreview()"> Divider line above</label> '+
-  '<label style="display:inline">Space around row '+
-  '<select class="rspacing" onchange="gridPreview()">'+
-  '<option value="normal">Normal</option>'+
-  '<option value="small">Small</option>'+
-  '<option value="tight">Tight</option>'+
-  '<option value="none">None</option></select></label></p>'+
+  '</p>'+
+  marginControl('rmtop','Space above row')+
   '<div class="fullBlock" style="display:none">'+
   '<label>Full-width block</label><select class="ft">'+
   '<option value="text">Text</option>'+
@@ -665,7 +688,8 @@ function makeRow(lt,lc,rt,rc,mode,ft,fc,bg,divider,spacing){
   '<div><label>Right half</label><select class="rt">'+
   '<option value="text">Text</option>'+
   '<option value="image">Image</option></select>'+
-  '<div class="rc rich" contenteditable="true"></div></div></div>';
+  '<div class="rc rich" contenteditable="true"></div></div></div>'+
+  marginControl('rmbottom','Space below row');
  lt=coerceHalfType(lt||'text',lc);
  rt=coerceHalfType(rt||'image',rc);
  div.querySelector('.lt').value=lt;
@@ -683,8 +707,8 @@ function makeRow(lt,lc,rt,rc,mode,ft,fc,bg,divider,spacing){
  if(bg&&/^#[0-9a-fA-F]{6}$/.test(bg)){
   div.querySelector('.rbgOn').checked=true;
   div.querySelector('.rbg').value=bg;}
- div.querySelector('.rspacing').value=
-  ['normal','small','tight','none'].indexOf(spacing)>=0?spacing:'normal';
+ setMargin(div,'rmtop',spacingTop,spacing);
+ setMargin(div,'rmbottom',spacingBottom,spacing);
  rowBgPreview(div.querySelector('.rbg'));
  applyRowMode(div);attachAllToolbars(div);
  return div;}
@@ -712,9 +736,9 @@ function renumberRows(){
   row.querySelector('.rowUp').disabled=i===0;
   row.querySelector('.rowDown').disabled=i===rows.length-1;
   row.querySelector('.rowRemove').disabled=rows.length<=1;});}
-function addRow(lt,lc,rt,rc,mode,ft,fc,bg,divider,spacing){
+function addRow(lt,lc,rt,rc,mode,ft,fc,bg,divider,spacing,spacingTop,spacingBottom){
  document.getElementById('rows')
-  .appendChild(makeRow(lt,lc,rt,rc,mode,ft,fc,bg,divider,spacing));
+  .appendChild(makeRow(lt,lc,rt,rc,mode,ft,fc,bg,divider,spacing,spacingTop,spacingBottom));
  renumberRows();gridPreview();}
 function removeRow(btn){
  if(document.querySelectorAll('.layout-row').length<=1)return;
@@ -746,7 +770,8 @@ function collectRows(){
   if(row.querySelector('.rbgOn').checked)
    item.backgroundColor=row.querySelector('.rbg').value;
   item.dividerBefore=row.querySelector('.rdivider').checked;
-  item.spacing=row.querySelector('.rspacing').value;
+  item.spacingTop=getMargin(row,'rmtop');
+  item.spacingBottom=getMargin(row,'rmbottom');
   out.push(item);});
  return out;}
 function setRows(rows){
@@ -760,7 +785,8 @@ function setRows(rows){
    r&&r.full?r.full.type:null,
    r&&r.full?r.full.content:null,
    r?r.backgroundColor:null,
-   r?r.dividerBefore:null,r?r.spacing:null));});
+   r?r.dividerBefore:null,r?r.spacing:null,
+   r?r.spacingTop:null,r?r.spacingBottom:null));});
  renumberRows();}
 function applyLayout(layout,title){
  if(!layout)return;
@@ -1203,14 +1229,15 @@ function colourHex(){
   function(id){var hexIn=document.getElementById(id+'HexIn');
    if(hexIn&&document.activeElement!==hexIn)
     hexIn.value=val(id);});}
-function gridHalf(half,side,spacing){
+function gridHalf(half,side,spacingTop,spacingBottom){
  var full=side==='full';
- var pad={normal:24,small:12,tight:4,none:0}[spacing];
- if(pad==null)pad=24;
- var imagePad='padding:'+pad+'px 0;';
- var textPad=full?'padding:'+pad+'px 20px;':side==='right'
-  ? 'padding:'+pad+'px 20px '+pad+'px 12px;'
-  : 'padding:'+pad+'px 12px '+pad+'px 20px;';
+ var map={none:0,small:12,medium:24,large:40,normal:24,tight:4};
+ var pad=map[spacingTop];if(pad==null)pad=24;
+ var padB=map[spacingBottom];if(padB==null)padB=pad;
+ var imagePad='padding:'+pad+'px 0 '+padB+'px;';
+ var textPad=full?'padding:'+pad+'px 20px '+padB+'px;':side==='right'
+  ? 'padding:'+pad+'px 20px '+padB+'px 12px;'
+  : 'padding:'+pad+'px 12px '+padB+'px 20px;';
  var width=full?'100%':'50%';
  if(half.type==='image'&&isImageSourceClient(half.content)){
   return '<td class="mscrm-stack" width="'+width+'" valign="top" style="'+imagePad+
@@ -1263,8 +1290,10 @@ function gridPreview(){
     (bg?'background-color:'+bg+';':'')+'">'+
     '<table role="presentation" width="100%" cellpadding="0" '+
     'cellspacing="0" border="0"><tr>'+
-    (r.mode==='full'?gridHalf(r.full,'full',r.spacing)
-     :gridHalf(r.left,'left',r.spacing)+gridHalf(r.right,'right',r.spacing))+
+    (r.mode==='full'
+     ?gridHalf(r.full,'full',r.spacingTop,r.spacingBottom)
+     :gridHalf(r.left,'left',r.spacingTop,r.spacingBottom)+
+      gridHalf(r.right,'right',r.spacingTop,r.spacingBottom))+
     '</tr></table></td></tr>';});
  if(document.getElementById('ctaEnabled').checked){
   rows+=dividerFor(

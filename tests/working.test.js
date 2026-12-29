@@ -1122,12 +1122,12 @@ test('_layoutHalf_/buildTemplateHtml section grid, colours, footer toggle', () =
   // edge, only text inset 20px at the edge (12px inner gutter).
   assert.match(lib._layoutHalf_({ type: 'image',
     content: 'https://x.example/a.jpg' }, 'right'),
-    /width="50%".*padding:24px 0;.*max-width:50%.*width="320".*width:100%;max-width:100%;height:auto/);
+    /width="50%".*padding:24px 0 24px;.*max-width:50%.*width="320".*width:100%;max-width:100%;height:auto/);
   assert.match(lib._layoutHalf_({ type: 'text', content: 'Hi' },
     'left'),
     /mscrm-stack-text.*width="50%".*padding:24px 12px 24px 20px.*max-width:50%.*overflow-wrap:break-word/);
   assert.match(lib._layoutHalf_({ type: 'text', content: 'Hi' },
-    'full'), /padding:24px 20px;/);
+    'full'), /padding:24px 20px 24px;/);
   const html = lib.buildTemplateHtml('Brand 1', 'Introduction', {
     brandColor: '#112233', footerColor: '#445566', dividers: true,
     heroEnabled: true, heroImage: 'https://x.example/hero.jpg',
@@ -2187,5 +2187,22 @@ test('v82 system-default layout colours yield to brand card; row spacing', () =>
   const html = lib.buildTemplateHtml('Brand 1', 'T',
     { rows: [{ mode: 'full', spacing: 'tight',
       full: { type: 'text', content: 'Hi' } }] });
-  assert.ok(html.includes('padding:4px 20px'), 'tight spacing, text inset only');
+  assert.ok(html.includes('padding:4px 20px 4px'), 'tight spacing, text inset only');
+  // v86: top/bottom margins separate; absent = medium 24.
+  assert.equal(lib._rowSpacingPx_({ spacingTop: 'none' }, 'top'), 0);
+  assert.equal(lib._rowSpacingPx_({ spacingBottom: 'large' }, 'bottom'), 40);
+  assert.equal(lib._rowSpacingPx_({}, 'top'), 24);
+  assert.equal(lib._rowSpacingPx_({}, 'bottom'), 24);
+  assert.equal(lib._rowSpacingPx_({ spacing: 'small' }, 'bottom'), 12);
+  const html2 = lib.buildTemplateHtml('Brand 1', 'T',
+    { rows: [{ mode: 'full', spacingTop: 'none',
+      spacingBottom: 'large',
+      full: { type: 'text', content: 'Hi' } }] });
+  assert.ok(html2.includes('padding:0px 20px 40px'),
+    'top none, bottom large, preview = send');
+  const html3 = lib.buildTemplateHtml('Brand 1', 'T',
+    { rows: [{ mode: 'full',
+      full: { type: 'text', content: 'Hi' } }] });
+  assert.ok(html3.includes('padding:24px 20px 24px'),
+    'saved template default medium/normal unchanged');
 });

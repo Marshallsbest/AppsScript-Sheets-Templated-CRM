@@ -1800,8 +1800,16 @@ test('v82 apiLogCallTime apiOpenEmailDialogue per-field toolbar, row spacing, si
   assert.match(designer, /function attachToolbar\(field\)/);
   assert.match(designer, /attachAllToolbars\(document\)/);
   assert.doesNotMatch(designer, /richBarWrap/);
-  assert.match(designer, /class="rspacing"/);
-  assert.match(designer, /Space around row/);
+  // v86: checkboxes above/below row, no spacing dropdown.
+  assert.doesNotMatch(designer, /class="rspacing"/);
+  assert.match(designer, /marginControl\('rmtop','Space above row'\)/);
+  assert.match(designer, /marginControl\('rmbottom','Space below row'\)/);
+  assert.match(designer, /\['none','None'\],\['small','Small'\]/);
+  assert.match(designer, /\['medium','Medium'\],\['large','Large'\]/);
+  assert.match(designer, /type="checkbox" class="'\+cls\+'"/);
+  assert.match(designer, /function marginPick\(box\)/);
+  assert.match(designer, /item\.spacingTop=getMargin\(row,'rmtop'\)/);
+  assert.match(designer, /item\.spacingBottom=getMargin\(row,'rmbottom'\)/);
   const sidebar = fs.readFileSync(path.join(
     ROOT, 'next/template/MS_CRM_Sidebar.html'), 'utf8');
   assert.match(sidebar, /id="email"/);

@@ -1494,14 +1494,20 @@ function _cleanEmptyEmailBits_(html, values) {
 }
 /**
  * @function _rowSpacingPx_
- * @description Vertical spacing for a content row (Luke, Dec 29): normal 24, small 12, tight 4, none 0. Absent/unknown = normal, so saved templates render unchanged.
+ * @description Vertical margin for one edge of a content row (Luke, Dec 29): top and bottom are chosen separately with checkboxes — none 0, small 12, medium 24, large 40. Absent/unknown = medium (the old normal 24), and a legacy single spacing value (normal/small/tight/none) still applies to both edges, so saved templates render unchanged.
  * @param {TemplateSection} [sec]  layout row
+ * @param {string} [edge]  'top' or 'bottom'; absent = top/legacy value
  * @returns {number} padding px
  */
-function _rowSpacingPx_(sec) {
+function _rowSpacingPx_(sec, edge) {
   /** @type {Object.<string, number>} */
-  var map = { normal: 24, small: 12, tight: 4, none: 0 };
-  var v = sec ? map[_norm_(sec.spacing)] : null;
+  var map = { none: 0, small: 12, medium: 24, large: 40,
+    normal: 24, tight: 4 };
+  var chosen = sec
+    ? (edge === 'bottom' ? sec.spacingBottom : sec.spacingTop)
+    : null;
+  var v = map[_norm_(chosen)];
+  if (v == null && sec) v = map[_norm_(sec.spacing)];
   return v == null ? 24 : v;
 }
 /**
@@ -1509,21 +1515,24 @@ function _rowSpacingPx_(sec) {
  * @description One half of a two-half section (Luke, Dec 24): the image fills its half and the text fills the other, both bound to that half — text never wider than the image half — edge to edge with no width margins (Luke, Dec 29: every row full width like the web page; only text keeps a small 20px edge inset, 12px inner gutter; images, backgrounds and dividers flush). Table-cell layout only, email-client safe. Each half carries class mscrm-stack so narrow screens stack image full-width over text full-width (Luke, Dec 28); desktop and Outlook keep two columns.
  * @param {TemplateHalf} [half]  { type: 'text'|'image', content }; absent renders an empty text block
  * @param {string} [side]  'left', 'right' or 'full' — gutter goes on the inner edge; 'full' spans the whole inset width (Luke, Dec 28)
- * @param {number} [spacingPx]  vertical row spacing (Luke, Dec 29); absent = standard 24
+ * @param {number} [spacingPx]  top vertical row margin (Luke, Dec 29); absent = standard 24
+ * @param {number} [spacingBottomPx]  bottom vertical row margin; absent = same as top
  * @returns {string} table cell HTML
  */
-function _layoutHalf_(half, side, spacingPx) {
+function _layoutHalf_(half, side, spacingPx, spacingBottomPx) {
   half = half || { type: 'text', content: '' };
   var full = side === 'full';
   var pad = spacingPx == null ? 24 : spacingPx;
+  var padB = spacingBottomPx == null ? pad : spacingBottomPx;
   // No width margins (Luke, Dec 29): rows run edge to edge.
   // Images/backgrounds flush; only text keeps a small 20px
   // edge inset (12px inner gutter between halves).
-  var imagePad = 'padding:' + pad + 'px 0;';
-  var textPad = full ? 'padding:' + pad + 'px 20px;'
+  var imagePad = 'padding:' + pad + 'px 0 ' + padB + 'px;';
+  var textPad = full
+    ? 'padding:' + pad + 'px 20px ' + padB + 'px;'
     : side === 'right'
-      ? 'padding:' + pad + 'px 20px ' + pad + 'px 12px;'
-      : 'padding:' + pad + 'px 12px ' + pad + 'px 20px;';
+      ? 'padding:' + pad + 'px 20px ' + padB + 'px 12px;'
+      : 'padding:' + pad + 'px 12px ' + padB + 'px 20px;';
   var width = full ? '100%' : '50%';
   if (half.type === 'image' &&
       _isImageSource_(half.content)) {
@@ -1717,9 +1726,15 @@ function buildTemplateHtml(brand, title, layout) {
       'cellspacing="0" border="0" ' +
       'style="mso-table-lspace:0pt;mso-table-rspace:0pt;"><tr>' +
       (sec.mode === 'full'
-        ? _layoutHalf_(sec.full, 'full', _rowSpacingPx_(sec))
-        : _layoutHalf_(sec.left, 'left', _rowSpacingPx_(sec)) +
-          _layoutHalf_(sec.right, 'right', _rowSpacingPx_(sec))) +
+        ? _layoutHalf_(sec.full, 'full',
+            _rowSpacingPx_(sec, 'top'),
+            _rowSpacingPx_(sec, 'bottom'))
+        : _layoutHalf_(sec.left, 'left',
+              _rowSpacingPx_(sec, 'top'),
+              _rowSpacingPx_(sec, 'bottom')) +
+            _layoutHalf_(sec.right, 'right',
+              _rowSpacingPx_(sec, 'top'),
+              _rowSpacingPx_(sec, 'bottom'))) +
       '</tr></table></td></tr>');
   });
   if (layout.ctaEnabled) {
