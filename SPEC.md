@@ -295,3 +295,4 @@ Deployment and live-testing remain Luke's gate.
 
 
 v76 (Dec 28): WYSIWYG toolbar pinned sticky at top of template/send editor; pasted headings h1-h6 render as styled divs (size/weight/alignment/line-height/letter-spacing/text-transform/margin preserved) so preview matches editor and send.
+v77 (Dec 29): WYSIWYG in every text field — email text, footer text, added line and legacy send text converted from plain textareas to contenteditable; toolbar moved top-level pinned above edit/create/send-edit views (hidden preview-only); rich added/edited/footer text sanitized to email-safe inline styles in preview/send.

@@ -1582,7 +1582,7 @@ function buildTemplateHtml(brand, title, layout) {
     rows.push('<tr><td style="padding:24px 36px;background-color:' +
       _escapeHtml_(footerColor) + ';font-family:Arial,Helvetica,' +
       'sans-serif;color:#1c1b1f;font-size:14px;line-height:1.6;">' +
-      _textToHtml_(_norm_(layout.footerText) ||
+      _richTextHtml_(_norm_(layout.footerText) ||
         '[SENDER_NAME]\n[COMPANY_NAME]\n[SENDER_PHONE]\n' +
         '[SENDER_EMAIL]') +
       '</td></tr>');
@@ -2289,7 +2289,7 @@ function _emailInsertPoint_(html) {
  */
 function _wrapInsertedText_(text, headerHtml) {
   if (!_norm_(text)) return '';
-  var paras = _textToHtml_(/** @type {string} */ (text)); // non-blank, checked above
+  var paras = _richTextHtml_(/** @type {string} */ (text)); // WYSIWYG rich or plain (Luke, Dec 29)
   var opens = (headerHtml.match(/<table\b/gi) || []).length;
   var closes = (headerHtml.match(/<\/table>/gi) || []).length;
   if (opens > closes) {

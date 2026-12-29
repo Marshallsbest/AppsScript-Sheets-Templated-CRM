@@ -40,6 +40,46 @@ here joins the template dropdown in Send email for that brand.
 The footers (a separate footer for each brand) and call to
 actions have their own designers in the
 same submenu.</span></div>
+<div id="richBarWrap"><div id="richBar" style="display:flex;gap:6px;flex-wrap:wrap;
+align-items:center;border:1.5px solid var(--mscrm-border,#c9c4bb);border-radius:8px;
+padding:8px;margin:8px 0;background:var(--mscrm-card,#fff)">
+<button type="button" class="ghost" title="Bold"
+ onmousedown="event.preventDefault();richCmd('bold')"><b>B</b></button>
+<button type="button" class="ghost" title="Italic"
+ onmousedown="event.preventDefault();richCmd('italic')"><i>I</i></button>
+<button type="button" class="ghost" title="Underline"
+ onmousedown="event.preventDefault();richCmd('underline')"><u>U</u></button>
+<select id="richSize" style="width:auto" title="Font size"
+ onchange="richSize(this.value);this.selectedIndex=0">
+<option value="">Size</option><option value="13px">Small</option>
+<option value="15px">Normal</option><option value="18px">Large</option>
+<option value="22px">Extra large</option>
+<option value="28px">Headline</option>
+<option value="34px">Big headline</option></select>
+<label style="margin:0">Text colour
+<input type="color" id="richColor" value="#1c1b1f"
+ style="width:44px;padding:2px" oninput="richColorPreview()"
+ onchange="richCmd('foreColor',this.value)"></label>
+<span class="hint" id="richColorHex">Selected: #1c1b1f</span>
+<button type="button" class="ghost" title="Align left"
+ onmousedown="event.preventDefault();richCmd('justifyLeft')">Left</button>
+<button type="button" class="ghost" title="Centre"
+ onmousedown="event.preventDefault();richCmd('justifyCenter')">Centre</button>
+<button type="button" class="ghost" title="Align right"
+ onmousedown="event.preventDefault();richCmd('justifyRight')">Right</button>
+<button type="button" class="ghost" title="Bullet list"
+ onmousedown="event.preventDefault();richCmd('insertUnorderedList')">• List</button>
+<button type="button" class="ghost" title="Numbered list"
+ onmousedown="event.preventDefault();richCmd('insertOrderedList')">1. List</button>
+<button type="button" class="ghost" title="Add link"
+ onmousedown="event.preventDefault();richLink()">Link</button>
+</div>
+<p class="hint">Select text in any text box — title, every content row,
+email text, footer or added line — this toolbar stays
+pinned at the top while you scroll, so it is always
+within reach. Formatting saves as email-safe inline styles
+and the preview shows it exactly as it sends.</p>
+</div>
 <div class="ex"><b>Example:</b> create a template titled
 <b>Spring Promo</b> for a brand, and “Spring Promo” appears in
 Send email for that brand from then on.</div>
@@ -66,7 +106,7 @@ placeholders like [SALON_NAME] stay live)</span></label>
 saved — placeholders stay live; blank line starts a new
 paragraph. The designed footer is not part of this text: it
 is attached automatically)</span></label>
-<textarea id="edited" rows="12"></textarea>
+<div id="edited" class="rich" contenteditable="true" style="min-height:180px"></div>
 <div id="imagesWrap" style="display:none">
 <label>Images in this template
 <span class="hint">(remove any you no longer want)</span></label>
@@ -115,44 +155,6 @@ follows the grid while you build.</p>
 <input id="heroImage" placeholder="Hero image URL or Google Drive file link (blank = placeholder)">
 <label><input type="checkbox" id="titleEnabled" checked
  style="width:auto"> Custom title text below the hero</label>
-<div id="richBar" style="display:flex;gap:6px;flex-wrap:wrap;
-align-items:center;border:1.5px solid var(--mscrm-border,#c9c4bb);border-radius:8px;
-padding:8px;margin:8px 0;background:var(--mscrm-card,#fff)">
-<button type="button" class="ghost" title="Bold"
- onmousedown="event.preventDefault();richCmd('bold')"><b>B</b></button>
-<button type="button" class="ghost" title="Italic"
- onmousedown="event.preventDefault();richCmd('italic')"><i>I</i></button>
-<button type="button" class="ghost" title="Underline"
- onmousedown="event.preventDefault();richCmd('underline')"><u>U</u></button>
-<select id="richSize" style="width:auto" title="Font size"
- onchange="richSize(this.value);this.selectedIndex=0">
-<option value="">Size</option><option value="13px">Small</option>
-<option value="15px">Normal</option><option value="18px">Large</option>
-<option value="22px">Extra large</option>
-<option value="28px">Headline</option>
-<option value="34px">Big headline</option></select>
-<label style="margin:0">Text colour
-<input type="color" id="richColor" value="#1c1b1f"
- style="width:44px;padding:2px" oninput="richColorPreview()"
- onchange="richCmd('foreColor',this.value)"></label>
-<span class="hint" id="richColorHex">Selected: #1c1b1f</span>
-<button type="button" class="ghost" title="Align left"
- onmousedown="event.preventDefault();richCmd('justifyLeft')">Left</button>
-<button type="button" class="ghost" title="Centre"
- onmousedown="event.preventDefault();richCmd('justifyCenter')">Centre</button>
-<button type="button" class="ghost" title="Align right"
- onmousedown="event.preventDefault();richCmd('justifyRight')">Right</button>
-<button type="button" class="ghost" title="Bullet list"
- onmousedown="event.preventDefault();richCmd('insertUnorderedList')">• List</button>
-<button type="button" class="ghost" title="Numbered list"
- onmousedown="event.preventDefault();richCmd('insertOrderedList')">1. List</button>
-<button type="button" class="ghost" title="Add link"
- onmousedown="event.preventDefault();richLink()">Link</button>
-</div>
-<p class="hint">Select text in the title or any text block — this toolbar
-stays pinned at the top while you scroll, so it is always
-within reach. Formatting saves as email-safe inline styles
-and the preview shows it exactly as it sends.</p>
 <div id="titleText" class="rich" contenteditable="true" data-placeholder="Title text"></div>
 <p><b>Content rows</b> <span class="hint">(Sections 2 and 3
 are content rows. Each row can be two halves — text on one
@@ -181,8 +183,7 @@ its own background colour.)</span></p>
 <option value="image">Signature image (full width)</option>
 </select>
 <input id="footerImage" placeholder="Footer signature image URL or Google Drive file link (embedded inline on send)">
-<textarea id="footerText" rows="3"
- placeholder="[SENDER_NAME]&#10;[COMPANY_NAME]&#10;[SENDER_PHONE]"></textarea>
+<div id="footerText" class="rich" contenteditable="true"></div>
 <div class="btns" style="justify-content:flex-start">
 <button class="ghost" onclick="togglePicker()">
 Pick an image from my Drive</button></div>
@@ -224,7 +225,7 @@ saving applies them to this send only.</span></div>
 <div id="sendExtras" style="display:none">
 <label>Add a line after the header
 <span class="hint">(optional, this send only)</span></label>
-<textarea id="sendAdded" rows="2"></textarea>
+<div id="sendAdded" class="rich" contenteditable="true"></div>
 <label>Add an image after the header
 <span class="hint">(URL or Drive link, optional)</span></label>
 <input id="sendImage">
@@ -232,7 +233,7 @@ saving applies them to this send only.</span></div>
 <select id="sendCta"></select>
 <div id="sendTextWrap" style="display:none">
 <label>Email text <span class="hint">(this send only)</span></label>
-<textarea id="sendEdited" rows="10"></textarea></div>
+<div id="sendEdited" class="rich" contenteditable="true" style="min-height:150px"></div></div>
 </div>
 <div id="previewWrap">
 <p><span class="step">Preview</span>
@@ -254,6 +255,10 @@ var sendBaselineText='', sendToken='', sendBaselineLayout='';
 var baselineSubject='', baselineText='', baselineApproved=false;
 var saveArmed=false, saveArmTimer=null;
 function val(id){return document.getElementById(id).value;}
+function getRich(id){var el=document.getElementById(id);
+ return cleanRichClient(el.innerHTML).trim();}
+function setRich(id,content){var el=document.getElementById(id);
+ setHalf(el,'text',content||'');}
 function esc(s){return String(s||'').replace(/&/g,'&amp;')
  .replace(/</g,'&lt;').replace(/>/g,'&gt;')
  .replace(/"/g,'&quot;');}
@@ -329,7 +334,7 @@ function showCreate(){
  updateWhich();colourHex();gridPreview();}
 function isDirty(){
  return val('subject')!==baselineSubject ||
-  val('edited')!==baselineText ||
+  getRich('edited')!==baselineText ||
   document.getElementById('approvedEdit').checked!==
    baselineApproved;}
 function updateDirty(){
@@ -346,8 +351,8 @@ function loadEdit(){
  google.script.run.withSuccessHandler(function(d){
   setLoading(false);
   document.getElementById('subject').value=d.subject;
-  document.getElementById('edited').value=d.editableText;
-  baselineSubject=d.subject;baselineText=d.editableText;
+  setRich('edited',d.editableText);
+  baselineSubject=d.subject;baselineText=getRich('edited');
   baselineApproved=!!d.approved;
   document.getElementById('approvedEdit').checked=
    baselineApproved;
@@ -373,8 +378,8 @@ function editPreview(){
    // saved template exactly; edits preview as they will save.
    {subject:val('subject')!==baselineSubject
       ? val('subject') : undefined,
-    editedText:val('edited')!==baselineText
-      ? val('edited') : undefined});}
+    editedText:getRich('edited')!==baselineText
+      ? getRich('edited') : undefined});}
 function queueEditPreview(){
  if(view!=='edit')return;
  clearTimeout(previewTimer);
@@ -413,14 +418,14 @@ function saveTemplate(){
    (r.ok?'✓ ':'')+(r.message||'');
   if(r.ok){
    baselineSubject=val('subject');
-   baselineText=val('edited');
+   baselineText=getRich('edited');
    baselineApproved=
     document.getElementById('approvedEdit').checked;
    updateDirty();loadEdit();}
  }).withFailureHandler(function(e){
   btn.disabled=false;fail(e);
  }).apiSaveTemplateEdits(val('brand'),val('key'),val('subject'),
-  val('edited'),{},
+  getRich('edited'),{},
   document.getElementById('approvedEdit').checked);
 }
 
@@ -447,7 +452,9 @@ function getHalf(el,type){
 function richCmd(cmd,value){
  document.execCommand('styleWithCSS',false,true);
  document.execCommand(cmd,false,value||null);
- if(view==='create'||MODE==='send')gridPreview();}
+ if(MODE==='send')queueSendPreview();
+ else if(view==='create')gridPreview();
+ else queueEditPreview();}
 function richSize(px){
  if(!px)return;
  document.execCommand('styleWithCSS',false,true);
@@ -457,7 +464,9 @@ function richSize(px){
    var span=document.createElement('span');
    span.style.fontSize=px;span.innerHTML=f.innerHTML;
    f.replaceWith(span);});
- if(view==='create'||MODE==='send')gridPreview();}
+ if(MODE==='send')queueSendPreview();
+ else if(view==='create')gridPreview();
+ else queueEditPreview();}
 function richColorPreview(){
  var c=document.getElementById('richColor').value;
  document.getElementById('richColorHex').textContent=
@@ -619,8 +628,7 @@ function applyLayout(layout,title){
   layout.footerType||'designed';
  document.getElementById('footerImage').value=
   layout.footerImage||'';
- document.getElementById('footerText').value=
-  layout.footerText||'';}
+ setRich('footerText',layout.footerText||'');}
 function createFromLayout(){
  var title=val('newTitle').trim();
  if(!title){
@@ -644,7 +652,7 @@ function createFromLayout(){
   ctaEnabled:document.getElementById('ctaEnabled').checked,
   ctaText:val('ctaText'),ctaLink:val('ctaLink'),
   footerType:val('footerType'),footerImage:val('footerImage'),
-  footerText:val('footerText')}; }
+  footerText:getRich('footerText')}; }
  document.getElementById('msg').textContent=
   'Creating template from layout…';
  google.script.run.withSuccessHandler(function(r){
@@ -724,7 +732,9 @@ function togglePicker(){
     document.getElementById('msg').textContent=
      im.name+' added. It will embed inline on send.';
     p.style.display='none';
-    if(view==='create'||MODE==='send')gridPreview();};
+    if(MODE==='send')queueSendPreview();
+ else if(view==='create')gridPreview();
+ else queueEditPreview();};
    grid.appendChild(cell);});
  }).withFailureHandler(fail).apiListDriveImages();}
 function collectLayout(){
@@ -741,7 +751,7 @@ function collectLayout(){
   ctaEnabled:document.getElementById('ctaEnabled').checked,
   ctaText:val('ctaText'),ctaLink:val('ctaLink'),
   footerType:val('footerType'),footerImage:val('footerImage'),
-  footerText:val('footerText')};}
+  footerText:getRich('footerText')};}
 function gridChanged(){
  return JSON.stringify(collectLayout())!==sendBaselineLayout;}
 function setSendDisabled(disabled){
@@ -749,7 +759,7 @@ function setSendDisabled(disabled){
  document.getElementById('sendNoSaveBtn').disabled=disabled;}
 function sendOpts(){
  var opts={subject:val('sendSubject'),
-  addedText:val('sendAdded'),imageUrl:val('sendImage'),
+  addedText:getRich('sendAdded'),imageUrl:val('sendImage'),
   ctaTitle:val('sendCta')};
  // The regular editor grid is always present in send mode
  // (Luke, Dec 27 — identical editor, main header image
@@ -758,8 +768,8 @@ function sendOpts(){
  // user actually changes something in it, so an untouched
  // legacy send stays byte-for-byte the saved template.
  if(sendLayoutLoaded||gridChanged())opts.layout=collectLayout();
- else if(val('sendEdited')!==sendBaselineText)
-  opts.editedText=val('sendEdited');
+ else if(getRich('sendEdited')!==sendBaselineText)
+  opts.editedText=getRich('sendEdited');
  return opts;}
 function sendPreview(){
  if(MODE!=='send')return;
@@ -799,6 +809,8 @@ function toggleSendEdit(){
  // legacy, nothing different and nothing missing.
  document.getElementById('createView').style.display=
   sendEditing?'block':'none';
+ document.getElementById('richBarWrap').style.display=
+  sendEditing?'block':'none';
  document.getElementById('editToggleBtn').textContent=
   sendEditing?'Done editing — back to preview'
              :'I want to edit this';
@@ -810,11 +822,12 @@ function toggleSendEdit(){
  */
 function resetSendEdits(){
  sendEditing=false;sendToken='';
- document.getElementById('sendAdded').value='';
+ setRich('sendAdded','');
  document.getElementById('sendImage').value='';
  document.getElementById('sendFields').style.display='none';
  document.getElementById('sendExtras').style.display='none';
  document.getElementById('createView').style.display='none';
+ document.getElementById('richBarWrap').style.display='none';
  document.getElementById('editToggleBtn').textContent=
   'I want to edit this';}
 /**
@@ -833,7 +846,7 @@ function loadSendTemplate(){
   setLoading(false);
   document.getElementById('sendSubject').value=d.subject;
   sendBaselineText=d.editableText;
-  document.getElementById('sendEdited').value=d.editableText;
+  setRich('sendEdited',d.editableText);sendBaselineText=getRich('sendEdited');
   sendLayoutLoaded=!!d.layout;
   if(d.layout)applyLayout(d.layout,d.key);
   else applyLayout({heroEnabled:true,heroImage:'',
@@ -1001,7 +1014,7 @@ function gridPreview(){
   rows+='<tr><td style="padding:24px 36px;background-color:'+
    esc(val('footerColor'))+';font-family:Arial,Helvetica,'+
    'sans-serif;font-size:14px;line-height:1.6;">'+
-   esc(val('footerText')||
+   richPreview(getRich('footerText')||
     '[SENDER_NAME]\n[COMPANY_NAME]\n[SENDER_PHONE]')
     .replace(/\n/g,'<br>')+'</td></tr>';}
  var approxKb=Math.round(JSON.stringify(collectRows()).length
@@ -1048,10 +1061,15 @@ document.getElementById('key')
   if(MODE==='send'){resetSendEdits();loadSendTemplate();}else loadEdit();});
 document.getElementById('sendKey')
  .addEventListener('change',selectSendTemplate);
-['sendSubject','sendAdded','sendImage','sendEdited']
+['sendSubject','sendImage']
  .forEach(function(id){
   document.getElementById(id)
    .addEventListener('input',queueSendPreview);});
+['sendAdded','sendEdited'].forEach(function(id){
+ document.getElementById(id)
+  .addEventListener('input',queueSendPreview);});
+document.getElementById('footerText')
+ .addEventListener('input',gridPreview);
 document.getElementById('sendCta')
  .addEventListener('change',queueSendPreview);
 if(MODE==='send'){
@@ -1072,6 +1090,7 @@ if(MODE==='send'){
  document.getElementById('tabCreate').style.display='none';
  document.getElementById('editView').style.display='none';
  document.getElementById('createView').style.display='none';
+ document.getElementById('richBarWrap').style.display='none';
  document.getElementById('sendTemplateRow').style.display='block';
  document.getElementById('sendEditToggle').style.display='block';
  document.getElementById('sendBar').style.display='flex';

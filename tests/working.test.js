@@ -1957,3 +1957,13 @@ test('_removeEditorButton_ removes only the v67 button image', () => {
   assert.equal(lib._removeEditorButton_({}), 0);
   assert.equal(lib._removeEditorButton_(null), 0);
 });
+
+test('v77 rich added/edited text keeps formatting, sanitized', () => {
+  const { lib } = setup();
+  const out = lib._wrapInsertedText_(
+    '<div style="text-align:center;font-size:28px"><b>Hi</b></div>' +
+    '<script>alert(1)</script>', '<table>');
+  assert.ok(out.includes('text-align:center'));
+  assert.ok(out.includes('font-size:28px'));
+  assert.ok(!out.includes('<script'));
+});

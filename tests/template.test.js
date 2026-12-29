@@ -1621,3 +1621,25 @@ test('v71 Settings menu: openSettings menuWatchTutorial apiSettingsDialogueState
     assert.ok(d.includes('r.backgroundColor'), dir);
   }
 });
+
+test('v77 WYSIWYG every text field: no textarea, toolbar top-level', () => {
+  for (const dir of ['next/template', 'next/feeder-brand-1']) {
+    const html = fs.readFileSync(
+      path.join(ROOT, dir, 'TemplateDesigner.html'), 'utf8');
+    assert.ok(!/<textarea/.test(html),
+      dir + ' no plain textarea text fields remain');
+    for (const id of ['edited', 'footerText', 'sendAdded',
+      'sendEdited', 'titleText']) {
+      assert.ok(new RegExp('id="' + id +
+        '" class="rich" contenteditable="true"').test(html),
+        dir + ' #' + id + ' is WYSIWYG contenteditable');
+    }
+    assert.ok(html.indexOf('id="richBarWrap"') <
+      html.indexOf('id="editView"'),
+      dir + ' toolbar above edit/create views, always reachable');
+    assert.ok(html.includes("class=\"fc rich\" contenteditable") &&
+      html.includes("class=\"lc rich\" contenteditable") &&
+      html.includes("class=\"rc rich\" contenteditable"),
+      dir + ' row full/halves contenteditable');
+  }
+});
