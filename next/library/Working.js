@@ -1309,6 +1309,11 @@ function _sanitizeRichHtml_(html) {
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<(script|style|iframe|object|embed|form|head|title)[\s\S]*?<\/\1>/gi, '')
     .replace(/<(script|style|iframe|object|embed|link|meta|input|button)[^>]*>/gi, '');
+  // A block holding several images is a badge/logo row, never
+  // several full-width banners (Luke, Dec 30: badges saved
+  // before v93 carry baked-in width:100%/640, which read as
+  // explicitly full-width and stacked huge in the sent email).
+  var imgCount = (out.match(/<img\b/gi) || []).length;
   /** @type {Object.<string, number>} */
   var allowed = { b: 1, strong: 1, i: 1, em: 1, u: 1, span: 1,
     p: 1, br: 1, ul: 1, ol: 1, li: 1, a: 1, div: 1, img: 1 };
@@ -1433,12 +1438,12 @@ function _sanitizeRichHtml_(html) {
           parseFloat(wStyle[1]) >= 90;
         var px = wStyle[2] === 'px' ? Math.round(parseFloat(wStyle[1]))
           : (wAttr > 0 ? wAttr : 0);
-        if (full || px >= 600) {
+        if (imgCount < 2 && (full || px >= 600)) {
           return '<img src="' + _escapeHtml_(src) +
             '" alt="" width="640" style="display:block;' +
             'width:100%;max-width:100%;height:auto;">';
         }
-        var w = px > 0 ? Math.min(px, 600) : 160;
+        var w = px > 0 && px < 600 ? px : 160;
         return '<img src="' + _escapeHtml_(src) +
           '" alt="" width="' + w + '" style="display:inline-block;' +
           'width:' + w + 'px;max-width:100%;height:auto;' +
@@ -1546,6 +1551,29 @@ function _cleanEmptyEmailBits_(html, values) {
       return '<div style="font-family:Arial,Helvetica,' +
         'sans-serif;color:#1c1b1f;font-size:15px;' +
         'line-height:1.6;">' + _richTextHtml_(v) + '</div>';
+    });
+  // Repair badge rows baked full-width before v93 (Luke,
+  // Dec 30): a run of consecutive images is a badge/logo
+  // grid, so each goes back to ~160px inline. Singleton
+  // hero/footer images are untouched. Runs in prepareEmail,
+  // so preview and sent email match.
+  out = out.replace(
+    /(?:<img\b[^>]*>(?:\s|<br\s*\/?>)*){2,}/gi,
+    function (run) {
+      return run.replace(
+        /<img\b[^>]*?\bsrc="([^"]*)"[^>]*>/gi,
+        function (tag, src) {
+          if (/mscrm-footer-image|mscrm-half-img/.test(tag)) {
+            return tag;
+          }
+          var px = parseInt((tag.match(
+            /\bwidth\s*=\s*"?([0-9]+)/i) || [])[1], 10);
+          var w = px > 0 && px < 600 ? px : 160;
+          return '<img src="' + src + '" alt="" width="' + w +
+            '" style="display:inline-block;width:' + w +
+            'px;max-width:100%;height:auto;vertical-align:top;' +
+            'margin:4px;">';
+        });
     });
   out = out.replace(
     /<a\b([^>]*?)\bhref="([^"]*)"([^>]*)>([\s\S]*?)<\/a>/gi,

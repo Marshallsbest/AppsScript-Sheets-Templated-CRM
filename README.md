@@ -98,7 +98,7 @@ page per brand in the settings list.
   hardcoded defaults. Picking/typing the secondary colour
   drives the footer background with it and confirms in place
   in every mode (v95); colour assignments are normalised so
-  a picker never opens black on a stored variant. Creating
+  a picker never opens black on a stored variant. A block/run of several images is a badge grid (~160px inline), never stacked full-width banners — including badges baked width:100% before v93, repaired in preview and send (v96). Creating
   saves "<Title> - <Brand>.html" in Drive MS-CRM Email
   Templates/<Brand>/ and links it to that title for that
   brand. The editor lists images currently in the template

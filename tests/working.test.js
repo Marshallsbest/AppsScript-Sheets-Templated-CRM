@@ -2341,8 +2341,13 @@ test('v93 inline badge images keep size; hero height auto', () => {
     '<img src="https://x.example/wide.png" style="width:100%"></div>');
   assert.match(rich, /badge1[^>]*width="120"[^>]*inline-block;width:120px/);
   assert.match(rich, /badge2[^>]*width="90"[^>]*inline-block;width:90px/);
-  assert.match(rich, /wide[^>]*width="640"[^>]*display:block;width:100%/);
+  // In a multi-image block even a width:100% image is a
+  // badge (v96), not a banner.
+  assert.match(rich, /wide[^>]*width="160"[^>]*inline-block;width:160px/);
   assert.ok(!/badge1[^>]*;width:100%/.test(rich), rich);
+  const single = lib._richTextHtml_(
+    '<img src="https://x.example/wide.png" style="width:100%">');
+  assert.match(single, /wide[^>]*width="640"[^>]*display:block;width:100%/);
   const html = lib.buildTemplateHtml('Brand 1', 'X', {
     heroEnabled: true, heroImage: 'https://x.example/hero.png',
     titleEnabled: false, rows: [], ctaEnabled: false,
@@ -2372,4 +2377,21 @@ test('v93 layout CTA is the one source; footer field populated', () => {
     'Introduction'));
   assert.ok(edit.layout.footerImage.includes('FOOTERFILEID'),
     JSON.stringify(edit.layout));
+});
+
+test('v96 pre-v93 baked full-width badges repair to grid', () => {
+  const { lib } = workingSetup(null, ['Brand 1']);
+  const baked = '<div>' + [1, 2, 3].map((n) =>
+    '<img src="https://x.example/badge' + n + '.png" alt="" ' +
+    'width="640" style="display:block;width:100%;' +
+    'max-width:100%;height:auto;">').join('') + '</div>';
+  const rich = lib._richTextHtml_(baked);
+  assert.equal((rich.match(/width="160"/g) || []).length, 3, rich);
+  assert.ok(!rich.includes(';width:100%'), rich);
+  const stored = '<table><tr><td><img src="https://x.example/hero.png" ' +
+    'width="640" style="display:block;width:100%;height:auto;"></td></tr>' +
+    '<tr><td>' + baked + '</td></tr></table>';
+  const cleaned = lib._cleanEmptyEmailBits_(stored, {});
+  assert.match(cleaned, /hero\.png" width="640"/);
+  assert.equal((cleaned.match(/width="160"/g) || []).length, 3, cleaned);
 });

@@ -288,6 +288,8 @@ Deployment and live-testing remain Luke's gate.
   designer, preview and send; brand change reloads colours.
   Secondary edits drive footer background + confirm in place
   in send mode too; assignments normalised #rrggbb (v95).
+- Multi-image blocks/runs render as a ~160px inline badge grid;
+  pre-v93 baked full-width badges repaired preview+send (v96).
 - Tutorial video link in Settings Help; Watch the tutorial menu
   item + Getting Started.
 - New Status retired (not seeded/offered; data untouched).

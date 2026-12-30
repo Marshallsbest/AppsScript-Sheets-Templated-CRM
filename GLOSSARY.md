@@ -504,6 +504,8 @@ starter-template default greys fill/recolour from the brand
 card in preview and send. Editing secondary drives the
 footer background with it (footer then editable on its own,
 v95).
+Multi-image blocks are badge grids (~160px inline), repaired
+preview+send even when baked full-width pre-v93 (v96).
 
 **Proof point** — A fresh, concrete reason to re-contact a lead,
 inserted at send time into a template's `[New proof point]`
