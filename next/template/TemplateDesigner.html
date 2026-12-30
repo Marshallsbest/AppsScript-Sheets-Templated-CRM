@@ -496,7 +496,7 @@ function editPreview(){
  google.script.run.withSuccessHandler(function(d){
   if(view!=='edit')return;
   document.getElementById('preview').innerHTML=
-   '<b>Subject:</b> '+esc(d.subject)+'<hr>'+d.htmlBody;
+   '<b>Subject:</b> '+esc(d.subject)+'<hr>'+d.htmlBody;fixPreviewDriveImages();
  }).withFailureHandler(fail)
   .apiPrepareEmail(val('brand'),val('key'),{},
    // Untouched fields pass nothing, so the preview is the
@@ -560,7 +560,20 @@ function cleanRichClient(html){
   .replace(/\son\w+="[^"]*"/gi,'')
   .replace(/\son\w+='[^']*'/gi,'')
   .replace(/href="javascript:[^"]*"/gi,'href="#"');}
+function previewImgSrc(src){
+ var m=String(src||'').match(/drive\.google\.com\/file\/d\/([-\w]+)/);
+ return m?'https://drive.google.com/thumbnail?id='+m[1]+'&sz=w800':src;}
+function fixPreviewDriveImages(){
+ document.querySelectorAll('#preview img').forEach(function(im){
+  var fixed=previewImgSrc(im.getAttribute('src'));
+  if(fixed&&fixed!==im.getAttribute('src'))im.src=fixed;});}
 function richPreview(content){
+ var sole=String(content||'').trim().match(/^(?:<p[^>]*>|<div[^>]*>)?\s*(?:<a\b[^>]*href="([^"]+)"[^>]*>[\s\S]*?<\/a>|(https:\/\/drive\.google\.com\/file\/d\/[-\w]+[^\s<]*))\s*(?:<\/p>|<\/div>)?$/i);
+ var soleUrl=sole?(sole[1]||sole[2]||''):'';
+ if(/drive\.google\.com\/file\/d\/[-\w]+/.test(soleUrl)&&
+    String(content||'').replace(/<[^>]+>/g,'').trim()===soleUrl.trim())
+  return '<img src="'+esc(previewImgSrc(soleUrl))+'" alt="" '+
+   'style="display:block;width:100%;max-width:100%;height:auto;">';
  if(/<\/?(b|strong|i|em|u|span|p|br|ul|ol|li|a|div|font|h[1-6])\b/i
      .test(content||''))return cleanRichClient(content);
  return esc(content||'').replace(/\n/g,'<br>');}
@@ -1052,7 +1065,7 @@ function sendPreview(){
    '<br><b>Subject:</b> '+esc(d.subject)+
    (d.sizeWarning?'<p style="color:#9a5b00"><b>'+
      esc(d.sizeWarning)+'</b></p>':'')+
-   '<hr>'+d.htmlBody;
+   '<hr>'+d.htmlBody;fixPreviewDriveImages();
   document.getElementById('sendTo').textContent=
    'To: '+(d.to||'(lead has no email)')+' — '+
    val('brand')+' — '+val('key');
@@ -1279,7 +1292,7 @@ function gridHalf(half,side,spacingTop,spacingBottom){
  if(half.type==='image'&&isImageSourceClient(half.content)){
   return '<td class="mscrm-stack" width="'+width+'" valign="top" style="'+imagePad+
    'max-width:'+width+';">'+
-   '<img src="'+esc(half.content)+'" alt="" '+
+   '<img src="'+esc(previewImgSrc(half.content))+'" alt="" '+
    'style="display:block;width:100%;max-width:100%;'+
    'height:auto;"></td>';}
  if(half.type==='image'&&!String(half.content||'').trim()){
@@ -1305,7 +1318,7 @@ function gridPreview(){
  if(document.getElementById('heroEnabled').checked){
   rows+='<tr><td style="padding:0;">'+
    (val('heroImage')
-    ? '<img src="'+esc(val('heroImage'))+'" alt="" '+
+    ? '<img src="'+esc(previewImgSrc(val('heroImage')))+'" alt="" '+
       'style="display:block;width:100%;">'
     : '<div style="background:#eee;padding:48px 0;'+
       'text-align:center;color:#5f5a52;">Hero banner</div>')+
@@ -1352,7 +1365,7 @@ function gridPreview(){
   if(isImageSourceClient(val('footerImage')))
    rows+='<tr><td style="padding:0;background-color:'+
     esc(val('footerColor'))+';"><img src="'+
-    esc(val('footerImage'))+'" alt="" '+
+    esc(previewImgSrc(val('footerImage')))+'" alt="" '+
     'style="display:block;width:100%;"></td></tr>';
   else if(getRich('footerText'))
    rows+='<tr><td style="padding:24px 20px;background-color:'+

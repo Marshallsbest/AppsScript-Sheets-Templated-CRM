@@ -1435,6 +1435,20 @@ function _sanitizeRichHtml_(html) {
  */
 function _richTextHtml_(content) {
   var text = String(content || '');
+  // A lone Drive file link pasted where a footer/row image
+  // belongs (Luke, Dec 30: footer showed as a raw Drive link
+  // between dividers) is the image, not link text — render
+  // it as an img; sendEmail embeds Drive images inline.
+  var sole = text.trim().match(
+    /^(?:<p[^>]*>|<div[^>]*>)?\s*(?:<a\b[^>]*href="([^"]+)"[^>]*>[\s\S]*?<\/a>|(https:\/\/drive\.google\.com\/file\/d\/[-\w]+[^\s<]*))\s*(?:<\/p>|<\/div>)?$/i);
+  var soleUrl = sole ? (sole[1] || sole[2] || '') : '';
+  if (/drive\.google\.com\/file\/d\/[-\w]+/.test(soleUrl) &&
+      _norm_(text.replace(/<[^>]+>/g, '')) ===
+        _norm_(soleUrl)) {
+    return '<img src="' + _escapeHtml_(soleUrl) +
+      '" alt="" width="640" style="display:block;' +
+      'width:100%;max-width:100%;height:auto;">';
+  }
   if (/<\/?(b|strong|i|em|u|span|p|br|ul|ol|li|a|div|font|h[1-6])\b/i
       .test(text)) {
     return _sanitizeRichHtml_(text);
@@ -1465,7 +1479,19 @@ function _cleanEmptyEmailBits_(html, values) {
   values = values || {};
   var fallback = _norm_(values.BOOKING_LINK) ||
     _norm_(values.BRAND_LINK);
-  var out = String(html || '').replace(
+  var out = String(html || '')
+    .replace(/<a\b[^>]*href="(https:\/\/drive\.google\.com\/file\/d\/[-\w]+[^"]*)"[^>]*>([\s\S]*?)<\/a>/gi,
+      function (tag, href, inner) {
+        var label = _norm_(inner.replace(/<[^>]+>/g, ''));
+        if (label && label !== _norm_(href)) return tag;
+        return '<img src="' + _escapeHtml_(href) +
+          '" alt="" width="640" style="display:block;' +
+          'width:100%;max-width:100%;height:auto;">';
+      })
+    .replace(/<p([^>]*)>\s*(https:\/\/drive\.google\.com\/file\/d\/[-\w]+[^\s<]*)\s*<\/p>/gi,
+      '<img src="$2" alt="" width="640" style="display:block;' +
+      'width:100%;max-width:100%;height:auto;">')
+    .replace(
     /<img\b[^>]*?\bsrc="([^"]*)"[^>]*>/gi,
     function (tag, src) {
       var v = _norm_(src);

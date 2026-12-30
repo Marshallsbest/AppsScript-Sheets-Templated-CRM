@@ -129,6 +129,7 @@ function design(){return {
  backgroundColor:val('backgroundColor'),
  textColor:val('textColor'),brandColor:val('brandColor'),
  brandLine:document.getElementById('brandLine').checked};}
+function previewImgSrc(src){var m=String(src||'').match(/drive\.google\.com\/file\/d\/([-\w]+)/);return m?'https://drive.google.com/thumbnail?id='+m[1]+'&sz=w800':src;}
 function preview(){
  var d=design();
  var lines=[d.name?'<b>'+esc(d.name)+'</b>':'',esc(d.title),
@@ -140,11 +141,11 @@ function preview(){
   ';font-size:14px;line-height:1.6;">'+lines+'</td>';
  var inner;
  if(d.layout==='image-top'&&d.image){
-  inner='<tr><td style="padding:0;"><img src="'+esc(d.image)+
+  inner='<tr><td style="padding:0;"><img src="'+esc(previewImgSrc(d.image))+
    '" style="display:block;width:100%;"></td></tr><tr>'+text+'</tr>';
  }else if(d.layout==='image-left'&&d.image){
   inner='<tr><td width="180" valign="top" '+
-   'style="padding:24px 0 24px 20px;"><img src="'+esc(d.image)+
+   'style="padding:24px 0 24px 20px;"><img src="'+esc(previewImgSrc(d.image))+
    '" width="160" style="display:block;width:160px;"></td>'+
    text+'</tr>';
  }else{inner='<tr>'+text+'</tr>';}

@@ -2206,3 +2206,28 @@ test('v82 system-default layout colours yield to brand card; row spacing', () =>
   assert.ok(html3.includes('padding:24px 20px 24px'),
     'saved template default medium/normal unchanged');
 });
+
+test('v89 lone Drive footer link renders as image, not link text', () => {
+  const { lib } = workingSetup(null, ['Brand 1']);
+  const url = 'https://drive.google.com/file/d/' +
+    'AbCdEfGhIjKlMnOpQrStUvWxYz012345/view';
+  const rich = lib._richTextHtml_(url);
+  assert.ok(rich.includes('<img src="' + url + '"'), rich);
+  assert.ok(!rich.includes('<a '), 'no raw link text');
+  const anchored = lib._richTextHtml_(
+    '<p><a href="' + url + '">' + url + '</a></p>');
+  assert.ok(anchored.includes('<img'), anchored);
+  const cleaned = lib._cleanEmptyEmailBits_(
+    '<p><a href="' + url + '">' + url + '</a></p>' +
+    '<p>' + url + '</p>' +
+    '<a href="' + url + '">See the deck</a>', {});
+  assert.equal((cleaned.match(/<img /g) || []).length, 2, cleaned);
+  assert.ok(cleaned.includes('See the deck'),
+    'labelled Drive link stays a link');
+  const html = lib.buildTemplateHtml('Brand 1', 'General Info', {
+    brandColor: '#112233', heroEnabled: false, titleEnabled: false,
+    rows: [], ctaEnabled: false, footerType: 'text',
+    footerText: url });
+  assert.ok(html.includes('<img src="' + url + '"'), html);
+  assert.ok(!html.includes('>' + url + '</a>'));
+});
