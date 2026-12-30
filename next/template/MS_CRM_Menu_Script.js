@@ -1342,6 +1342,16 @@ function apiListDriveImages() {
   return MSCRM.listDriveImages();
 }
 /**
+ * @function apiUploadPastedImage
+ * @description Dialogue pass-through: save a pasted WYSIWYG picture to Drive.
+ * @param {string} dataUrl  data URL from clipboard
+ * @param {string} name  suggested file name
+ * @returns {Object} library uploadPastedImage result
+ */
+function apiUploadPastedImage(dataUrl, name) {
+  return MSCRM.uploadPastedImage(dataUrl, name);
+}
+/**
  * @function apiListAliases
  * @description Dialogue pass-through: Gmail Send-mail-as aliases on the account.
  * @returns {string[]} alias email addresses

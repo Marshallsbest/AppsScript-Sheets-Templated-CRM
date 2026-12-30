@@ -776,6 +776,10 @@ function createEnv(opts) {
                 next: () => items.shift() };
             },
             createFile(name, content, mime) {
+              if (name && typeof name === 'object') {
+                mime = name.type; content = name.bytes;
+                name = name.name;
+              }
               const id = 'drive-file-' + (++env.driveFileCounter);
               env.driveFiles.set(id,
                 { name, content, folder: path, mime });

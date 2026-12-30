@@ -599,6 +599,37 @@ function saveSel(field){var sel=window.getSelection();
 function restoreSel(field){field.focus();
  if(savedRange&&savedField===field){var sel=window.getSelection();
   sel.removeAllRanges();sel.addRange(savedRange);}}
+document.addEventListener('paste',function(e){
+ var field=e.target&&e.target.closest?e.target.closest('.rich'):null;
+ if(!field||!e.clipboardData)return;
+ var items=e.clipboardData.items||[];
+ for(var i=0;i<items.length;i++){
+  if(items[i].type&&items[i].type.indexOf('image/')===0){
+   e.preventDefault();
+   var file=items[i].getAsFile();if(!file)return;
+   if(file.size>2000000){
+    document.getElementById('msg').textContent=
+     '⚠ That pasted picture is over about 2 MB, so it was '+
+     'not saved. Paste a smaller copy.';return;}
+   var reader=new FileReader();
+   reader.onload=function(){
+    document.getElementById('msg').textContent=
+     'Saving pasted picture to Drive…';
+    google.script.run.withSuccessHandler(function(r){
+     if(!r.ok){document.getElementById('msg').textContent=
+      '⚠ '+(r.message||'Pasted picture not saved.');return;}
+     field.focus();
+     document.execCommand('insertHTML',false,
+      '<img src="'+r.thumbnail+'" alt="" '+
+      'style="display:block;width:100%;height:auto;">');
+     document.getElementById('msg').textContent=
+      '✓ Pasted picture saved to Drive and placed here.';
+     richRefresh();
+    }).withFailureHandler(fail)
+     .apiUploadPastedImage(reader.result,file.name||'Pasted image');
+   };
+   reader.readAsDataURL(file);
+   return;}}});
 function richRefresh(){if(MODE==='send')queueSendPreview();
  else if(view==='create')gridPreview();else queueEditPreview();}
 function richCmd(cmd,value,field){

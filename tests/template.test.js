@@ -1854,3 +1854,14 @@ test('v88: save/send buttons show spinner, elapsed and Saved', () => {
     assert.match(td, /busyStart\(document\.getElementById\('sendBtn'\),'Sending…'/);
   }
 });
+
+test('v92 pasted picture upload wrapper + paste handler present', () => {
+  const fs = require('node:fs');
+  const menu = fs.readFileSync(
+    'next/template/MS_CRM_Menu_Script.js', 'utf8');
+  assert.ok(menu.includes('function apiUploadPastedImage'));
+  const designer = fs.readFileSync(
+    'next/template/TemplateDesigner.html', 'utf8');
+  assert.ok(designer.includes("addEventListener('paste'"));
+  assert.ok(designer.includes('apiUploadPastedImage'));
+});

@@ -2315,3 +2315,20 @@ test('v91 footer image lands after CTA, not above awards', () => {
   assert.ok(cleaned.indexOf('Book a call') <
     cleaned.indexOf('<img'), cleaned);
 });
+
+test('v92 pasted pictures upload to Drive and survive sanitize', () => {
+  const { lib } = workingSetup(null, ['Brand 1']);
+  const png = 'data:image/png;base64,' +
+    Buffer.from('fake-png-bytes').toString('base64');
+  const up = lib.uploadPastedImage(png, 'My pic');
+  assert.equal(up.ok, true, up.message);
+  assert.ok(up.url.includes('drive'), up.url);
+  assert.ok(up.thumbnail.includes('thumbnail?id='));
+  assert.equal(lib.uploadPastedImage(
+    'data:image/webp;base64,AAAA', 'x').ok, false);
+  const rich = lib._richTextHtml_(
+    '<p>Hi</p><img src="' + up.thumbnail + '">' +
+    '<img src="data:image/png;base64,AAAA">');
+  assert.ok(rich.includes('thumbnail?id='), rich);
+  assert.ok(!rich.includes('data:image'), 'data URL dropped');
+});

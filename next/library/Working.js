@@ -1311,7 +1311,7 @@ function _sanitizeRichHtml_(html) {
     .replace(/<(script|style|iframe|object|embed|link|meta|input|button)[^>]*>/gi, '');
   /** @type {Object.<string, number>} */
   var allowed = { b: 1, strong: 1, i: 1, em: 1, u: 1, span: 1,
-    p: 1, br: 1, ul: 1, ol: 1, li: 1, a: 1, div: 1 };
+    p: 1, br: 1, ul: 1, ol: 1, li: 1, a: 1, div: 1, img: 1 };
   /** @type {Object.<string, string>} */
   var sizes = { '1': '11px', '2': '13px', '3': '15px', '4': '18px',
     '5': '22px', '6': '28px', '7': '34px' };
@@ -1413,6 +1413,18 @@ function _sanitizeRichHtml_(html) {
         style = cleanStyle(style + ';text-align:' + align);
       }
       var extra = '';
+      if (lower === 'img') {
+        var src = (attrs.match(/\bsrc\s*=\s*"([^"]*)"/i) ||
+          attrs.match(/\bsrc\s*=\s*'([^']*)'/i) || [])[1] || '';
+        // Pasted data-URL images are uploaded to Drive by the
+        // dialogue before saving (Luke, Dec 30); a data: src
+        // reaching here is dropped rather than bloating the
+        // email past the size guard.
+        if (!/^https?:\/\//i.test(src)) return '';
+        return '<img src="' + _escapeHtml_(src) +
+          '" alt="" width="640" style="display:block;' +
+          'width:100%;max-width:100%;height:auto;">';
+      }
       if (lower === 'a') {
         var href = (attrs.match(/\bhref\s*=\s*"([^"]*)"/i) ||
           attrs.match(/\bhref\s*=\s*'([^']*)'/i) || [])[1] || '';
@@ -3198,6 +3210,39 @@ function listDriveImages(limit) {
   return out;
 }
 
+/**
+ * @function uploadPastedImage
+ * @description Saves an image pasted into a WYSIWYG field to Drive MS-CRM Email Templates/Pasted images and returns its Drive link + thumbnail, so pasted pictures save as pictures (Luke, Dec 30: they were stripped as data-URL img tags) and embed inline (cid:) on send. PNG/JPEG/GIF up to about 2 MB; anything else is refused in plain words.
+ * @param {string} dataUrl  data:image/...;base64,... from the clipboard
+ * @param {string} [name]  suggested file name
+ * @returns {{ok:boolean, url?:string, thumbnail?:string, message?:string}} upload result
+ */
+function uploadPastedImage(dataUrl, name) {
+  var m = String(dataUrl || '').match(
+    /^data:(image\/(?:png|jpeg|gif));base64,([A-Za-z0-9+/=\s]+)$/);
+  if (!m) {
+    return { ok: false, message: 'That pasted picture is ' +
+      'not a PNG, JPEG or GIF, so it was not saved. Paste ' +
+      'one of those, or use Pick an image from my Drive.' };
+  }
+  if (m[2].length > 2800000) {
+    return { ok: false, message: 'That pasted picture is ' +
+      'over about 2 MB, so it was not saved — it would ' +
+      'bloat the email. Paste a smaller copy.' };
+  }
+  var ext = m[1] === 'image/png' ? 'png'
+    : m[1] === 'image/gif' ? 'gif' : 'jpg';
+  var fileName = (_norm_(name) || 'Pasted image')
+    .replace(/[^\w .()-]+/g, '').slice(0, 60) + '.' + ext;
+  var blob = Utilities.newBlob(
+    Utilities.base64Decode(m[2]), m[1], fileName);
+  var folder = _driveFolder_('Pasted images',
+    _driveFolder_('MS-CRM Email Templates'));
+  var file = folder.createFile(blob);
+  return { ok: true, url: file.getUrl(),
+    thumbnail: 'https://drive.google.com/thumbnail?id=' +
+      file.getId() + '&sz=w800' };
+}
 /**
  * @function _inlineDriveImages_
  * @description Converts Drive-hosted template images to Gmail inline (cid:) attachments at send time (Gemini's DriveApp inlineImages pattern, brought in by Luke Dec 23): any img src that is a Google Drive file link, a Drive ?id= link, or a bare Drive file ID is fetched with DriveApp and embedded, so the file needs no public sharing and recipients see it in the body. Ordinary web image URLs are left as hosted links.
