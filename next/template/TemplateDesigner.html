@@ -18,8 +18,11 @@ button:disabled{opacity:.45;cursor:default}
 #msg{margin-top:12px;font-size:13px;white-space:pre-wrap}
 #which{background:var(--mscrm-bg,#f3f0ea);border:1.5px solid var(--mscrm-border,#ddd6ca);border-radius:10px;padding:12px 14px;margin:0 0 14px}
 #dirty{color:#9a5b00;font-weight:600;font-size:13px;margin-top:10px;display:none}
-#previewWrap{margin-top:18px}
+#previewWrap{margin-top:22px;border:2px solid #4a5568;border-radius:12px;padding:16px;background:var(--mscrm-bg,#f3f0ea);box-shadow:0 4px 18px rgba(0,0,0,.12)}
+#previewWrap .step{font-size:16px}
 #preview{border:1.5px solid var(--mscrm-border,#ddd6ca);border-radius:10px;padding:18px;background:#fff;overflow:auto}
+#preview img{max-width:100%;height:auto}
+#preview table{margin-left:auto;margin-right:auto}
 .step{color:#4a5568;font-weight:700}
 .rich{width:100%;box-sizing:border-box;overflow-wrap:anywhere;word-break:break-word;padding:10px 12px;border:1.5px solid var(--mscrm-border,#c9c4bb);border-radius:8px;font-size:14px;font-family:inherit;line-height:1.55;min-height:64px;background:#fff}
 .rich:focus{outline:2px solid #4a5568}
@@ -99,6 +102,10 @@ the saved template and sends nothing. Sending (with temporary
 adjustments) is CRM Menu → Send email…</p>
 </div>
 
+<div id="sendFields" style="display:none">
+<label>Subject</label>
+<input id="sendSubject">
+</div>
 <div id="createView" style="display:none">
 <label class="designOnly">New template title
 <span class="hint">(this title joins the Send email dropdown
@@ -138,6 +145,19 @@ follows the grid while you build.</p>
 <label><input type="checkbox" id="titleEnabled" checked
  style="width:auto"> Custom title text below the hero</label>
 <div id="titleText" class="rich" contenteditable="true" data-placeholder="Title text"></div>
+<div id="sendExtras" style="display:none">
+<label>Add a line after the header
+<span class="hint">(optional, this send only)</span></label>
+<div id="sendAdded" class="rich" contenteditable="true"></div>
+<label>Add an image after the header
+<span class="hint">(URL or Drive link, optional)</span></label>
+<input id="sendImage">
+<label>Call to action <span class="hint">(same button as Section 4 below — one source, kept in step)</span></label>
+<select id="sendCta"></select>
+<div id="sendTextWrap" style="display:none">
+<label>Email text <span class="hint">(this send only)</span></label>
+<div id="sendEdited" class="rich" contenteditable="true" style="min-height:150px"></div></div>
+</div>
 <p><b>Content rows</b> <span class="hint">(Sections 2 and 3
 are content rows. Each row can be two halves — text on one
 side and an image on the other, or mix them however you like,
@@ -212,26 +232,9 @@ this lead's brand — pick one and it loads straight away)</span></label>
 the regular template editor, exactly as in Templates… — then
 Save edits keeps them and returns to this preview, or Cancel
 edits throws them away. Sending happens from the preview.</span></div>
-<div id="sendFields" style="display:none">
-<label>Subject</label>
-<input id="sendSubject">
-</div>
-<div id="sendExtras" style="display:none">
-<label>Add a line after the header
-<span class="hint">(optional, this send only)</span></label>
-<div id="sendAdded" class="rich" contenteditable="true"></div>
-<label>Add an image after the header
-<span class="hint">(URL or Drive link, optional)</span></label>
-<input id="sendImage">
-<label>Call to action</label>
-<select id="sendCta"></select>
-<div id="sendTextWrap" style="display:none">
-<label>Email text <span class="hint">(this send only)</span></label>
-<div id="sendEdited" class="rich" contenteditable="true" style="min-height:150px"></div></div>
-</div>
 <div id="previewWrap">
 <p><span class="step">Preview</span>
-<span class="hint">— the only one</span></p>
+<span class="hint">— exactly as it sends; judge it here</span></p>
 <div id="preview"></div>
 </div>
 <div id="msg"></div>
@@ -382,6 +385,9 @@ function pickCta(){
  document.getElementById('ctaText').value=c.text||c.title;
  document.getElementById('ctaLink').value=c.link||'';
  ctaColorValue=c.color||'';
+ var sc=document.getElementById('sendCta');
+ if(sc&&[].some.call(sc.options,function(o){
+   return o.value===c.title;}))sc.value=c.title;
  document.getElementById('msg').textContent=
   'Loaded call to action “'+c.title+'” — button text and '+
   'link filled in below; edit them if you like.';
@@ -579,13 +585,13 @@ function richPreview(content){
     String(content||'').replace(/<[^>]+>/g,'').trim()===soleUrl.trim())
   return '<img src="'+esc(previewImgSrc(soleUrl))+'" alt="" '+
    'style="display:block;width:100%;max-width:100%;height:auto;">';
- if(/<\/?(b|strong|i|em|u|span|p|br|ul|ol|li|a|div|font|h[1-6])\b/i
+ if(/<\/?(b|strong|i|em|u|span|p|br|ul|ol|li|a|div|font|img|h[1-6])\b/i
      .test(content||''))return cleanRichClient(content);
  return esc(content||'').replace(/\n/g,'<br>');}
 function setHalf(el,type,content){
  if(!el)return;
  if(type==='image'){el.textContent=content||'';return;}
- if(/<\/?(b|strong|i|em|u|span|p|br|ul|ol|li|a|div|font|h[1-6])\b/i
+ if(/<\/?(b|strong|i|em|u|span|p|br|ul|ol|li|a|div|font|img|h[1-6])\b/i
      .test(content||''))el.innerHTML=cleanRichClient(content);
  else el.innerHTML=esc(content||'').replace(/\n/g,'<br>');}
 function getHalf(el,type){
@@ -620,8 +626,9 @@ document.addEventListener('paste',function(e){
       '⚠ '+(r.message||'Pasted picture not saved.');return;}
      field.focus();
      document.execCommand('insertHTML',false,
-      '<img src="'+r.thumbnail+'" alt="" '+
-      'style="display:block;width:100%;height:auto;">');
+      '<img src="'+r.thumbnail+'" alt="" width="320" '+
+      'style="display:inline-block;width:320px;max-width:100%;'+
+      'height:auto;vertical-align:top;margin:4px;">');
      document.getElementById('msg').textContent=
       '✓ Pasted picture saved to Drive and placed here.';
      richRefresh();
@@ -1066,7 +1073,7 @@ function setSendDisabled(disabled){
 function sendOpts(){
  var opts={subject:val('sendSubject'),
   addedText:getRich('sendAdded'),imageUrl:val('sendImage'),
-  ctaTitle:val('sendCta')};
+  ctaTitle:(sendLayoutLoaded||gridChanged())?'None':val('sendCta')};
  // The regular editor grid is always present in send mode
  // (Luke, Dec 27 — identical editor, main header image
  // included). A saved-layout template sends from the grid;
@@ -1088,7 +1095,8 @@ function sendPreview(){
  google.script.run.withSuccessHandler(function(d){
   document.getElementById('preview').innerHTML=
    '<b>To:</b> '+esc(d.to||'(lead has no email)')+
-   '<br><b>From:</b> '+esc(d.from)+
+   '<br><b>From:</b> '+esc(d.fromName
+     ? d.fromName+' <'+d.from+'>' : d.from)+
    '<br><b>Subject:</b> '+esc(d.subject)+
    (d.sizeWarning?'<p style="color:#9a5b00"><b>'+
      esc(d.sizeWarning)+'</b></p>':'')+
@@ -1240,7 +1248,17 @@ function loadSendTemplate(){
   showSendMode(sendEditing);
   var ctas=(state.ctasByBrand&&
     state.ctasByBrand[val('brand')])||[];
-  fillSelect('sendCta',['None'].concat(ctas),'None');
+  var layoutCta=(d.layout&&d.layout.ctaTitle)||'';
+  if(!layoutCta&&d.layout&&d.layout.ctaEnabled){
+   var details=(state.ctaDetailsByBrand&&
+     state.ctaDetailsByBrand[val('brand')])||[];
+   var match=details.filter(function(c){
+     return c.text===d.layout.ctaText;})[0];
+   if(match)layoutCta=match.title;}
+  fillSelect('sendCta',['None'].concat(ctas),
+   ctas.indexOf(layoutCta)>=0?layoutCta:'None');
+  if(layoutCta&&ctas.indexOf(layoutCta)>=0)
+   document.getElementById('ctaPick').value=layoutCta;
   document.getElementById('msg').textContent=d.approved
    ? '' : 'This template is not approved for send yet.';
   sendPreview();
@@ -1471,7 +1489,16 @@ document.getElementById('sendKey')
 document.getElementById('footerText')
  .addEventListener('input',gridPreview);
 document.getElementById('sendCta')
- .addEventListener('change',queueSendPreview);
+ .addEventListener('change',function(){
+  // One CTA source (Luke, Dec 30): this picker and Section 4
+  // are the same button, kept in step either way.
+  var t=val('sendCta');
+  if(!t||t==='None'){
+   document.getElementById('ctaEnabled').checked=false;
+   document.getElementById('ctaPick').value='';
+  }else{
+   document.getElementById('ctaPick').value=t;pickCta();}
+  queueSendPreview();});
 document.getElementById('ctaPick')
  .addEventListener('change',pickCta);
 document.getElementById('titlePick')

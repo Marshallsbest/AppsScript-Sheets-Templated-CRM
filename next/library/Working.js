@@ -1211,7 +1211,7 @@ function _templateFileContent_(brand, key, primaryColor,
     'cellspacing="0" border="0" ' +
     'style="background-color:#ffffff;">' +
     '<tr><td><img src="' + img + '" alt="' + brand +
-    '" width="640" style="display:block;width:100%;"></td></tr>' +
+    '" width="640" style="display:block;width:100%;max-width:100%;height:auto;"></td></tr>' +
     '<tr><td style="padding:28px 20px;font-family:Arial,' +
     'Helvetica,sans-serif;color:#1c1b1f;">' +
     '<h1 style="margin:0 0 16px;font-size:24px;">' + key +
@@ -1421,9 +1421,28 @@ function _sanitizeRichHtml_(html) {
         // reaching here is dropped rather than bloating the
         // email past the size guard.
         if (!/^https?:\/\//i.test(src)) return '';
+        // Pasted badge/logo rows keep their inline size and
+        // grid (Luke, Dec 30: preview blew every badge full
+        // width). Preserve a sane width attr / style width;
+        // only an explicitly full-width image blocks out.
+        var wAttr = parseInt((attrs.match(
+          /\bwidth\s*=\s*"?([0-9]+)/i) || [])[1], 10);
+        var wStyle = (attrs.match(
+          /width\s*:\s*([0-9]+(?:\.[0-9]+)?)(px|%)/i) || []);
+        var full = wStyle[2] === '%' &&
+          parseFloat(wStyle[1]) >= 90;
+        var px = wStyle[2] === 'px' ? Math.round(parseFloat(wStyle[1]))
+          : (wAttr > 0 ? wAttr : 0);
+        if (full || px >= 600) {
+          return '<img src="' + _escapeHtml_(src) +
+            '" alt="" width="640" style="display:block;' +
+            'width:100%;max-width:100%;height:auto;">';
+        }
+        var w = px > 0 ? Math.min(px, 600) : 160;
         return '<img src="' + _escapeHtml_(src) +
-          '" alt="" width="640" style="display:block;' +
-          'width:100%;max-width:100%;height:auto;">';
+          '" alt="" width="' + w + '" style="display:inline-block;' +
+          'width:' + w + 'px;max-width:100%;height:auto;' +
+          'vertical-align:top;margin:4px;">';
       }
       if (lower === 'a') {
         var href = (attrs.match(/\bhref\s*=\s*"([^"]*)"/i) ||
@@ -1476,7 +1495,7 @@ function _richTextHtml_(content) {
       '" alt="" width="640" style="display:block;' +
       'width:100%;max-width:100%;height:auto;">';
   }
-  if (/<\/?(b|strong|i|em|u|span|p|br|ul|ol|li|a|div|font|h[1-6])\b/i
+  if (/<\/?(b|strong|i|em|u|span|p|br|ul|ol|li|a|div|font|img|h[1-6])\b/i
       .test(text)) {
     return _sanitizeRichHtml_(text);
   }
@@ -1608,7 +1627,8 @@ function _layoutHalf_(half, side, spacingPx, spacingBottomPx) {
     return '<td class="mscrm-stack" width="' + width +
       '" valign="top" style="' + imagePad + 'max-width:' +
       width + ';">' +
-      '<img src="' + _escapeHtml_(_norm_(half.content)) +
+      '<img class="mscrm-half-img" src="' +
+      _escapeHtml_(_norm_(half.content)) +
       '" alt="" width="' + (full ? '640' : '320') +
       '" style="display:block;width:100%;' +
       'max-width:100%;height:auto;">' +
@@ -1769,7 +1789,7 @@ function buildTemplateHtml(brand, title, layout) {
         ('https://placehold.co/1200x400?text=' +
          encodeURIComponent(brand))) +
       '" alt="' + _escapeHtml_(brand) +
-      '" width="640" style="display:block;width:100%;"></td></tr>');
+      '" width="640" style="display:block;width:100%;max-width:100%;height:auto;"></td></tr>');
   }
   if (layout.titleEnabled) {
     rows.push('<tr><td style="padding:24px 20px 0;font-family:' +
@@ -1852,7 +1872,7 @@ function buildTemplateHtml(brand, title, layout) {
     rows.push('<tr><td style="padding:0;background-color:' +
       _escapeHtml_(footerColor) + ';"><img src="' +
       _escapeHtml_(_norm_(layout.footerImage)) +
-      '" alt="" width="640" style="display:block;width:100%;">' +
+      '" alt="" width="640" style="display:block;width:100%;max-width:100%;height:auto;">' +
       '</td></tr>');
   } else if (layout.footerType === 'image') {
     // No footer image chosen: omit it entirely rather than
@@ -1888,7 +1908,8 @@ function buildTemplateHtml(brand, title, layout) {
     'padding-right:0!important;box-sizing:border-box}' +
     '.mscrm-stack-text{padding-left:20px!important;' +
     'padding-right:20px!important}' +
-    '.mscrm-stack img{width:100%!important;height:auto!important}}' +
+    '.mscrm-stack img{max-width:100%!important;height:auto!important}' +
+    '.mscrm-stack img.mscrm-half-img{width:100%!important}}' +
     '</style>\n<title>' + _escapeHtml_(title) +
     ' - ' + _escapeHtml_(brand) + '</title>\n' +
     '<!-- MS-CRM template built from the section layout grid: ' +
@@ -2086,7 +2107,7 @@ function buildFooterHtml(design) {
   if (design.layout === 'image-top' && _norm_(design.image)) {
     inner = '<tr><td style="padding:0;"><img src="' +
       _escapeHtml_(_norm_(design.image)) + '" alt="" width="640" ' +
-      'style="display:block;width:100%;"></td></tr>' +
+      'style="display:block;width:100%;max-width:100%;height:auto;"></td></tr>' +
       '<tr>' + textCell + '</tr>';
   } else if (design.layout === 'image-left' &&
       _norm_(design.image)) {
@@ -2817,7 +2838,11 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
   // the brand's library, rendered above the footer with its
   // link placeholders resolved. 'None'/blank adds nothing;
   // an unknown title adds nothing rather than guessing.
-  if (_norm_(opts.ctaTitle) && _key_(opts.ctaTitle) !== 'none') {
+  // One CTA source (Luke, Dec 30): when the layout grid is
+  // present its Section 4 button is the button; the send
+  // extras picker mirrors it and must not add a second one.
+  if (!opts.layout && _norm_(opts.ctaTitle) &&
+      _key_(opts.ctaTitle) !== 'none') {
     var chosen = listCallToActions(spreadsheetId, brand)
       .filter(function (c) {
         return _key_(c.title) === _key_(opts.ctaTitle);
@@ -3047,6 +3072,35 @@ function getTemplateForEdit(spreadsheetId, brand, key) {
   var file = _templateFile_(spreadsheetId, brand, key);
   var html = file ? file.getBlob().getDataAsString() : '';
   var savedLayout = file ? parseTemplateLayout(html) : null;
+  if (savedLayout) {
+    savedLayout = _layoutWithBrandColors_(spreadsheetId, brand,
+      savedLayout);
+    // Footer signature field populated from the saved footer
+    // (Luke, Dec 30: field blank while footer rendered). A
+    // footer link lifted from a row, or the designed footer's
+    // image, fills the field the editor shows.
+    if (!_norm_(savedLayout.footerImage)) {
+      var lifted = '';
+      _layoutRows_(savedLayout).forEach(function (sec) {
+        lifted = lifted ||
+          _soleDriveLink_(sec.full && sec.full.content) ||
+          _soleDriveLink_(sec.left && sec.left.content) ||
+          _soleDriveLink_(sec.right && sec.right.content);
+      });
+      lifted = lifted || _soleDriveLink_(savedLayout.footerText);
+      if (lifted) {
+        savedLayout.footerImage = lifted;
+        if (savedLayout.footerType !== 'designed') {
+          savedLayout.footerType = 'image';
+        }
+      } else {
+        var design = getFooterDesign(spreadsheetId, brand).design;
+        if (design && _norm_(design.image)) {
+          savedLayout.footerImage = _norm_(design.image);
+        }
+      }
+    }
+  }
   return {
     brand: brand, key: key,
     subject: row ? row.subject : subjectForKey(brand, key),
@@ -3055,8 +3109,6 @@ function getTemplateForEdit(spreadsheetId, brand, key) {
     templateLink: row ? _norm_(row.link) : '',
     approved: row ? !!row.approved : false,
     layout: savedLayout
-      ? _layoutWithBrandColors_(spreadsheetId, brand,
-          savedLayout) : null
   };
 }
 

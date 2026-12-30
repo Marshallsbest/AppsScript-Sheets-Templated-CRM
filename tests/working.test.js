@@ -2332,3 +2332,44 @@ test('v92 pasted pictures upload to Drive and survive sanitize', () => {
   assert.ok(rich.includes('thumbnail?id='), rich);
   assert.ok(!rich.includes('data:image'), 'data URL dropped');
 });
+
+test('v93 inline badge images keep size; hero height auto', () => {
+  const { lib } = workingSetup(null, ['Brand 1']);
+  const rich = lib._richTextHtml_(
+    '<div><img src="https://x.example/badge1.png" width="120">' +
+    '<img src="https://x.example/badge2.png" style="width:90px">' +
+    '<img src="https://x.example/wide.png" style="width:100%"></div>');
+  assert.match(rich, /badge1[^>]*width="120"[^>]*inline-block;width:120px/);
+  assert.match(rich, /badge2[^>]*width="90"[^>]*inline-block;width:90px/);
+  assert.match(rich, /wide[^>]*width="640"[^>]*display:block;width:100%/);
+  assert.ok(!/badge1[^>]*;width:100%/.test(rich), rich);
+  const html = lib.buildTemplateHtml('Brand 1', 'X', {
+    heroEnabled: true, heroImage: 'https://x.example/hero.png',
+    titleEnabled: false, rows: [], ctaEnabled: false,
+    footerType: 'text', footerText: 'hi' });
+  assert.match(html, /hero\.png[^>]*max-width:100%;height:auto/);
+  assert.match(html, /img\.mscrm-half-img\{width:100%!important\}/);
+});
+
+test('v93 layout CTA is the one source; footer field populated', () => {
+  const { lib } = workingSetup(null, ['Brand 1']);
+  const layout = { heroEnabled: false, titleEnabled: false,
+    rows: [{ mode: 'full', full: { type: 'text',
+      content: 'https://drive.google.com/file/d/FOOTERFILEID1234567890/view' },
+      left: { type: 'text', content: '' },
+      right: { type: 'image', content: '' } }],
+    ctaEnabled: true, ctaText: 'Book a call',
+    ctaLink: '[BOOKING_LINK]', footerType: 'image',
+    footerImage: '', footerText: '' };
+  const draft = plain(lib.prepareEmail('work1', 'Brand 1',
+    'Introduction', { Email: 'a@b.example' },
+    { layout, ctaTitle: 'Book a call' }));
+  assert.equal((draft.htmlBody.match(/Book a call/g) || []).length, 1,
+    draft.htmlBody);
+  lib.createTemplateFromLayout('work1', 'Brand 1', 'Introduction',
+    layout);
+  const edit = plain(lib.getTemplateForEdit('work1', 'Brand 1',
+    'Introduction'));
+  assert.ok(edit.layout.footerImage.includes('FOOTERFILEID'),
+    JSON.stringify(edit.layout));
+});

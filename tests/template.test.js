@@ -1865,3 +1865,27 @@ test('v92 pasted picture upload wrapper + paste handler present', () => {
   assert.ok(designer.includes("addEventListener('paste'"));
   assert.ok(designer.includes('apiUploadPastedImage'));
 });
+
+test('v93 editor order, From name, CTA sync, prominent preview', () => {
+  for (const dir of ['next/template', 'next/feeder-brand-1']) {
+    const html = fs.readFileSync(
+      path.join(ROOT, dir, 'TemplateDesigner.html'), 'utf8');
+    assert.ok(html.indexOf('id="sendFields"') <
+      html.indexOf('id="createView"'), dir + ' subject first');
+    assert.ok(html.indexOf('id="titleText"') <
+      html.indexOf('id="sendExtras"') &&
+      html.indexOf('id="sendExtras"') <
+      html.indexOf('Content rows'),
+      dir + ' add line/image near header');
+    assert.ok(html.includes("d.fromName+' <'+d.from+'>'"),
+      dir + ' From shows brand name');
+    assert.ok(html.includes('layoutCta') &&
+      html.includes("ctaTitle:(sendLayoutLoaded||gridChanged())?'None'"),
+      dir + ' CTA one source');
+    assert.match(html, /#previewWrap\{[^}]*border:2px/);
+    assert.ok(html.includes('exactly as it sends'));
+    assert.ok(!html.includes(
+      "style=\"display:block;width:100%;height:auto;\">'"),
+      dir + ' paste not full width');
+  }
+});
