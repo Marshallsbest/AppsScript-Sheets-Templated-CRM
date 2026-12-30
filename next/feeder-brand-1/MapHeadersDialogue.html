@@ -101,7 +101,7 @@ google.script.run.withSuccessHandler(function(r){
 
 document.getElementById('save').onclick=function(){
  var btn=this;busyStart(btn,'Saving…');
- document.getElementById('msg').textContent='Saving\\u2026';
+ document.getElementById('msg').textContent='Saving\u2026';
  var mappings=[];
  document.querySelectorAll('select').forEach(function(sel){
   var t=state.tabs[+sel.getAttribute('data-sheet')];
@@ -135,7 +135,7 @@ document.getElementById('save').onclick=function(){
 function showDone(text){busyEnd(document.getElementById('save'),'Saved',true);
   document.body.innerHTML=
    '<div style="text-align:center;padding:18px 6px">'+
-   '<div style="font-size:44px;color:#2e7d32">\\u2713</div>'+
+   '<div style="font-size:44px;color:#2e7d32">\u2713</div>'+
    '<h2>Mappings saved</h2>'+
    '<p>'+esc(text)+'</p>'+
    '<button class="primary" '+

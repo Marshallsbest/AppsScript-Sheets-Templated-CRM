@@ -596,6 +596,7 @@
  * @property {Object.<string, string[]>} templatesByBrand template titles per brand (expandable)
  * @property {Object.<string, string[]>} ctasByBrand call-to-action titles per brand (expandable)
  * @property {Object.<string, CallToAction[]>} [ctaDetailsByBrand] saved call to actions per brand
+ * @property {string} [selectedBrand] remembered sidebar brand filter ('' = all brands), added by the bound wrapper
  */
 /**
  * Save-outcome payload from the calling form: the worked lead

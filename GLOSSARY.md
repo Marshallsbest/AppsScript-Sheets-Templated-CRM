@@ -511,6 +511,8 @@ preview+send even when baked full-width pre-v93 (v96).
 
 **After-header image** — Send-only image inserted as a table row after the header/title; a paragraph inside the email table would be foster-parented before the table (v98).
 
+**Sidebar brand filter** — Brand selector at the top of the calling sidebar/web app: All brands, or one brand (with queue count) showing only that brand's leads. Remembered per person in UserProperties (`MSCRM_SIDEBAR_BRAND_<id>`, blank = all), so the sidebar reopens on the brand being worked; it never filters anyone else's queue (v99).
+
 **Proof point** — A fresh, concrete reason to re-contact a lead,
 inserted at send time into a template's `[New proof point]`
 placeholder (the Re-engagement template carries one, blank by

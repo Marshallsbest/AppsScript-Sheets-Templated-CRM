@@ -1992,3 +1992,52 @@ test('v97 section cards: own card per section, move up/down', () => {
       dir + ' pick image after cards, before preview');
   }
 });
+
+test('v99 sidebar brand filter persists, ellipsis never literal', () => {
+  const { env, ctx, mscrm } = setup({
+    getQueue: { items: [], brands: ['Brand 1', 'Brand 2'] },
+  });
+  assert.equal(ctx._sidebarBrandKey_(), 'MSCRM_SIDEBAR_BRAND_bound1');
+  assert.equal(ctx._sidebarBrand_(), '', 'all brands by default');
+  assert.deepEqual(plain(ctx.apiSetSidebarBrand(' Brand 2 ')),
+    { ok: true, brand: 'Brand 2' });
+  assert.equal(env.userProperties.get('MSCRM_SIDEBAR_BRAND_bound1'),
+    'Brand 2', 'one-brand pick remembered per person');
+  const queue = ctx.apiGetQueue();
+  assert.equal(queue.selectedBrand, 'Brand 2',
+    'queue reopens filtered to the remembered brand');
+  assert.deepEqual(plain(mscrm.calls),
+    [{ method: 'getQueue', args: ['bound1'] }]);
+  ctx.apiSetSidebarBrand('');
+  assert.equal(ctx.apiGetQueue().selectedBrand, '',
+    'blank clears back to all brands');
+  const broken = setup({ getQueue: { items: [], brands: [] } });
+  broken.env.userPropertiesThrow = true;
+  assert.equal(broken.ctx._sidebarBrand_(), '',
+    'properties failure loads unfiltered, never blank queue');
+  assert.deepEqual(plain(broken.ctx.apiSetSidebarBrand('Brand 1')),
+    { ok: true, brand: 'Brand 1' });
+  for (const dir of ['next/template', 'next/feeder-brand-1']) {
+    for (const file of ['MS_CRM_Sidebar.html', 'MS_CRM_WebApp.html']) {
+      const html = fs.readFileSync(path.join(ROOT, dir, file), 'utf8');
+      assert.ok(html.includes('id="brandFilter"') &&
+        html.includes('onchange="brandChanged()"') &&
+        html.includes('function setupBrandFilter()') &&
+        html.includes('function renderQueue()') &&
+        html.includes('apiSetSidebarBrand(brandFilter)') &&
+        html.includes("brandKey(it['Brand'])===brandKey(brandFilter)"),
+        dir + '/' + file + ' one-brand selector filters the queue');
+      assert.ok(html.includes('>Send email…</button>'),
+        dir + '/' + file + ' ellipsis renders, not the escape');
+      assert.ok(!html.includes('Send email' + String.fromCharCode(92) +
+        'u2026</button>'),
+        dir + '/' + file + ' no literal escape in button text');
+    }
+    const map = fs.readFileSync(
+      path.join(ROOT, dir, 'MapHeadersDialogue.html'), 'utf8');
+    const bs = String.fromCharCode(92);
+    assert.ok(!map.includes(bs + bs + 'u2026') &&
+      !map.includes(bs + bs + 'u2713'),
+      dir + ' MapHeaders saving/check escapes not double-escaped');
+  }
+});

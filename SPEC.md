@@ -296,6 +296,9 @@ Deployment and live-testing remain Luke's gate.
   preview+send, absent = original order (v97).
 - Add image after header = table row after header/title;
   empty `&nbsp;` rich fields add nothing, never literal (v98).
+- Calling sidebar/web app Brand selector: All brands or one brand
+  (queue count shown) filters queue cards; pick persisted per person
+  (UserProperties, blank = all) and restored on open (v99).
 - Tutorial video link in Settings Help; Watch the tutorial menu
   item + Getting Started.
 - New Status retired (not seeded/offered; data untouched).

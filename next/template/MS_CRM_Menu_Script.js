@@ -1193,11 +1193,49 @@ function apiCreateSheet(role, name, opts) {
   return res;
 }
 /**
- * @function apiGetQueue
- * @description Sidebar/web-app pass-through: calling queue, brands, lists, and template keys.
- * @returns {QueueResult} library getQueue result
+ * @function _sidebarBrandKey_
+ * @description UserProperties key for this person's calling-sidebar brand filter on this document (blank value = all brands).
+ * @param {string} [spreadsheetId]  document ID (defaults to this sheet)
+ * @returns {string} properties key for the sidebar brand filter
  */
-function apiGetQueue() { return MSCRM.getQueue(_ssId_()); }
+function _sidebarBrandKey_(spreadsheetId) {
+  return 'MSCRM_SIDEBAR_BRAND_' + (spreadsheetId || _ssId_());
+}
+/**
+ * @function _sidebarBrand_
+ * @description This person's remembered calling-sidebar brand filter for this document, or '' for all brands. A properties failure reports '' so the queue still loads unfiltered.
+ * @returns {string} remembered brand name, or '' for all brands
+ */
+function _sidebarBrand_() {
+  try {
+    return String(PropertiesService.getUserProperties()
+      .getProperty(_sidebarBrandKey_()) || '').trim();
+  } catch (e) { return ''; }
+}
+/**
+ * @function apiGetQueue
+ * @description Sidebar/web-app pass-through: calling queue, brands, lists, and template keys, plus this person's remembered brand filter (selectedBrand; '' = all brands) so the sidebar reopens on the one brand they were working.
+ * @returns {QueueResult} library getQueue result with selectedBrand
+ */
+function apiGetQueue() {
+  var queue = MSCRM.getQueue(_ssId_());
+  queue.selectedBrand = _sidebarBrand_();
+  return queue;
+}
+/**
+ * @function apiSetSidebarBrand
+ * @description Remembers this person's calling-sidebar brand filter for this document (blank = all brands), so picking one brand sticks across sidebar opens. Per-person: it never filters anyone else's queue.
+ * @param {string} brand  brand to show, or '' for all brands
+ * @returns {{ok: boolean, brand: string}} stored filter
+ */
+function apiSetSidebarBrand(brand) {
+  var value = String(brand == null ? '' : brand).trim();
+  try {
+    PropertiesService.getUserProperties()
+      .setProperty(_sidebarBrandKey_(), value);
+  } catch (e) {}
+  return { ok: true, brand: value };
+}
 /**
  * @function apiLogCallTime
  * @description Sidebar quick-select: log call time on the loaded lead (Luke, Dec 29).
