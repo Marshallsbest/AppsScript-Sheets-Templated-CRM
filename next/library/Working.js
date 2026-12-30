@@ -1428,6 +1428,21 @@ function _sanitizeRichHtml_(html) {
 }
 
 /**
+ * @function _soleDriveLink_
+ * @description The Drive file URL when content is nothing but that link (bare or as its own anchor) — a footer image pasted as text (Luke, Dec 30) — else ''.
+ * @param {string|undefined} content  text/rich content
+ * @returns {string} Drive file URL or ''
+ */
+function _soleDriveLink_(content) {
+  var text = String(content || '');
+  var sole = text.trim().match(
+    /^(?:<p[^>]*>|<div[^>]*>)?\s*(?:<a\b[^>]*href="([^"]+)"[^>]*>[\s\S]*?<\/a>|(https:\/\/drive\.google\.com\/file\/d\/[-\w]+[^\s<]*))\s*(?:<\/p>|<\/div>)?$/i);
+  var url = sole ? (sole[1] || sole[2] || '') : '';
+  return (/drive\.google\.com\/file\/d\/[-\w]+/.test(url) &&
+    _norm_(text.replace(/<[^>]+>/g, '')) === _norm_(url))
+    ? url : '';
+}
+/**
  * @function _richTextHtml_
  * @description Renders designer text content for email: rich HTML from the WYSIWYG editor is sanitized to inline styles, while plain-text content (older templates) still loads as escaped paragraphs exactly as before.
  * @param {string} content  row half or title content, rich or plain
@@ -1484,12 +1499,12 @@ function _cleanEmptyEmailBits_(html, values) {
       function (tag, href, inner) {
         var label = _norm_(inner.replace(/<[^>]+>/g, ''));
         if (label && label !== _norm_(href)) return tag;
-        return '<img src="' + _escapeHtml_(href) +
+        return '<img class="mscrm-footer-image" src="' + _escapeHtml_(href) +
           '" alt="" width="640" style="display:block;' +
           'width:100%;max-width:100%;height:auto;">';
       })
     .replace(/<p([^>]*)>\s*(https:\/\/drive\.google\.com\/file\/d\/[-\w]+[^\s<]*)\s*<\/p>/gi,
-      '<img src="$2" alt="" width="640" style="display:block;' +
+      '<img class="mscrm-footer-image" src="$2" alt="" width="640" style="display:block;' +
       'width:100%;max-width:100%;height:auto;">')
     .replace(
     /<img\b[^>]*?\bsrc="([^"]*)"[^>]*>/gi,
@@ -1516,6 +1531,22 @@ function _cleanEmptyEmailBits_(html, values) {
       }
       return inner;
     });
+  // Converted footer image goes last, after the CTA
+  // (Section 5), not where the link was pasted (Luke, Dec 30).
+  /** @type {string[]} */
+  var footerImgs = [];
+  out = out.replace(
+    /<img\b[^>]*class="mscrm-footer-image"[^>]*>/gi,
+    function (tag) { footerImgs.push(tag); return ''; });
+  if (footerImgs.length) {
+    var footerRow = footerImgs.map(function (tag) {
+      return '<tr><td style="padding:0;">' + tag + '</td></tr>';
+    }).join('');
+    var tableEnd = out.toLowerCase().lastIndexOf('</table>');
+    out = tableEnd >= 0
+      ? out.slice(0, tableEnd) + footerRow + out.slice(tableEnd)
+      : out + footerRow;
+  }
   return out;
 }
 /**
@@ -1737,7 +1768,28 @@ function buildTemplateHtml(brand, title, layout) {
         : _escapeHtml_(title)) +
       '</h1></td></tr>');
   }
-  _layoutRows_(layout).forEach(function (sec) {
+  // A content row holding only the footer Drive link is the
+  // Section 5 footer image, wherever it was pasted (Luke,
+  // Dec 30: above awards/CTA) — lift it after the CTA.
+  var liftedFooterImage = '';
+  var layoutRows = _layoutRows_(layout).filter(function (sec) {
+    var rowSole = _soleDriveLink_(sec.full && sec.full.content) ||
+      _soleDriveLink_(sec.left && sec.left.content) ||
+      _soleDriveLink_(sec.right && sec.right.content);
+    if (rowSole && !liftedFooterImage) {
+      liftedFooterImage = rowSole;
+      return false;
+    }
+    return true;
+  });
+  if (liftedFooterImage && layout.footerType !== 'designed' &&
+      !_norm_(layout.footerImage)) {
+    layout = Object.assign({}, layout, {
+      footerType: 'image', footerImage: liftedFooterImage,
+      footerText: _soleDriveLink_(layout.footerText)
+        ? '' : layout.footerText });
+  }
+  layoutRows.forEach(function (sec) {
     rows.push(dividerFor(sec.dividerBefore));
     // Full-width row, no width margins (Luke, Dec 29);
     // background/divider/image flush, text inset in its cell.
@@ -1917,6 +1969,7 @@ function createTemplateFromLayout(spreadsheetId, brand, title,
   if (layout && layout.approved != null) {
     _stampApproved_(ss, brand, title, !!layout.approved);
   }
+  _invalidateCaches_(spreadsheetId);
   return { ok: true, created: 1, existing: 0,
            folder: 'MS-CRM Email Templates/' + brand,
            link: file.getUrl(), message: size.message };
@@ -2066,6 +2119,7 @@ function saveFooterDesign(spreadsheetId, brand, design) {
   setSetting(spreadsheetId, 'FOOTER_' + key, file.getUrl());
   setSetting(spreadsheetId, 'FOOTER_DESIGN_' + key,
     JSON.stringify(design));
+  _invalidateCaches_(spreadsheetId);
   return { ok: true, created: 1, existing: 0,
            folder: 'MS-CRM Email Templates/' + brand,
            link: file.getUrl() };
@@ -2450,7 +2504,8 @@ function _htmlToText_(html) {
     .replace(/<a\b[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi,
       function (m, url, label) {
         var clean = label.replace(/<[^>]+>/g, '').trim();
-        return (url && clean && url !== clean)
+        if (!url || /^\[[A-Z_]+\]$/.test(url)) return clean;
+        return (clean && url !== clean)
           ? clean + ' (' + url + ')' : (clean || url);
       })
     .replace(/<br\s*\/?>/gi, '\n')
@@ -2850,6 +2905,35 @@ function saveTemplateEdits(spreadsheetId, brand, key, subject,
   var settings = getSettings(spreadsheetId);
   var values = _placeholderValues_(spreadsheetId, brand,
     lead || {}, settings);
+  // Layout templates round-trip identical (Luke, Dec 30:
+  // save/reload came back plain text, Book a call (), raw
+  // footer link). The Edit text box is a derived plain-text
+  // view; rebuilding the body from it destroys rows, images,
+  // CTA and footer. A layout template therefore saves only
+  // subject + Approved here — layout edits save from the
+  // grid (createTemplateFromLayout), never from this text.
+  if (parseTemplateLayout(rawFile)) {
+    var layoutSubject = _norm_(subject)
+      ? _reversePlaceholders_(_norm_(subject), values)
+      : row.subject;
+    if (layoutSubject !== row.subject && row.row) {
+      var lsh = _sheet_(_ss_(spreadsheetId), SETTINGS_SHEET);
+      if (lsh) lsh.getRange(row.row, 26).setValue(layoutSubject);
+    }
+    if (approved != null) {
+      _stampApproved_(_ss_(spreadsheetId), brand, key,
+        !!approved);
+    }
+    _invalidateCaches_(spreadsheetId);
+    base.ok = true;
+    base.subject = layoutSubject;
+    base.footerMarkerKept = true;
+    base.message = 'Saved — layout, images, button and ' +
+      'footer kept exactly as designed. Edit the rows in ' +
+      'the layout grid; the plain-text box does not rebuild ' +
+      'a layout template. Nothing was sent.';
+    return base;
+  }
   var raw = rawFile;
   var at = _emailInsertPoint_(raw);
   var headerHtml = raw.slice(0, at);
@@ -2908,6 +2992,7 @@ function saveTemplateEdits(spreadsheetId, brand, key, subject,
     _stampApproved_(_ss_(spreadsheetId), brand, key,
       !!approved);
   }
+  _invalidateCaches_(spreadsheetId);
   base.ok = true;
   base.subject = savedSubject;
   base.imagesDropped = imagesDropped;

@@ -567,6 +567,11 @@ function fixPreviewDriveImages(){
  document.querySelectorAll('#preview img').forEach(function(im){
   var fixed=previewImgSrc(im.getAttribute('src'));
   if(fixed&&fixed!==im.getAttribute('src'))im.src=fixed;});}
+function soleDriveClient(content){
+ var sole=String(content||'').trim().match(/^(?:<p[^>]*>|<div[^>]*>)?\s*(?:<a\b[^>]*href="([^"]+)"[^>]*>[\s\S]*?<\/a>|(https:\/\/drive\.google\.com\/file\/d\/[-\w]+[^\s<]*))\s*(?:<\/p>|<\/div>)?$/i);
+ var url=sole?(sole[1]||sole[2]||''):'';
+ return (/drive\.google\.com\/file\/d\/[-\w]+/.test(url)&&
+  String(content||'').replace(/<[^>]+>/g,'').trim()===url.trim())?url:'';}
 function richPreview(content){
  var sole=String(content||'').trim().match(/^(?:<p[^>]*>|<div[^>]*>)?\s*(?:<a\b[^>]*href="([^"]+)"[^>]*>[\s\S]*?<\/a>|(https:\/\/drive\.google\.com\/file\/d\/[-\w]+[^\s<]*))\s*(?:<\/p>|<\/div>)?$/i);
  var soleUrl=sole?(sole[1]||sole[2]||''):'';
@@ -909,25 +914,6 @@ function createFromLayout(){
  var layout=collectLayout();
  layout.approved=document.getElementById('approvedCreate')
    .checked;
- if(false){ layout={
-  brandColor:val('brandColor'),
-  secondaryColor:val('secondaryColor'),
-  footerColor:val('footerColor'),
-  dividers:document.getElementById('dividers').checked,
-  ctaDividerBefore:document.getElementById('ctaDivider').checked,
-  footerDividerBefore:
-   document.getElementById('footerDivider').checked,
-  heroEnabled:document.getElementById('heroEnabled').checked,
-  heroImage:val('heroImage'),
-  titleEnabled:document.getElementById('titleEnabled').checked,
-  titleText:getHalf(document.getElementById('titleText'),'text'),
-  rows:collectRows(),
-  ctaEnabled:document.getElementById('ctaEnabled').checked,
-  ctaText:val('ctaText'),ctaLink:val('ctaLink'),
-  ctaTitle:val('ctaPick')||undefined,
-  ctaColor:ctaColorValue||undefined,
-  footerType:val('footerType'),footerImage:val('footerImage'),
-  footerText:getRich('footerText')}; }
  busyStart(document.getElementById('createBtn'),'Saving…');
  document.getElementById('msg').textContent=
   'Creating template from layout…';
@@ -940,8 +926,13 @@ function createFromLayout(){
    return;}
   document.getElementById('msg').textContent=
    '✓ Template created: '+title+' - '+val('brand')+
-   ' in Drive '+r.folder+'. “'+title+'” now appears in the '+
-   'Send email template dropdown for '+val('brand')+'.';
+   ' in Drive '+r.folder+'. '+
+   (document.getElementById('approvedCreate').checked
+    ? '“'+title+'” now appears in the Send email and Info '+
+      'to be sent lists for '+val('brand')+'.'
+    : 'It is not Approved for send yet, so it will not '+
+      'appear in the Send email / Info to be sent lists — '+
+      'tick Approved for send and save to list it.');
   if(state&&state.templatesByBrand){
    var list=state.templatesByBrand[val('brand')]||[];
    if(list.indexOf(title)<0)list.push(title);
@@ -1030,6 +1021,11 @@ function collectLayout(){
   rows:collectRows(),
   ctaEnabled:document.getElementById('ctaEnabled').checked,
   ctaText:val('ctaText'),ctaLink:val('ctaLink'),
+  ctaTitle:val('ctaPick')||undefined,
+  ctaColor:ctaColorValue||undefined,
+  ctaDividerBefore:document.getElementById('ctaDivider').checked,
+  footerDividerBefore:
+   document.getElementById('footerDivider').checked,
   footerType:val('footerType'),footerImage:val('footerImage'),
   footerText:getRich('footerText')};}
 function gridChanged(){
@@ -1331,7 +1327,12 @@ function gridPreview(){
        document.getElementById('titleText'),'text'))
     : esc(val('newTitle')||'New template'))+
    '</h1></td></tr>';}
+ var liftedFooter='';
  collectRows().forEach(function(r){
+   var rowSole=soleDriveClient(r.full&&r.full.content)||
+    soleDriveClient(r.left&&r.left.content)||
+    soleDriveClient(r.right&&r.right.content);
+   if(rowSole&&!liftedFooter){liftedFooter=rowSole;return;}
    var bg=r.backgroundColor&&
     /^#[0-9a-fA-F]{6}$/.test(r.backgroundColor)
     ?r.backgroundColor:'';
@@ -1356,7 +1357,13 @@ function gridPreview(){
    esc(val('ctaText')||'Book a call')+'</span></td></tr>';}
  rows+=dividerFor(
   document.getElementById('footerDivider').checked);
- if(val('footerType')==='designed'){
+ if(liftedFooter&&val('footerType')!=='designed'&&
+    !val('footerImage')){
+  rows+='<tr><td style="padding:0;background-color:'+
+   esc(val('footerColor'))+';"><img src="'+
+   esc(previewImgSrc(liftedFooter))+'" alt="" '+
+   'style="display:block;width:100%;"></td></tr>';
+ }else if(val('footerType')==='designed'){
   rows+='<tr><td style="padding:24px 20px;background-color:'+
    esc(val('footerColor'))+';font-family:Arial,Helvetica,'+
    'sans-serif;font-size:14px;">Your designed footer for '+

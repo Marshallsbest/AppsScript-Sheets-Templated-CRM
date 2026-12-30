@@ -609,3 +609,7 @@ v87 (Dec 29): editor halves stay half — left/right row columns are equal flex 
 v88 (Dec 29): busy feedback — Save/Send/designer/Settings/sidebar actions put a Material spinner and Saving…/Sending… with elapsed seconds on the button itself plus a fixed status pill visible while scrolled, then ✓ Saved/Sent (or ⚠ plain failure); a greyed button never reads as frozen.
 
 v89 (Dec 30): a lone Google Drive file link pasted where a footer/row image belongs renders as the image (preview and send; Drive images embed inline on send), never as raw link text between dividers; labelled Drive links stay links. Dialogue previews show Drive images via thumbnail so the footer/hero/row image is visible before sending.
+
+v90 (Dec 30): layout templates save/reload round-trip identical — designer Edit save no longer rebuilds a layout template from derived plain text (which dropped rows/images/CTA/footer: plain text, Book a call (), raw footer link); it saves subject + Approved only, layout edits save from the grid. collectLayout carries CTA title/colour and divider toggles. Template/footer saves invalidate caches so an approved template appears in Send/Info lists at once; create message says plainly when unapproved templates will not list.
+
+v91 (Dec 30): footer image ordering — a row holding only the footer Drive link is lifted to Section 5 after the call to action (build, prepareEmail cleanup and grid preview alike), never above the awards text/CTA; preview equals send.

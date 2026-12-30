@@ -2231,3 +2231,87 @@ test('v89 lone Drive footer link renders as image, not link text', () => {
   assert.ok(html.includes('<img src="' + url + '"'), html);
   assert.ok(!html.includes('>' + url + '</a>'));
 });
+
+test('v90 layout template save/reload round-trips identical', () => {
+  const { lib } = workingSetup(null, ['Brand 1']);
+  const url = 'https://drive.google.com/file/d/' +
+    'AbCdEfGhIjKlMnOpQrStUvWxYz012345/view';
+  const layout = {
+    brandColor: '#112233', secondaryColor: '#445566',
+    footerColor: '#445566', dividers: true,
+    heroEnabled: false, titleEnabled: true, titleText: 'Hello',
+    rows: [{ mode: 'full',
+      full: { type: 'text', content: 'Body words' },
+      left: { type: 'text', content: '' },
+      right: { type: 'image', content: '' },
+      dividerBefore: true, spacingTop: 'none',
+      spacingBottom: 'small' }],
+    ctaEnabled: true, ctaText: 'Book a call',
+    ctaLink: '[BOOKING_LINK]', ctaDividerBefore: false,
+    footerDividerBefore: true, footerType: 'image',
+    footerImage: url, footerText: '', approved: true,
+    subject: 'Hi [SALON_NAME]' };
+  const made = lib.createTemplateFromLayout('work1', 'Brand 1',
+    'Round Trip', layout);
+  assert.equal(made.ok, true, made.message);
+  // Appears in the email list at once (approved + no stale cache).
+  const send = plain(lib.getSendEditorState('work1'));
+  assert.ok((send.templatesByBrand['Brand 1'] || [])
+    .includes('Round Trip'), JSON.stringify(send.templatesByBrand));
+  const before = plain(lib.getTemplateForEdit('work1', 'Brand 1',
+    'Round Trip'));
+  assert.ok(before.layout, 'layout stored');
+  assert.equal(before.layout.footerImage, url);
+  assert.equal(before.layout.ctaDividerBefore, false);
+  // Designer Edit save with derived plain text must not rebuild.
+  const saved = lib.saveTemplateEdits('work1', 'Brand 1',
+    'Round Trip', 'Hi [SALON_NAME]',
+    'Hello\n\nBody words\n\nBook a call ()\n\n' + url, {}, true);
+  assert.equal(saved.ok, true, saved.message);
+  const after = plain(lib.getTemplateForEdit('work1', 'Brand 1',
+    'Round Trip'));
+  assert.deepEqual(after.layout, before.layout);
+  const prep = lib.prepareEmail('work1', 'Brand 1', 'Round Trip',
+    { Email: 'a@example.com', 'Company Name': 'Salon A' });
+  assert.ok(prep.htmlBody.includes('<img src="' + url + '"'),
+    'footer image, not raw link');
+  assert.ok(!prep.htmlBody.includes('Book a call ()'));
+  assert.ok(!prep.textBody.includes('Book a call ()'),
+    prep.textBody);
+});
+
+test('v91 footer image lands after CTA, not above awards', () => {
+  const { lib } = workingSetup(null, ['Brand 1']);
+  assert.equal(lib._soleDriveLink_(
+    'https://drive.google.com/file/d/AbCdEfGhIjKlMnOpQrStUvWxYz012345/view'),
+    'https://drive.google.com/file/d/AbCdEfGhIjKlMnOpQrStUvWxYz012345/view');
+  assert.equal(lib._soleDriveLink_('words'), '');
+  const url = 'https://drive.google.com/file/d/' +
+    'AbCdEfGhIjKlMnOpQrStUvWxYz012345/view';
+  assert.equal(lib._soleDriveLink_(url), url);
+  assert.equal(lib._soleDriveLink_('words ' + url), '');
+  const html = lib.buildTemplateHtml('Brand 1', 'Intro', {
+    brandColor: '#112233', heroEnabled: false,
+    titleEnabled: false,
+    rows: [
+      { mode: 'full', full: { type: 'text', content: url },
+        left: { type: 'text', content: '' },
+        right: { type: 'image', content: '' } },
+      { mode: 'full',
+        full: { type: 'text', content: 'Trusted awards text' },
+        left: { type: 'text', content: '' },
+        right: { type: 'image', content: '' } }],
+    ctaEnabled: true, ctaText: 'Book a call',
+    ctaLink: '[BOOKING_LINK]', footerType: 'text',
+    footerText: '' });
+  assert.ok(html.indexOf('Trusted awards') <
+    html.indexOf('Book a call'));
+  assert.ok(html.indexOf('Book a call') <
+    html.indexOf('<img src="' + url + '"'), html);
+  const cleaned = lib._cleanEmptyEmailBits_(
+    '<table><tr><td><p><a href="' + url + '">' + url +
+    '</a></p></td></tr><tr><td>Trusted awards</td></tr>' +
+    '<tr><td>Book a call</td></tr></table>', {});
+  assert.ok(cleaned.indexOf('Book a call') <
+    cleaned.indexOf('<img'), cleaned);
+});
