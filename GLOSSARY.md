@@ -196,7 +196,8 @@ what an unmapped source header means: which existing CRM field it
 supplies, or that it becomes a new CRM field. The default is "add as
 new CRM field", because the rule is to import all fields if
 possible; a field is dropped only by an explicit choice, never by
-being unknown.
+being unknown. Saving is batched (v101): one read, in-memory
+apply, one write per changed column; one black-pill spinner only.
 
 **Compile** (verb) — Running the feeder's standardization pass:
 ticked source rows are translated through the Field Map into CRM

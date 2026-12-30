@@ -35,7 +35,9 @@ Deployment and live-testing remain Luke's gate.
   feeder menu (CRM Menu → Add a lead sheet…, Luke Dec 22): creates
   or adopts the sheet, adds its Field Map column and Import?/Status
   preparation; the sheet name is the Lead Source stamped at compile.
-  Brand-page tick transfer runs on an installable (authorized) edit
+  Mapping saves and compile status write-backs are batched
+  (one grid read, in-memory apply, one write per changed column /
+  status run; v101). Brand-page tick transfer runs on an installable (authorized) edit
   trigger (self-installed on open/authorize), never a simple onEdit;
   already-ticked leads sweep into the dashboard queue on open.
 - The lead compiler outputs standardized rows whose headers are

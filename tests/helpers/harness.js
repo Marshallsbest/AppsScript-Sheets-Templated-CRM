@@ -443,6 +443,8 @@ class MockSheet {
   showSheet() { this.hidden = false; return this; }
   isSheetHidden() { return this.hidden; }
   setFrozenRows(n) { this.frozenRows = n; return this; }
+  getFrozenRows() { return this.frozenRows || 0; }
+  getFrozenColumns() { return this.frozenColumns || 0; }
   setHiddenGridlines(v) { this.hiddenGridlines = v; return this; }
   setFrozenColumns(n) { this.frozenColumns = n; return this; }
   setColumnWidth(col, width) { this.columnWidths[col] = width; return this; }

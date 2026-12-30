@@ -626,3 +626,42 @@ test('addSourceSheet creates/adopts a recognised lead sheet', () => {
   assert.equal(lib.addSourceSheet('feed1', '  ').ok, false);
   assert.equal(lib.addSourceSheet('feed1', 'Bad/Name').ok, false);
 });
+
+test('v101 mapping save is batched; one black spinner only', () => {
+  const { lib } = feederSetup();
+  // Many mappings across sheets/fields in one save still land.
+  const mappings = [];
+  for (let i = 0; i < 30; i++) {
+    mappings.push({ tab: 'Samples Sent', sourceField: 'h' + i,
+      crmField: 'Field ' + i });
+  }
+  mappings.push({ tab: 'Meta Leads', sourceField: 'email',
+    crmField: 'Notes' });
+  const res = plain(lib.saveHeaderMappings('feed1', mappings));
+  assert.deepEqual(res, { ok: true, saved: 31 });
+  const fs = require('fs');
+  const path = require('path');
+  const feeder = fs.readFileSync(
+    path.join(__dirname, '..', 'next/library/Feeder.js'), 'utf8');
+  const save = feeder.slice(
+    feeder.indexOf('function saveHeaderMappings'),
+    feeder.indexOf('function prepareFeeder'));
+  assert.ok(!save.includes('_rows_(fm)') &&
+    !save.includes('.setValue('),
+    'save never re-reads the grid or writes cell by cell');
+  assert.ok(save.includes('one write per changed') ||
+    save.includes('changed column'),
+    'batched column writes documented');
+  for (const dir of ['next/template', 'next/feeder-brand-1']) {
+    const html = fs.readFileSync(
+      path.join(__dirname, '..', dir, 'MapHeadersDialogue.html'),
+      'utf8');
+    assert.ok(!html.includes('btn-spin'),
+      dir + ' no green button spinner');
+    assert.ok(html.includes('mscrm-busy-pill') &&
+      html.includes('_busyBtn.textContent=t'),
+      dir + ' black pill is the only spinner');
+    assert.ok(html.includes("_busyLabel='Compiling"),
+      dir + ' compile phase labelled, not Saving');
+  }
+});

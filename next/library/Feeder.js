@@ -204,18 +204,25 @@ function ensureFieldMapGrid(fm) {
     /** @type {Object.<string, boolean>} */
     var have = {};
     _rows_(fm).forEach(function (r) { have[_norm_(r[0])] = true; });
-    var nextRow = Math.max(fm.getLastRow(), 1) + 1;
-    CRM_HEADERS.forEach(function (h) {
-      if (!have[h]) { fm.getRange(nextRow++, 1).setValue(h); }
+    var missingRows = CRM_HEADERS.filter(function (h) {
+      return !have[h];
     });
-    BLUEPRINTS.feeder.sourceTabs.forEach(function (tab) {
-      if (headers.indexOf(tab) < 0) {
-        fm.getRange(1, fm.getLastColumn() + 1).setValue(tab)
-          .setFontWeight('bold');
-      }
-    });
-    fm.setFrozenRows(1);
-    fm.setFrozenColumns(1);
+    if (missingRows.length) {
+      fm.getRange(Math.max(fm.getLastRow(), 1) + 1, 1,
+        missingRows.length, 1)
+        .setValues(missingRows.map(function (h) { return [h]; }));
+    }
+    var missingTabs = BLUEPRINTS.feeder.sourceTabs
+      .filter(function (tab) { return headers.indexOf(tab) < 0; });
+    if (missingTabs.length) {
+      fm.getRange(1, fm.getLastColumn() + 1, 1, missingTabs.length)
+        .setValues([missingTabs]).setFontWeight('bold');
+    }
+    // Only touch freeze panes when they are wrong: every Apps
+    // Script call is a round trip, and this runs on each save
+    // (Luke, Dec 30 — mapping save took ~2 minutes).
+    if (fm.getFrozenRows() !== 1) fm.setFrozenRows(1);
+    if (fm.getFrozenColumns() !== 1) fm.setFrozenColumns(1);
     return;
   }
   // Transpose the brief v39/v40 layout back (Source Sheet in A1,
@@ -412,6 +419,11 @@ function compileLeads(spreadsheetId) {
   var skipped = 0;
   /** @type {string[]} */
   var newFields = [];
+  // Batched status write-back + cached lookups (Luke, Dec 30):
+  // compile follows a mapping save, and per-row setValue calls
+  // made the pair read as one ~2 minute save.
+  /** @type {string|null} */
+  var brandIndustry = null;
 
   var fmHeaders = _headers_(/** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (_sheet_(ss, 'Field Map')));
   var sourceTabs = BLUEPRINTS.feeder.sourceTabs.slice();
@@ -440,6 +452,9 @@ function compileLeads(spreadsheetId) {
       if (newFields.indexOf(h) < 0) newFields.push(h);
     });
     var hasChecks = headers[0] === 'Import?';
+    var outHeaders = _headers_(compiler).filter(Boolean);
+    /** @type {Object.<number, string>} */
+    var statusWrites = {};
     _rows_(sh).forEach(function (row, rowIdx) {
       var sheetRow = rowIdx + 2;
       var hasData = row.slice(hasChecks ? 2 : 0).some(function (v) {
@@ -448,7 +463,7 @@ function compileLeads(spreadsheetId) {
       if (!hasData) return;
       if (hasChecks && row[0] !== true) {
         if (!_norm_(row[1])) {
-          sh.getRange(sheetRow, 2).setValue('Not imported');
+          statusWrites[sheetRow] = 'Not imported';
         }
         return;
       }
@@ -471,7 +486,7 @@ function compileLeads(spreadsheetId) {
       if (!_norm_(rec['Company Name']) && !_norm_(rec['Customer Name'])
           && !_norm_(rec['Email']) && !_norm_(rec['Phone'])) {
         if (hasChecks) {
-          sh.getRange(sheetRow, 2).setValue('Skipped (no contact)');
+          statusWrites[sheetRow] = 'Skipped (no contact)';
         }
         return;
       }
@@ -479,7 +494,7 @@ function compileLeads(spreadsheetId) {
       if (seen[identity]) {
         skipped++;
         if (hasChecks) {
-          sh.getRange(sheetRow, 2).setValue('Duplicate');
+          statusWrites[sheetRow] = 'Duplicate';
         }
         return;
       }
@@ -490,26 +505,49 @@ function compileLeads(spreadsheetId) {
         // Brand card industry inherits to new leads (Luke,
         // Dec 28); the profile is copied into this feeder's
         // Settings when the brand card is saved/connected.
-        rec['Industry'] = getBrandProfile(spreadsheetId, brand)
-          .industry || 'Unassigned';
+        if (brandIndustry === null) {
+          brandIndustry = getBrandProfile(spreadsheetId, brand)
+            .industry || 'Unassigned';
+        }
+        rec['Industry'] = brandIndustry;
       }
       rec['Customer Number'] =
         numbering.prefix + '-' + (numbering.next++);
-      var outHeaders = _headers_(compiler).filter(Boolean);
       var out = outHeaders.map(function (h) {
         return rec[h] != null ? rec[h] : '';
       });
       if (exclusions.indexOf(_key_(rec['Industry'])) >= 0) {
         toFlag.push(out);
-        if (hasChecks) sh.getRange(sheetRow, 2).setValue('Flagged');
+        if (hasChecks) statusWrites[sheetRow] = 'Flagged';
       } else {
         toCompile.push(out);
-        if (hasChecks) sh.getRange(sheetRow, 2).setValue('Imported');
+        if (hasChecks) statusWrites[sheetRow] = 'Imported';
       }
     });
+    // One setValues per contiguous run of status rows.
+    var statusRows = Object.keys(statusWrites)
+      .map(Number).sort(function (a, b) { return a - b; });
+    for (var si = 0; si < statusRows.length;) {
+      var runStart = statusRows[si];
+      var run = [[statusWrites[runStart]]];
+      si++;
+      while (si < statusRows.length &&
+          statusRows[si] === runStart + run.length) {
+        run.push([statusWrites[statusRows[si]]]);
+        si++;
+      }
+      sh.getRange(runStart, 2, run.length, 1).setValues(run);
+    }
   });
 
   var width = _headers_(compiler).filter(Boolean).length;
+  // Rows compiled before a later sheet added a field are shorter
+  // than the final width; pad so the batched write fits.
+  [toCompile, toFlag].forEach(function (rows) {
+    rows.forEach(function (r) {
+      while (r.length < width) r.push('');
+    });
+  });
   _ensureHeaders_(flagged, _headers_(compiler).filter(Boolean));
   if (toCompile.length) {
     compiler.getRange(compiler.getLastRow() + 1, 1,
@@ -646,7 +684,7 @@ function getHeaderMappingState(spreadsheetId) {
 
 /**
  * @function saveHeaderMappings
- * @description Saves owner-chosen header mappings into the Field Map grid: removes each source field from every row of its sheet column, then adds it to the chosen CRM field row (creating the row for a new field). A blank CRM field leaves the header unmapped/ignored.
+ * @description Saves owner-chosen header mappings into the Field Map grid: removes each source field from every row of its sheet column, then adds it to the chosen CRM field row (creating the row for a new field). A blank CRM field leaves the header unmapped/ignored. Batched (Luke, Dec 30): one grid read, mappings applied in memory, one write per changed column — never a re-read and cell write per mapping.
  * @param {string} spreadsheetId  ID of the spreadsheet (from the bound wrapper)
  * @param {FieldMapping[]} mappings  [{ tab, sourceField, crmField }]
  * @returns {SaveMappingsResult} { ok, saved }
@@ -656,49 +694,82 @@ function saveHeaderMappings(spreadsheetId, mappings) {
   // Callers run setup/compile first, which ensures the Field Map.
   var fm = /** @type {GoogleAppsScript.Spreadsheet.Sheet} */ (_sheet_(ss, 'Field Map'));
   ensureFieldMapGrid(fm);
-  (mappings || []).forEach(function (m) {
+  var list = mappings || [];
+  if (!list.length) return { ok: true, saved: 0 };
+  // Batched save (Luke, Dec 30): the old loop re-read the whole
+  // grid twice per mapping and wrote cell by cell — dozens of
+  // mappings meant hundreds of Apps Script round trips and a
+  // ~2 minute save. Now: one read of the used grid, every
+  // mapping applied in memory, then one setValues per changed
+  // column (a handful of writes however many mappings).
+  var lastRow = Math.max(fm.getLastRow(), 1);
+  var width = Math.max(fm.getLastColumn(), 1);
+  var grid = fm.getRange(1, 1, lastRow, width).getValues()
+    .map(function (r) {
+      return r.map(function (v) { return _norm_(v); });
+    });
+  var before = grid.map(function (r) { return r.slice(); });
+  /** @param {number} w @returns {void} */
+  function padTo(w) {
+    grid.forEach(function (r) {
+      while (r.length < w) r.push('');
+    });
+    before.forEach(function (r) {
+      while (r.length < w) r.push('');
+    });
+  }
+  list.forEach(function (m) {
     var tab = _norm_(m.tab), sf = _norm_(m.sourceField);
     var cf = _norm_(m.crmField);
     if (!tab || !sf) return;
-    var headers = _headers_(fm);
-    var col = headers.indexOf(tab);
+    var col = grid[0].indexOf(tab);
     if (col < 1) {
-      col = fm.getLastColumn();
-      fm.getRange(1, col + 1).setValue(tab).setFontWeight('bold');
-      col = col; // 0-based index of new column
-      headers = _headers_(fm);
-      col = headers.indexOf(tab);
+      col = grid[0].length;
+      padTo(col + 1);
+      grid[0][col] = tab;
     }
     // Remove this source field from every row in the sheet column.
-    var rows = _rows_(fm);
-    rows.forEach(function (r, i) {
-      var aliases = String(r[col] || '').split(',')
+    for (var i = 1; i < grid.length; i++) {
+      var aliases = String(grid[i][col] || '').split(',')
         .map(_norm_).filter(function (a) {
           return a && _key_(a) !== _key_(sf);
         });
-      if (aliases.join(', ') !== _norm_(r[col])) {
-        fm.getRange(i + 2, col + 1).setValue(aliases.join(', '));
-      }
-    });
+      grid[i][col] = aliases.join(', ');
+    }
     if (!cf) return; // unmapped / ignored: leave absent
     // Add to the chosen CRM field row (create row if new field).
     var rowIdx = -1;
-    _rows_(fm).forEach(function (r, i) {
-      if (_key_(r[0]) === _key_(cf)) rowIdx = i + 2;
-    });
-    if (rowIdx < 0) {
-      rowIdx = Math.max(fm.getLastRow(), 1) + 1;
-      fm.getRange(rowIdx, 1).setValue(cf);
+    for (var j = 1; j < grid.length; j++) {
+      if (_key_(grid[j][0]) === _key_(cf)) rowIdx = j;
     }
-    var cell = fm.getRange(rowIdx, col + 1);
-    var existing = String(cell.getValue() || '').split(',')
+    if (rowIdx < 0) {
+      rowIdx = grid.length;
+      var fresh = [];
+      for (var k = 0; k < grid[0].length; k++) fresh.push('');
+      fresh[0] = cf;
+      grid.push(fresh);
+      before.push(fresh.map(function () { return ''; }));
+    }
+    var existing = String(grid[rowIdx][col] || '').split(',')
       .map(_norm_).filter(Boolean);
     if (existing.map(_key_).indexOf(_key_(sf)) < 0) {
       existing.push(sf);
     }
-    cell.setValue(existing.join(', '));
+    grid[rowIdx][col] = existing.join(', ');
   });
-  return { ok: true, saved: (mappings || []).length };
+  // One write per changed column; untouched columns (and any
+  // formatting/formulas in them) are left exactly as they were.
+  for (var c = 0; c < grid[0].length; c++) {
+    var changed = false;
+    for (var r = 0; r < grid.length; r++) {
+      if (grid[r][c] !== before[r][c]) { changed = true; break; }
+    }
+    if (!changed) continue;
+    var range = fm.getRange(1, c + 1, grid.length, 1)
+      .setValues(grid.map(function (row) { return [row[c]]; }));
+    if (c >= width) range.setFontWeight('bold');
+  }
+  return { ok: true, saved: list.length };
 }
 
 /**

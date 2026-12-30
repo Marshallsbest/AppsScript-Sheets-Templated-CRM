@@ -132,7 +132,12 @@ Already Added, Field Map, Settings, and lead source sheets
   arrive. The Field Map (sources across the top, one CRM field
   per row) maps source headers to CRM fields; unmapped headers
   open a mapping dialogue, defaulting to "add as new CRM
-  field" so all fields import. Unknown fields become real CRM
+  field" so all fields import. Saving mappings is batched — one
+  Field Map read, mappings applied in memory, one write per
+  changed column, and compile status write-backs batched by run
+  (Luke, Dec 30, v101; the per-mapping re-read/cell-write loop
+  took ~2 minutes). The dialogue shows one spinner, the black
+  pill; the save button greys with plain text. Unknown fields become real CRM
   fields flowing compiler → brand page → dashboard → CRM.
 - Only ticked (`Import?`) source rows compile; Status is
   written back to the source sheet. Compiler headers are
