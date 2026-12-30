@@ -2421,3 +2421,26 @@ test('v97 section cards: sectionOrder reorders preview+send blocks', () => {
     'dupes/unknown dropped, missing appended');
   assert.match(moved, /MSCRM_LAYOUT:/, 'order saved in layout marker');
 });
+
+test('v98 add image after header is a table row after title; nbsp never literal', () => {
+  const { lib } = workingSetup(null, ['Brand 1']);
+  const layout = {
+    heroEnabled: true, heroImage: 'https://x.example/logo.png',
+    titleEnabled: true, titleText: 'SorryTitle',
+    rows: [{ mode: 'full',
+      full: { type: 'text', content: 'BodyWords' } }],
+    ctaEnabled: false, footerType: 'text', footerText: 'FootSign',
+  };
+  const draft = plain(lib.prepareEmail('work1', 'Brand 1',
+    'Pricing', { Email: 'ada@example.com' },
+    { layout, imageUrl: 'https://x.example/after.jpg',
+      addedText: '&nbsp;' }));
+  assert.match(draft.htmlBody,
+    /logo\.png[\s\S]*SorryTitle[\s\S]*<tr><td style="padding:0;"><img src="https:\/\/x\.example\/after\.jpg"[\s\S]*BodyWords/,
+    'image after header/title, as a table row (no foster-parenting)');
+  assert.ok(!draft.htmlBody.includes('&amp;nbsp;'), 'no literal nbsp');
+  assert.ok(!draft.htmlBody.includes('&nbsp;'), 'empty added line adds nothing');
+  assert.equal(lib._richTextHtml_('&nbsp;'), '');
+  assert.equal(lib._cleanEmptyEmailBits_('<p>&amp;nbsp;</p>', {}),
+    '<p> </p>');
+});

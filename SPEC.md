@@ -294,6 +294,8 @@ Deployment and live-testing remain Luke's gate.
   signature each own card, position labelled; Move up/down reorders
   sections, row arrows reorder rows; layout.sectionOrder drives
   preview+send, absent = original order (v97).
+- Add image after header = table row after header/title;
+  empty `&nbsp;` rich fields add nothing, never literal (v98).
 - Tutorial video link in Settings Help; Watch the tutorial menu
   item + Getting Started.
 - New Status retired (not seeded/offered; data untouched).

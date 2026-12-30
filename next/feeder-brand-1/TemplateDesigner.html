@@ -596,6 +596,7 @@ function saveTemplate(){
 
 function cleanRichClient(html){
  return String(html||'')
+  .replace(/&(?:amp;)?nbsp;/gi,' ')
   .replace(/<(script|style|iframe)[\s\S]*?<\/\1>/gi,'')
   .replace(/\son\w+="[^"]*"/gi,'')
   .replace(/\son\w+='[^']*'/gi,'')

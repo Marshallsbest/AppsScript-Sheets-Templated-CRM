@@ -1306,6 +1306,7 @@ function createEmailTemplateFiles(spreadsheetId) {
  */
 function _sanitizeRichHtml_(html) {
   var out = String(html || '')
+    .replace(/&amp;nbsp;/gi, '&nbsp;')
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<(script|style|iframe|object|embed|form|head|title)[\s\S]*?<\/\1>/gi, '')
     .replace(/<(script|style|iframe|object|embed|link|meta|input|button)[^>]*>/gi, '');
@@ -1504,7 +1505,12 @@ function _richTextHtml_(content) {
       .test(text)) {
     return _sanitizeRichHtml_(text);
   }
-  return _textToHtml_(_norm_(text));
+  // An empty contenteditable often holds only '&nbsp;'
+  // (Luke, Dec 30: it showed literally below the title);
+  // entities are spaces, never visible text.
+  var plain = _norm_(text.replace(/&(?:amp;)?nbsp;|&#0*160;/gi,
+    ' '));
+  return plain ? _textToHtml_(plain) : '';
 }
 
 /**
@@ -1531,6 +1537,7 @@ function _cleanEmptyEmailBits_(html, values) {
   var fallback = _norm_(values.BOOKING_LINK) ||
     _norm_(values.BRAND_LINK);
   var out = String(html || '')
+    .replace(/&amp;nbsp;/gi, ' ')
     .replace(/<a\b[^>]*href="(https:\/\/drive\.google\.com\/file\/d\/[-\w]+[^"]*)"[^>]*>([\s\S]*?)<\/a>/gi,
       function (tag, href, inner) {
         var label = _norm_(inner.replace(/<[^>]+>/g, ''));
@@ -2663,7 +2670,9 @@ function _emailInsertPoint_(html) {
  * @returns {string} section HTML, or '' when text is blank
  */
 function _wrapInsertedText_(text, headerHtml) {
-  if (!_norm_(text)) return '';
+  if (!_norm_(String(text || '')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&(?:amp;)?nbsp;|&#0*160;/gi, ' '))) return '';
   var paras = _richTextHtml_(/** @type {string} */ (text)); // WYSIWYG rich or plain (Luke, Dec 29)
   var opens = (headerHtml.match(/<table\b/gi) || []).length;
   var closes = (headerHtml.match(/<\/table>/gi) || []).length;
@@ -2881,11 +2890,23 @@ function prepareEmail(spreadsheetId, brand, key, lead, opts) {
     bodyHtml = _wrapInsertedText_(opts.editedText, headerHtml) +
       _closeOpenEmailTags_(headerHtml);
   }
-  var imageHtml = _norm_(opts.imageUrl)
-    ? '<p style="margin:0 0 1em;"><img src="' +
+  // Add-an-image-after-the-header (Luke, Dec 30): the image
+  // must be a table row like added text — a <p> inside the
+  // email table is foster-parented by browsers to BEFORE
+  // the table, so it landed above the header logo.
+  var imageTag = _norm_(opts.imageUrl)
+    ? '<img src="' +
       _norm_(opts.imageUrl).replace(/"/g, '&quot;') +
-      '" alt="" style="max-width:100%;display:block;"></p>'
+      '" alt="" width="640" style="display:block;width:100%;' +
+      'max-width:100%;height:auto;">'
     : '';
+  var tableOpen = ((headerHtml.match(/<table\b/gi) || [])
+      .length >
+    (headerHtml.match(/<\/table>/gi) || []).length);
+  var imageHtml = !imageTag ? ''
+    : tableOpen
+      ? '<tr><td style="padding:0;">' + imageTag + '</td></tr>'
+      : '<p style="margin:0 0 1em;">' + imageTag + '</p>';
   var finalHtml = headerHtml + imageHtml +
     _wrapInsertedText_(opts.addedText, headerHtml) + bodyHtml;
   // Chosen call to action (Luke, Dec 24): a saved button from
