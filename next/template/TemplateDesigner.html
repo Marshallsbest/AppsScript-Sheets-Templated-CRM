@@ -29,6 +29,15 @@ button:disabled{opacity:.45;cursor:default}
 .hexIn{margin-top:6px;font-family:monospace}
 input[type=color]{height:42px;padding:4px;cursor:pointer}
 .layout-row{border-radius:10px;padding:2px 10px 10px;margin-bottom:8px}
+.section-card{border:2px solid var(--mscrm-border,#c9c4bb);border-radius:12px;padding:14px 16px 16px;margin:14px 0;background:var(--mscrm-card,#fff)}
+.section-card-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:1.5px solid var(--mscrm-border,#ddd6ca);padding-bottom:10px;margin-bottom:6px}
+.section-badge{background:#4a5568;color:#fff;border-radius:999px;min-width:28px;height:28px;line-height:28px;text-align:center;font-weight:700}
+.section-card-head .secTitle{font-size:16px;font-weight:700}
+.section-card-head .secWhere{color:#5f5a52;font-size:12.5px}
+.section-card-head .secMove{margin-left:auto;display:flex;gap:6px}
+.section-card-head .secMove button{padding:6px 12px}
+.layout-row{border:1.5px solid var(--mscrm-border,#ddd6ca);background:var(--mscrm-bg,#f3f0ea)}
+
 .richBar{display:flex;gap:5px;flex-wrap:wrap;align-items:center;border:1.5px solid var(--mscrm-border,#c9c4bb);border-bottom:0;border-radius:8px 8px 0 0;padding:6px;margin:10px 0 0;background:var(--mscrm-bg,#f3f0ea)}
 .richBar button{padding:5px 9px}
 .richBar select{width:auto;padding:6px}
@@ -116,12 +125,17 @@ for the brand)</span></label>
 <p class="hint designOnly">Pick a pre-made template name above
 to overwrite that template with this layout (you will be asked
 to confirm), or type a brand-new name.</p>
-<p><span class="step">Layout grid.</span> Choose the sections
-first, then the fields follow your choices. The template is
-saved as “&lt;Title&gt; - &lt;Brand&gt;.html” in Drive MS-CRM
-Email Templates / brand folder. The single preview below
-follows the grid while you build.</p>
+<p><span class="step">Layout grid.</span> Each part of the
+email is its own card below, in the order it sends. Use
+<b>Move up / Move down</b> on a card to move that whole
+section, and the arrows on each content row to move rows
+inside their card. The template is saved as
+“&lt;Title&gt; - &lt;Brand&gt;.html” in Drive MS-CRM Email
+Templates / brand folder. The single preview below follows
+the cards while you build.</p>
 
+<div class="section-card">
+<div class="section-card-head"><span class="secTitle">Colours</span><span class="secWhere">Whole email — dividers, button and footer background</span></div>
 <div class="row">
 <div><label>Brand primary colour (dividers + button)</label>
 <input type="color" id="brandColor" value="#4a5568"><input class="hexIn" id="brandColorHexIn" placeholder="Type hex, e.g. #d45d00" title="Type a hex colour with or without #" oninput="hexTyped(this,'brandColor')" onchange="hexTyped(this,'brandColor',true)">
@@ -139,7 +153,11 @@ follows the grid while you build.</p>
  <span class="hint">(sets every section break; each break
  below — every row, Section 4, Section 5 — can then be
  switched on or off on its own)</span></label>
-<p><b>Section 1</b></p>
+</div>
+<div id="sectionCards">
+<div class="section-card" data-section="header">
+<div class="section-card-head"><span class="section-badge">1</span><span class="secTitle">Header</span><span class="secWhere">Hero banner + title · <span class="secPos"></span></span><span class="secMove"><button class="ghost secUp" onclick="moveSection(this,-1)" title="Move this section up in the email">↑ Move up</button><button class="ghost secDown" onclick="moveSection(this,1)" title="Move this section down in the email">↓ Move down</button></span></div>
+
 <label><input type="checkbox" id="heroEnabled" checked
  style="width:auto"> Main header image (hero banner)</label>
 <input id="heroImage" placeholder="Hero image URL or Google Drive file link (blank = placeholder)">
@@ -157,7 +175,10 @@ follows the grid while you build.</p>
 <label>Email text <span class="hint">(this send only)</span></label>
 <div id="sendEdited" class="rich" contenteditable="true" style="min-height:150px"></div></div>
 </div>
-<p><b>Content rows</b> <span class="hint">(Sections 2 and 3
+</div>
+<div class="section-card" data-section="rows">
+<div class="section-card-head"><span class="section-badge">1</span><span class="secTitle">Content rows</span><span class="secWhere">Main message · <span class="secPos"></span></span><span class="secMove"><button class="ghost secUp" onclick="moveSection(this,-1)" title="Move this section up in the email">↑ Move up</button><button class="ghost secDown" onclick="moveSection(this,1)" title="Move this section down in the email">↓ Move down</button></span></div>
+<p><span class="hint">(Sections 2 and 3
 are content rows. Each row can be two halves — text on one
 side and an image on the other, or mix them however you like,
 for a modern, magazine-style layout — or one full-width block
@@ -167,7 +188,9 @@ its own background colour.)</span></p>
 <div id="rows"></div>
 <div class="btns" style="justify-content:flex-start">
 <button class="ghost" onclick="addRow()">+ Add row</button></div>
-<p><b>Section 4</b></p>
+</div>
+<div class="section-card" data-section="cta">
+<div class="section-card-head"><span class="section-badge">1</span><span class="secTitle">Call to action</span><span class="secWhere">Button · <span class="secPos"></span></span><span class="secMove"><button class="ghost secUp" onclick="moveSection(this,-1)" title="Move this section up in the email">↑ Move up</button><button class="ghost secDown" onclick="moveSection(this,1)" title="Move this section down in the email">↓ Move down</button></span></div>
 <label><input type="checkbox" id="ctaDivider" checked
  style="width:auto" onchange="gridPreview()">
  Divider line above Section 4</label>
@@ -186,7 +209,9 @@ one fills the button text and link below)</span></label>
 <div><label>Button link</label>
 <input id="ctaLink" placeholder="[BOOKING_LINK]"></div>
 </div>
-<p><b>Section 5 — footer signature</b></p>
+</div>
+<div class="section-card" data-section="footer">
+<div class="section-card-head"><span class="section-badge">1</span><span class="secTitle">Footer signature</span><span class="secWhere">Sign-off · <span class="secPos"></span></span><span class="secMove"><button class="ghost secUp" onclick="moveSection(this,-1)" title="Move this section up in the email">↑ Move up</button><button class="ghost secDown" onclick="moveSection(this,1)" title="Move this section down in the email">↓ Move down</button></span></div>
 <label><input type="checkbox" id="footerDivider" checked
  style="width:auto" onchange="gridPreview()">
  Divider line above Section 5</label>
@@ -198,6 +223,8 @@ one fills the button text and link below)</span></label>
 </select>
 <input id="footerImage" placeholder="Footer signature image URL or Google Drive file link (embedded inline on send)">
 <div id="footerText" class="rich" contenteditable="true"></div>
+</div>
+</div>
 <div class="btns" style="justify-content:flex-start">
 <button class="ghost" onclick="togglePicker()">
 Pick an image from my Drive</button></div>
@@ -932,6 +959,7 @@ function applyLayout(layout,title){
  document.getElementById('footerImage').value=
   layout.footerImage||'';
  setRich('footerText',layout.footerText||'');
+ reorderSectionCards(layout.sectionOrder);
  colourHex();}
 function disarmCreate(){
  createArmed=false;clearTimeout(createArmTimer);
@@ -1056,6 +1084,42 @@ function togglePicker(){
  else queueEditPreview();};
    grid.appendChild(cell);});
  }).withFailureHandler(fail).apiListDriveImages();}
+/* Section cards (Luke, Dec 30): each section is its own
+   card; Move up/down reorders whole sections, row arrows
+   reorder rows inside the Content rows card. Card order is
+   saved as layout.sectionOrder and drives preview + send. */
+function sectionOrderClient(){
+ var out=[];
+ document.querySelectorAll('#sectionCards .section-card')
+  .forEach(function(c){out.push(c.getAttribute('data-section'));});
+ return out.length?out:['header','rows','cta','footer'];}
+function renumberSectionCards(){
+ var cards=document.querySelectorAll('#sectionCards .section-card');
+ cards.forEach(function(c,i){
+  c.querySelector('.section-badge').textContent=i+1;
+  c.querySelector('.secPos').textContent=
+   'position '+(i+1)+' of '+cards.length+' in the email';
+  c.querySelector('.secUp').disabled=i===0;
+  c.querySelector('.secDown').disabled=i===cards.length-1;});}
+function moveSection(btn,dir){
+ var card=btn.closest('.section-card');
+ var sib=dir<0?card.previousElementSibling
+              :card.nextElementSibling;
+ if(!sib||!sib.classList.contains('section-card'))return;
+ if(dir<0)card.parentNode.insertBefore(card,sib);
+ else card.parentNode.insertBefore(sib,card);
+ renumberSectionCards();gridPreview();}
+function reorderSectionCards(order){
+ var wrap=document.getElementById('sectionCards');
+ if(!wrap)return;
+ var want=(order&&order.length?order:
+  ['header','rows','cta','footer']).slice();
+ ['header','rows','cta','footer'].forEach(function(k){
+  if(want.indexOf(k)<0)want.push(k);});
+ want.forEach(function(k){
+  var c=wrap.querySelector('[data-section="'+k+'"]');
+  if(c)wrap.appendChild(c);});
+ renumberSectionCards();}
 function collectLayout(){
  return {
   brandColor:val('brandColor'),
@@ -1075,7 +1139,8 @@ function collectLayout(){
   footerDividerBefore:
    document.getElementById('footerDivider').checked,
   footerType:val('footerType'),footerImage:val('footerImage'),
-  footerText:getRich('footerText')};}
+  footerText:getRich('footerText'),
+  sectionOrder:sectionOrderClient()};}
 function gridChanged(){
  return JSON.stringify(collectLayout())!==sendBaselineLayout;}
 function setSendDisabled(disabled){
@@ -1372,6 +1437,7 @@ function gridPreview(){
   '<hr style="border:0;border-top:3px solid '+brand+
   ';margin:0;"></td></tr>';
  var dividerFor=function(on){return on?dividerHtml:'';};
+ var blocks={header:'',rows:'',cta:'',footer:''};
  var rows='';
  if(document.getElementById('heroEnabled').checked){
   rows+='<tr><td style="padding:0;">'+
@@ -1389,6 +1455,7 @@ function gridPreview(){
        document.getElementById('titleText'),'text'))
     : esc(val('newTitle')||'New template'))+
    '</h1></td></tr>';}
+ blocks.header=rows;rows='';
  var liftedFooter='';
  collectRows().forEach(function(r){
    var rowSole=soleDriveClient(r.full&&r.full.content)||
@@ -1408,6 +1475,7 @@ function gridPreview(){
      :gridHalf(r.left,'left',r.spacingTop,r.spacingBottom)+
       gridHalf(r.right,'right',r.spacingTop,r.spacingBottom))+
     '</tr></table></td></tr>';});
+ blocks.rows=rows;rows='';
  if(document.getElementById('ctaEnabled').checked){
   rows+=dividerFor(
    document.getElementById('ctaDivider').checked)+
@@ -1417,6 +1485,7 @@ function gridPreview(){
    'font-family:Arial,Helvetica,sans-serif;font-size:15px;'+
    'display:inline-block;">'+
    esc(val('ctaText')||'Book a call')+'</span></td></tr>';}
+ blocks.cta=rows;rows='';
  rows+=dividerFor(
   document.getElementById('footerDivider').checked);
  if(liftedFooter&&val('footerType')!=='designed'&&
@@ -1448,6 +1517,9 @@ function gridPreview(){
    richPreview(getRich('footerText')||
     '[SENDER_NAME]\n[COMPANY_NAME]\n[SENDER_PHONE]')
     .replace(/\n/g,'<br>')+'</td></tr>';}
+ blocks.footer=rows;
+ rows=sectionOrderClient().map(function(k){
+  return blocks[k]||'';}).join('');
  var approxKb=Math.round(JSON.stringify(collectRows()).length
   /102.4)/10;
  document.getElementById('preview').innerHTML=
@@ -1495,6 +1567,7 @@ setRows([
   right:{type:'image',content:''}},
  {left:{type:'image',content:''},
   right:{type:'text',content:''}}]);
+renumberSectionCards();
 document.getElementById('brand')
  .addEventListener('change',function(){
   fillTitles();updateWhich();

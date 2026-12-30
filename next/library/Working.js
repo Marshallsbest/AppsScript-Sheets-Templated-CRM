@@ -1786,8 +1786,27 @@ function _layoutWithBrandColors_(spreadsheetId, brand, layout) {
 }
 
 /**
+ * @function _sectionOrder_
+ * @description Normalizes layout.sectionOrder (section cards, Luke Dec 30): known section keys in the given order, duplicates and unknown keys dropped, missing sections appended in default order. Absent order is the original header/rows/cta/footer, so saved templates render unchanged.
+ * @param {TemplateLayout} layout  section choices and content
+ * @returns {string[]} section keys in email order
+ */
+function _sectionOrder_(layout) {
+  var known = ['header', 'rows', 'cta', 'footer'];
+  /** @type {string[]} */
+  var out = [];
+  ((layout && layout.sectionOrder) || []).forEach(function (k) {
+    if (known.indexOf(k) >= 0 && out.indexOf(k) < 0) out.push(k);
+  });
+  known.forEach(function (k) {
+    if (out.indexOf(k) < 0) out.push(k);
+  });
+  return out;
+}
+
+/**
  * @function buildTemplateHtml
- * @description Builds a complete email template from the section layout grid (Luke, Dec 23; mobile stacking Dec 28 — halves stack full-width under 620px, desktop/Outlook two columns; row background colour Dec 28): Section 1 hero banner image and/or custom title text below it; repeatable content rows between Section 1 and the call to action (as many as added; each row two halves or one full-width block, text-or-image selectable, rows full width edge to edge with only text inset 20px, optional background colour across the whole row; legacy section2/section3 still accepted); Section 4 optional full-width centre call-to-action button; Section 5 footer signature as image URL or text (toggle), on a selectable footer background colour; brand-colour horizontal divider lines between sections when enabled. Consistent spacing throughout; placeholders stay live for send-time filling.
+ * @description Builds a complete email template from the section layout grid (Luke, Dec 23; mobile stacking Dec 28 — halves stack full-width under 620px, desktop/Outlook two columns; row background colour Dec 28): Section 1 hero banner image and/or custom title text below it; repeatable content rows between Section 1 and the call to action (as many as added; each row two halves or one full-width block, text-or-image selectable, rows full width edge to edge with only text inset 20px, optional background colour across the whole row; legacy section2/section3 still accepted); Section 4 optional full-width centre call-to-action button; Section 5 footer signature as image URL or text (toggle), on a selectable footer background colour; brand-colour horizontal divider lines between sections when enabled. Sections render in layout.sectionOrder (section cards with Move up/down, Luke Dec 30); absent order is the original header/rows/cta/footer. Consistent spacing throughout; placeholders stay live for send-time filling.
  * @param {string} brand  brand name
  * @param {string} title  template title/category
  * @param {TemplateLayout} layout  section choices and content
@@ -1810,7 +1829,9 @@ function buildTemplateHtml(brand, title, layout) {
       : layout.dividers !== false;
     return on ? dividerHtml : '';
   };
-  var rows = [];
+  /** @type {Object.<string, string[]>} */
+  var blocks = { header: [], rows: [], cta: [], footer: [] };
+  var rows = blocks.header;
   if (layout.heroEnabled) {
     rows.push('<tr><td style="padding:0;"><img src="' +
       _escapeHtml_(_norm_(layout.heroImage) ||
@@ -1849,6 +1870,7 @@ function buildTemplateHtml(brand, title, layout) {
       footerText: _soleDriveLink_(layout.footerText)
         ? '' : layout.footerText });
   }
+  rows = blocks.rows;
   layoutRows.forEach(function (sec) {
     rows.push(dividerFor(sec.dividerBefore));
     // Full-width row, no width margins (Luke, Dec 29);
@@ -1875,6 +1897,7 @@ function buildTemplateHtml(brand, title, layout) {
               _rowSpacingPx_(sec, 'bottom'))) +
       '</tr></table></td></tr>');
   });
+  rows = blocks.cta;
   if (layout.ctaEnabled) {
     rows.push(dividerFor(layout.ctaDividerBefore));
     rows.push('<tr><td align="center" style="padding:24px 0;">' +
@@ -1890,6 +1913,7 @@ function buildTemplateHtml(brand, title, layout) {
       _escapeHtml_(_norm_(layout.ctaText) || 'Book a call') +
       '</a></td></tr>');
   }
+  rows = blocks.footer;
   rows.push(dividerFor(layout.footerDividerBefore));
   if (layout.footerType === 'designed') {
     // Reference, not a copy: prepareEmail swaps in the current
@@ -1963,7 +1987,9 @@ function buildTemplateHtml(brand, title, layout) {
     'cellpadding="0" cellspacing="0" border="0" ' +
     'style="background-color:#ffffff;max-width:640px;width:100%;' +
     'mso-table-lspace:0pt;mso-table-rspace:0pt;">' +
-    rows.join('') +
+    _sectionOrder_(layout).map(function (k) {
+      return blocks[k].join('');
+    }).join('') +
     '</table></td></tr></table>' +
     '<!--[if mso]></td></tr></table><![endif]-->' +
     '\n</body>\n</html>\n';

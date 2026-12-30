@@ -514,6 +514,7 @@
  * @property {boolean} [footerDividerBefore] divider line above Section 5 footer; absent follows dividers
  * @property {string} [ctaTitle] pre-made call to action loaded into Section 4, when picked from the brand library
  * @property {string} [ctaColor] Section 4 button colour hex; absent uses brand primary
+ * @property {string[]} [sectionOrder] section card order header|rows|cta|footer (Luke, Dec 30); absent = original order
  * @property {boolean} [approved] Approved for send stamp to write on save (Settings AA)
  * @property {string} [subject] subject line to save with the template (Save template and send, Luke Dec 27); absent leaves the saved subject
  */

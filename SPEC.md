@@ -290,6 +290,10 @@ Deployment and live-testing remain Luke's gate.
   in send mode too; assignments normalised #rrggbb (v95).
 - Multi-image blocks/runs render as a ~160px inline badge grid;
   pre-v93 baked full-width badges repaired preview+send (v96).
+- Section cards: Colours/Header/Content rows/Call to action/Footer
+  signature each own card, position labelled; Move up/down reorders
+  sections, row arrows reorder rows; layout.sectionOrder drives
+  preview+send, absent = original order (v97).
 - Tutorial video link in Settings Help; Watch the tutorial menu
   item + Getting Started.
 - New Status retired (not seeded/offered; data untouched).

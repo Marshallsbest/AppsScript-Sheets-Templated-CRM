@@ -507,6 +507,8 @@ v95).
 Multi-image blocks are badge grids (~160px inline), repaired
 preview+send even when baked full-width pre-v93 (v96).
 
+**Section cards** — Each template-editor section (Colours, Header, Content rows, Call to action, Footer signature) is its own card labelled with its position in the email. Move up/down reorders whole sections; row arrows reorder rows inside the Content rows card. Card order saves as `layout.sectionOrder` and drives preview and send (v97); absent order is the original header/rows/cta/footer.
+
 **Proof point** — A fresh, concrete reason to re-contact a lead,
 inserted at send time into a template's `[New proof point]`
 placeholder (the Re-engagement template carries one, blank by

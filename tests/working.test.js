@@ -2395,3 +2395,29 @@ test('v96 pre-v93 baked full-width badges repair to grid', () => {
   assert.match(cleaned, /hero\.png" width="640"/);
   assert.equal((cleaned.match(/width="160"/g) || []).length, 3, cleaned);
 });
+
+test('v97 section cards: sectionOrder reorders preview+send blocks', () => {
+  const { lib } = setup();
+  const base = {
+    heroEnabled: true, heroImage: 'https://x.example/hero.jpg',
+    titleEnabled: true, titleText: 'HeadTitle',
+    rows: [{ mode: 'full',
+      full: { type: 'text', content: 'BodyWords' } }],
+    ctaEnabled: true, ctaText: 'BookNow', ctaLink: 'https://x.example/book',
+    footerType: 'text', footerText: 'FootSign',
+  };
+  const def = lib.buildTemplateHtml('Brand 1', 'T', base);
+  assert.match(def, /HeadTitle[\s\S]*BodyWords[\s\S]*BookNow[\s\S]*FootSign/,
+    'absent order = original header/rows/cta/footer');
+  const moved = lib.buildTemplateHtml('Brand 1', 'T',
+    Object.assign({}, base,
+      { sectionOrder: ['rows', 'cta', 'header', 'footer'] }));
+  assert.match(moved, /BodyWords[\s\S]*BookNow[\s\S]*HeadTitle[\s\S]*FootSign/,
+    'moved sections send in card order');
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(lib._sectionOrder_(
+      { sectionOrder: ['footer', 'footer', 'bogus', 'rows'] }))),
+    ['footer', 'rows', 'header', 'cta'],
+    'dupes/unknown dropped, missing appended');
+  assert.match(moved, /MSCRM_LAYOUT:/, 'order saved in layout marker');
+});

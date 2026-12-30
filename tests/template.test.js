@@ -1901,10 +1901,10 @@ test('v94 Pick image last before Preview, extras/CTA in place', () => {
       at('id="sendImage"') < at('Content rows'),
       dir + ' header extras near header');
     // CTA picker lives in Section 4, before Section 5.
-    assert.ok(at('<p><b>Section 4</b></p>') <
+    assert.ok(at('data-section="cta"') <
       at('id="sendCtaWrap"') &&
       at('id="sendCta"') <
-      at('<p><b>Section 5'),
+      at('data-section="footer"'),
       dir + ' CTA in Section 4');
     assert.ok(!html.slice(at('id="sendExtras"'),
       at('Content rows')).includes('id="sendCta"'),
@@ -1956,5 +1956,39 @@ test('v95 secondary colour accepts values, drives footer', () => {
       dir + ' hint says footer follows secondary');
     assert.ok(html.includes('input[type=color]{height:42px'),
       dir + ' colour swatch visible, not a thin line');
+  }
+});
+
+test('v97 section cards: own card per section, move up/down', () => {
+  for (const dir of ['next/template', 'next/feeder-brand-1']) {
+    const html = fs.readFileSync(
+      path.join(ROOT, dir, 'TemplateDesigner.html'), 'utf8');
+    for (const sec of ['header', 'rows', 'cta', 'footer']) {
+      assert.ok(html.includes(
+        'class="section-card" data-section="' + sec + '"'),
+        dir + ' card for ' + sec);
+    }
+    assert.ok(html.includes('id="sectionCards"'), dir + ' cards wrap');
+    assert.ok(html.includes('onclick="moveSection(this,-1)"') &&
+      html.includes('onclick="moveSection(this,1)"'),
+      dir + ' move section up/down');
+    assert.ok(html.includes('function moveSection(btn,dir)'),
+      dir + ' moveSection');
+    assert.ok(html.includes('sectionOrder:sectionOrderClient()'),
+      dir + ' card order collected into layout');
+    assert.ok(html.includes('reorderSectionCards(layout.sectionOrder)'),
+      dir + ' saved order restores card order');
+    assert.ok(html.includes(
+      "rows=sectionOrderClient().map(function(k){"),
+      dir + ' preview follows card order');
+    assert.ok(html.includes('position ') &&
+      html.includes('in the email'),
+      dir + ' card says where it goes');
+    // Rows still reorder inside their card; picker stays after cards.
+    assert.ok(html.includes('onclick="moveRow(this,-1)"'),
+      dir + ' row move kept');
+    assert.ok(html.indexOf('id="sectionCards"') <
+      html.indexOf('Pick an image from my Drive'),
+      dir + ' pick image after cards, before preview');
   }
 });
