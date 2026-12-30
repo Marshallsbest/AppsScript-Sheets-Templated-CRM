@@ -1812,6 +1812,42 @@ function _sectionOrder_(layout) {
 }
 
 /**
+ * @function _contrastTextColor_
+ * @description Readable footer text colour for a background (Luke, Dec 30: dark footer text on a black footer background was unreadable in preview and the received email). Keeps the preferred colour when its WCAG contrast ratio against the background is at least 3, otherwise returns white or near-black, whichever contrasts more.
+ * @param {string} backgroundColor  footer background hex colour
+ * @param {string} [preferred]  preferred text hex colour
+ * @returns {string} readable text hex colour
+ */
+function _contrastTextColor_(backgroundColor, preferred) {
+  /** @param {string} hex @returns {number} relative luminance */
+  var lum = function (hex) {
+    var v = _validHexColor_(
+      /** @type {CellValue} */ (hex), '');
+    if (!v) return 1;
+    var rgb = [1, 3, 5].map(function (i) {
+      var c = parseInt(v.slice(i, i + 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92
+        : Math.pow((c + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * rgb[0] + 0.7152 * rgb[1] +
+      0.0722 * rgb[2];
+  };
+  /** @param {string} a @param {string} b @returns {number} contrast ratio */
+  var ratio = function (a, b) {
+    var la = lum(a), lb = lum(b);
+    return (Math.max(la, lb) + 0.05) /
+      (Math.min(la, lb) + 0.05);
+  };
+  var bg = _validHexColor_(
+    /** @type {CellValue} */ (backgroundColor), '#f3f0ea');
+  var fg = _validHexColor_(
+    /** @type {CellValue} */ (preferred), '');
+  if (fg && ratio(fg, bg) >= 3) return fg;
+  return ratio('#ffffff', bg) >= ratio('#1c1b1f', bg)
+    ? '#ffffff' : '#1c1b1f';
+}
+
+/**
  * @function buildTemplateHtml
  * @description Builds a complete email template from the section layout grid (Luke, Dec 23; mobile stacking Dec 28 — halves stack full-width under 620px, desktop/Outlook two columns; row background colour Dec 28): Section 1 hero banner image and/or custom title text below it; repeatable content rows between Section 1 and the call to action (as many as added; each row two halves or one full-width block, text-or-image selectable, rows full width edge to edge with only text inset 20px, optional background colour across the whole row; legacy section2/section3 still accepted); Section 4 optional full-width centre call-to-action button; Section 5 footer signature as image URL or text (toggle), on a selectable footer background colour; brand-colour horizontal divider lines between sections when enabled. Sections render in layout.sectionOrder (section cards with Move up/down, Luke Dec 30); absent order is the original header/rows/cta/footer. Consistent spacing throughout; placeholders stay live for send-time filling.
  * @param {string} brand  brand name
@@ -1926,8 +1962,13 @@ function buildTemplateHtml(brand, title, layout) {
     // Reference, not a copy: prepareEmail swaps in the current
     // designed footer, so one footer change updates all templates.
     rows.push('<!--MSCRM_FOOTER:' + _escapeHtml_(brand) + '-->');
-  } else if (layout.footerType === 'image' &&
+  } else if ((layout.footerType === 'image' ||
+      (layout.footerType === 'text' &&
+        !_norm_(layout.footerText))) &&
       _isImageSource_(layout.footerImage)) {
+    // A signature image chosen while the footer type still
+    // said text (Luke, Dec 30) renders as the image, not
+    // ignored beside default text.
     rows.push('<tr><td style="padding:0;background-color:' +
       _escapeHtml_(footerColor) + ';"><img src="' +
       _escapeHtml_(_norm_(layout.footerImage)) +
@@ -1940,15 +1981,17 @@ function buildTemplateHtml(brand, title, layout) {
     if (_norm_(layout.footerText)) {
       rows.push('<tr><td style="padding:24px 20px;' +
         'background-color:' + _escapeHtml_(footerColor) +
-        ';font-family:Arial,Helvetica,sans-serif;' +
-        'color:#1c1b1f;font-size:14px;line-height:1.6;">' +
+        ';font-family:Arial,Helvetica,sans-serif;color:' +
+        _contrastTextColor_(footerColor) +
+        ';font-size:14px;line-height:1.6;">' +
         _richTextHtml_(_norm_(layout.footerText)) +
         '</td></tr>');
     }
   } else {
     rows.push('<tr><td style="padding:24px 20px;background-color:' +
       _escapeHtml_(footerColor) + ';font-family:Arial,Helvetica,' +
-      'sans-serif;color:#1c1b1f;font-size:14px;line-height:1.6;">' +
+      'sans-serif;color:' + _contrastTextColor_(footerColor) +
+      ';font-size:14px;line-height:1.6;">' +
       _richTextHtml_(_norm_(layout.footerText) ||
         '[SENDER_NAME]\n[COMPANY_NAME]\n[SENDER_PHONE]\n' +
         '[SENDER_EMAIL]') +
@@ -2140,7 +2183,7 @@ function removeTemplateImage(spreadsheetId, brand, key, src) {
 function buildFooterHtml(design) {
   design = design || {};
   var bg = _norm_(design.backgroundColor) || '#f3f0ea';
-  var fg = _norm_(design.textColor) || '#1c1b1f';
+  var fg = _contrastTextColor_(bg, design.textColor);
   var brand = _norm_(design.brandColor) || '#4a5568';
   var lines = [
     _norm_(design.name) ? '<b>' + _escapeHtml_(_norm_(design.name)) +
@@ -3154,6 +3197,22 @@ function getTemplateForEdit(spreadsheetId, brand, key) {
     // (Luke, Dec 30: field blank while footer rendered). A
     // footer link lifted from a row, or the designed footer's
     // image, fills the field the editor shows.
+    if (_norm_(savedLayout.footerImage) &&
+        savedLayout.footerType === 'designed' &&
+        _isImageSource_(savedLayout.footerImage)) {
+      // Signature image picked while footer type still said
+      // designed (Luke, Dec 30: Canadian Sig added, preview
+      // and received email kept the black text footer). The
+      // picked image wins on reopen unless it is exactly the
+      // designed footer's own image.
+      var ownDesign = getFooterDesign(spreadsheetId, brand)
+        .design;
+      if (!ownDesign ||
+          _norm_(ownDesign.image) !==
+            _norm_(savedLayout.footerImage)) {
+        savedLayout.footerType = 'image';
+      }
+    }
     if (!_norm_(savedLayout.footerImage)) {
       var lifted = '';
       _layoutRows_(savedLayout).forEach(function (sec) {

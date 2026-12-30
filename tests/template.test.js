@@ -2041,3 +2041,17 @@ test('v99 sidebar brand filter persists, ellipsis never literal', () => {
       dir + ' MapHeaders saving/check escapes not double-escaped');
   }
 });
+
+test('v100 picker signature image switches footer type', () => {
+  for (const dir of ['next/template', 'next/feeder-brand-1']) {
+    const html = fs.readFileSync(
+      path.join(ROOT, dir, 'TemplateDesigner.html'), 'utf8');
+    assert.ok(html.includes(
+      "if(target.id==='footerImage')\n" +
+      "      document.getElementById('footerType').value='image';"),
+      dir + ' Drive pick into footer field uses the image');
+    assert.ok(html.includes('function contrastTextClient(bg)') &&
+      html.includes('contrastTextClient(val('),
+      dir + ' grid preview footer text contrast');
+  }
+});

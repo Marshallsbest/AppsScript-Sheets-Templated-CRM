@@ -1076,7 +1076,14 @@ function togglePicker(){
     var target=typeof lastImageField==='string'
      ? document.getElementById(lastImageField) : lastImageField;
     if(target){if(target.isContentEditable)
-     target.textContent=im.url;else target.value=im.url;}
+     target.textContent=im.url;else target.value=im.url;
+     // Picking a signature image means use it (Luke, Dec 30:
+     // Canadian Sig added but footer type still said designed,
+     // so preview/send kept the black text footer).
+     if(target.id==='footerImage')
+      document.getElementById('footerType').value='image';
+     if(target.id==='heroImage')
+      document.getElementById('heroEnabled').checked=true;}
     document.getElementById('msg').textContent=
      im.name+' added. It will embed inline on send.';
     p.style.display='none';
@@ -1428,6 +1435,15 @@ function gridHalf(half,side,spacingTop,spacingBottom){
   'font-size:15px;line-height:1.6;'+
   'overflow-wrap:break-word;word-wrap:break-word;">'+
   richPreview(half.content)+'</td>';}
+function contrastTextClient(bg){
+ var m=String(bg||'').match(/^#?([0-9a-fA-F]{6})$/);
+ if(!m)return '#1c1b1f';
+ var rgb=[0,2,4].map(function(i){
+  var c=parseInt(m[1].slice(i,i+2),16)/255;
+  return c<=0.03928?c/12.92:Math.pow((c+0.055)/1.055,2.4);});
+ var lum=0.2126*rgb[0]+0.7152*rgb[1]+0.0722*rgb[2];
+ return (1.05/(lum+0.05))>=((lum+0.05)/0.055)
+  ?'#ffffff':'#1c1b1f';}
 function gridPreview(){
  colourHex();
  if(MODE==='send'){queueSendPreview();return;}
@@ -1498,7 +1514,9 @@ function gridPreview(){
  }else if(val('footerType')==='designed'){
   rows+='<tr><td style="padding:24px 20px;background-color:'+
    esc(val('footerColor'))+';font-family:Arial,Helvetica,'+
-   'sans-serif;font-size:14px;">Your designed footer for '+
+   'sans-serif;font-size:14px;color:'+
+   contrastTextClient(val('footerColor'))+
+   ';">Your designed footer for '+
    esc(val('brand'))+' goes here.</td></tr>';
  }else if(val('footerType')==='image'){
   if(isImageSourceClient(val('footerImage')))
@@ -1509,12 +1527,14 @@ function gridPreview(){
   else if(getRich('footerText'))
    rows+='<tr><td style="padding:24px 20px;background-color:'+
     esc(val('footerColor'))+';font-family:Arial,Helvetica,'+
-    'sans-serif;font-size:14px;line-height:1.6;">'+
+    'sans-serif;font-size:14px;line-height:1.6;color:'+
+    contrastTextClient(val('footerColor'))+';">'+
     richPreview(getRich('footerText'))+'</td></tr>';
  }else{
   rows+='<tr><td style="padding:24px 20px;background-color:'+
    esc(val('footerColor'))+';font-family:Arial,Helvetica,'+
-   'sans-serif;font-size:14px;line-height:1.6;">'+
+   'sans-serif;font-size:14px;line-height:1.6;color:'+
+   contrastTextClient(val('footerColor'))+';">'+
    richPreview(getRich('footerText')||
     '[SENDER_NAME]\n[COMPANY_NAME]\n[SENDER_PHONE]')
     .replace(/\n/g,'<br>')+'</td></tr>';}
@@ -1587,6 +1607,11 @@ document.getElementById('sendKey')
 ['sendAdded','sendEdited'].forEach(function(id){
  document.getElementById(id)
   .addEventListener('input',queueSendPreview);});
+document.getElementById('footerImage')
+ .addEventListener('change',function(){
+  if(isImageSourceClient(val('footerImage')))
+   document.getElementById('footerType').value='image';
+  gridPreview();});
 document.getElementById('footerText')
  .addEventListener('input',gridPreview);
 document.getElementById('sendCta')

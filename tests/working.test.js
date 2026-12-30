@@ -2444,3 +2444,43 @@ test('v98 add image after header is a table row after title; nbsp never literal'
   assert.equal(lib._cleanEmptyEmailBits_('<p>&amp;nbsp;</p>', {}),
     '<p> </p>');
 });
+
+test('v100 footer signature image wins, footer text contrast', () => {
+  const { lib } = workingSetup(null, ['Brand 1']);
+  assert.equal(lib._contrastTextColor_('#000000'), '#ffffff');
+  assert.equal(lib._contrastTextColor_('#000000', '#1c1b1f'),
+    '#ffffff', 'dark preferred on black flips to white');
+  assert.equal(lib._contrastTextColor_('#f3f0ea'), '#1c1b1f');
+  assert.equal(lib._contrastTextColor_('#000000', '#ffd700'),
+    '#ffd700', 'readable preferred colour kept');
+  const sig = 'https://drive.google.com/file/d/SIGFILEID1234567890/view';
+  const base = {
+    heroEnabled: false, titleEnabled: false, rows: [],
+    ctaEnabled: false, footerColor: '#000000',
+  };
+  const asText = lib.buildTemplateHtml('Brand 1', 'T',
+    Object.assign({}, base, { footerType: 'text',
+      footerImage: sig, footerText: '' }));
+  assert.ok(asText.includes('src="' + sig + '"'),
+    'image chosen while type said text renders');
+  const darkText = lib.buildTemplateHtml('Brand 1', 'T',
+    Object.assign({}, base, { footerType: 'text',
+      footerText: 'FootSign' }));
+  assert.match(darkText, /background-color:#000000;[^"]*color:#ffffff/,
+    'text footer readable on black');
+  const designed = lib.buildFooterHtml({
+    name: 'Ada', company: 'Co', layout: 'text',
+    backgroundColor: '#000000', textColor: '#1c1b1f' });
+  assert.ok(designed.includes('color:#ffffff') &&
+    !designed.includes('color:#1c1b1f'),
+    'designed/default footer text readable on black');
+  // Saved template: image picked, type still designed.
+  lib.createTemplateFromLayout('work1', 'Brand 1', 'Introduction',
+    Object.assign({}, base, { footerType: 'designed',
+      footerImage: sig, approved: true }));
+  const edit = plain(lib.getTemplateForEdit('work1', 'Brand 1',
+    'Introduction'));
+  assert.equal(edit.layout.footerType, 'image',
+    'reopen repairs picked signature image over designed');
+  assert.equal(edit.layout.footerImage, sig);
+});
