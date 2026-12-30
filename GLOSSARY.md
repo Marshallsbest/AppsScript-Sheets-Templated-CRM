@@ -501,7 +501,9 @@ next load rewrites it).
 load whenever a template opens or the brand changes (v78).
 Explicit saved template colours win; missing colours and
 starter-template default greys fill/recolour from the brand
-card in preview and send.
+card in preview and send. Editing secondary drives the
+footer background with it (footer then editable on its own,
+v95).
 
 **Proof point** — A fresh, concrete reason to re-contact a lead,
 inserted at send time into a template's `[New proof point]`
@@ -617,3 +619,5 @@ v91 (Dec 30): footer image ordering — a row holding only the footer Drive link
 v92 (Dec 30): pasted pictures save as pictures — pasting an image into any WYSIWYG field uploads it to Drive MS-CRM Email Templates/Pasted images (PNG/JPEG/GIF, about 2 MB cap, plain refusal otherwise) and places it in the field; it embeds inline (cid:) on send. Sanitizer keeps https/Drive img, drops data-URL img rather than bloating past the size guard.
 
 v93 (Dec 30): editor order/preview fixes — inline pasted/badge images keep their size/grid in preview and send (only explicitly full-width images block out; hero/footer height auto, not cropped); footer signature field populated from the saved/lifted/designed footer image; call to action has one source (Section 4; the send picker mirrors it, never a second button); preview From shows the brand From name when set; Add a line/image after the header sits by the header, subject first; preview is a prominent bordered card, exactly as it sends.
+
+v94 (Dec 30): editor field order — Pick an image from my Drive is the last field before Preview; Add a line/image after the header stays by the header inside the grid (runtime no longer moves send extras out of the grid, which had landed them between Pick image and Preview) and the send call-to-action picker sits in Section 4.

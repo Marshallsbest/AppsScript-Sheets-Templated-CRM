@@ -95,7 +95,10 @@ page per brand in the settings list.
   create, send, brand change; v78): a template with explicit
   saved colours keeps them, one without — starter templates
   included — previews/sends in the brand colours, never the
-  hardcoded defaults. Creating
+  hardcoded defaults. Picking/typing the secondary colour
+  drives the footer background with it and confirms in place
+  in every mode (v95); colour assignments are normalised so
+  a picker never opens black on a stored variant. Creating
   saves "<Title> - <Brand>.html" in Drive MS-CRM Email
   Templates/<Brand>/ and links it to that title for that
   brand. The editor lists images currently in the template
@@ -548,3 +551,5 @@ v91 (Dec 30): footer image ordering — a row holding only the footer Drive link
 v92 (Dec 30): pasted pictures save as pictures — pasting an image into any WYSIWYG field uploads it to Drive MS-CRM Email Templates/Pasted images (PNG/JPEG/GIF, about 2 MB cap, plain refusal otherwise) and places it in the field; it embeds inline (cid:) on send. Sanitizer keeps https/Drive img, drops data-URL img rather than bloating past the size guard.
 
 v93 (Dec 30): editor order/preview fixes — inline pasted/badge images keep their size/grid in preview and send (only explicitly full-width images block out; hero/footer height auto, not cropped); footer signature field populated from the saved/lifted/designed footer image; call to action has one source (Section 4; the send picker mirrors it, never a second button); preview From shows the brand From name when set; Add a line/image after the header sits by the header, subject first; preview is a prominent bordered card, exactly as it sends.
+
+v94 (Dec 30): editor field order — Pick an image from my Drive is the last field before Preview; Add a line/image after the header stays by the header inside the grid (runtime no longer moves send extras out of the grid, which had landed them between Pick image and Preview) and the send call-to-action picker sits in Section 4.

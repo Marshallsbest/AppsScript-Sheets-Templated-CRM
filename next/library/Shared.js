@@ -630,14 +630,17 @@ function _brandSettingKey_(brand) {
 }
 /**
  * @function _validHexColor_
- * @description Returns the value when it is a #RRGGBB hex colour (normalised lower-case), otherwise the fallback — appearance and brand colours are validated before they reach CSS or sheet backgrounds.
+ * @description Returns the value normalised to #rrggbb when it is a hex colour in any form the colour fields accept (#RRGGBB, RRGGBB, #RGB or RGB — Luke, Dec 30: a stored variant must not fall back or open a picker black), otherwise the fallback — appearance and brand colours are validated before they reach CSS or sheet backgrounds.
  * @param {CellValue} value  candidate colour
  * @param {string} fallback  colour to use when invalid/blank
  * @returns {string} a valid hex colour
  */
 function _validHexColor_(value, fallback) {
-  var v = _norm_(value);
-  return /^#[0-9a-fA-F]{6}$/.test(v) ? v.toLowerCase() : fallback;
+  var m = _norm_(value).match(/^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/);
+  if (!m) return fallback;
+  var h = m[1].toLowerCase();
+  if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+  return '#' + h;
 }
 /**
  * @function _brandProfileFromSettings_

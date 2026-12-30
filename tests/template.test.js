@@ -1889,3 +1889,72 @@ test('v93 editor order, From name, CTA sync, prominent preview', () => {
       dir + ' paste not full width');
   }
 });
+
+test('v94 Pick image last before Preview, extras/CTA in place', () => {
+  for (const dir of ['next/template', 'next/feeder-brand-1']) {
+    const html = fs.readFileSync(
+      path.join(ROOT, dir, 'TemplateDesigner.html'), 'utf8');
+    const at = (x) => html.indexOf(x);
+    // Header extras by the header, before content rows.
+    assert.ok(at('id="titleText"') < at('id="sendExtras"') &&
+      at('id="sendAdded"') < at('Content rows') &&
+      at('id="sendImage"') < at('Content rows'),
+      dir + ' header extras near header');
+    // CTA picker lives in Section 4, before Section 5.
+    assert.ok(at('<p><b>Section 4</b></p>') <
+      at('id="sendCtaWrap"') &&
+      at('id="sendCta"') <
+      at('<p><b>Section 5'),
+      dir + ' CTA in Section 4');
+    assert.ok(!html.slice(at('id="sendExtras"'),
+      at('Content rows')).includes('id="sendCta"'),
+      dir + ' CTA not in header extras');
+    // Pick image is the last grid field: after footer, before
+    // picker grid and Preview, nothing else between in send mode.
+    assert.ok(at('id="footerText"') <
+      at('Pick an image from my Drive') &&
+      at('Pick an image from my Drive') < at('id="picker"') &&
+      at('id="picker"') < at('id="previewWrap"'),
+      dir + ' Pick image directly before Preview');
+    // Runtime must not move sendExtras out of the grid (that
+    // landed it between Pick image and Preview, Dec 30).
+    assert.ok(!html.includes(
+      "getElementById('sendExtras'));\n document.getElementById('sendExtras')"),
+      dir + ' sendExtras not moved after grid');
+    assert.ok(html.includes("getElementById('sendCtaWrap').style.display"),
+      dir + ' CTA wrap toggled with editing');
+  }
+});
+
+test('v95 secondary colour accepts values, drives footer', () => {
+  for (const dir of ['next/template', 'next/feeder-brand-1']) {
+    const html = fs.readFileSync(
+      path.join(ROOT, dir, 'TemplateDesigner.html'), 'utf8');
+    // Every colour assignment normalised: a colour input given
+    // anything but #rrggbb silently becomes #000000 (picker
+    // opens black, pick looks rejected — Luke, Dec 30).
+    assert.ok(html.includes('function setColour(id,value,fallback)'),
+      dir + ' setColour normalises assignments');
+    assert.ok(html.includes(
+      "setColour('secondaryColor',profile.secondaryColor,'#f3f0ea')"),
+      dir + ' brand secondary normalised on load');
+    assert.ok(html.includes(
+      'pickC(normalizeHex(layout.secondaryColor)'),
+      dir + ' saved secondary normalised on load');
+    assert.ok(!html.includes(
+      "getElementById('secondaryColor').value="),
+      dir + ' no raw secondary assignment');
+    // Secondary pick/typed hex drives footer background and
+    // confirms in place in every mode, send editor included.
+    assert.ok(html.includes(
+      "if(id==='secondaryColor')\n   setColour('footerColor',val('secondaryColor'),'#f3f0ea');"),
+      dir + ' secondary drives footer background');
+    assert.ok(html.includes(
+      "function gridPreview(){\n colourHex();\n if(MODE==='send')"),
+      dir + ' colourHex confirms in send mode too');
+    assert.ok(html.includes('footer background follows this'),
+      dir + ' hint says footer follows secondary');
+    assert.ok(html.includes('input[type=color]{height:42px'),
+      dir + ' colour swatch visible, not a thin line');
+  }
+});

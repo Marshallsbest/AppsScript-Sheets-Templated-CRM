@@ -27,6 +27,7 @@ button:disabled{opacity:.45;cursor:default}
 .rich{width:100%;box-sizing:border-box;overflow-wrap:anywhere;word-break:break-word;padding:10px 12px;border:1.5px solid var(--mscrm-border,#c9c4bb);border-radius:8px;font-size:14px;font-family:inherit;line-height:1.55;min-height:64px;background:#fff}
 .rich:focus{outline:2px solid #4a5568}
 .hexIn{margin-top:6px;font-family:monospace}
+input[type=color]{height:42px;padding:4px;cursor:pointer}
 .layout-row{border-radius:10px;padding:2px 10px 10px;margin-bottom:8px}
 .richBar{display:flex;gap:5px;flex-wrap:wrap;align-items:center;border:1.5px solid var(--mscrm-border,#c9c4bb);border-bottom:0;border-radius:8px 8px 0 0;padding:6px;margin:10px 0 0;background:var(--mscrm-bg,#f3f0ea)}
 .richBar button{padding:5px 9px}
@@ -152,8 +153,6 @@ follows the grid while you build.</p>
 <label>Add an image after the header
 <span class="hint">(URL or Drive link, optional)</span></label>
 <input id="sendImage">
-<label>Call to action <span class="hint">(same button as Section 4 below — one source, kept in step)</span></label>
-<select id="sendCta"></select>
 <div id="sendTextWrap" style="display:none">
 <label>Email text <span class="hint">(this send only)</span></label>
 <div id="sendEdited" class="rich" contenteditable="true" style="min-height:150px"></div></div>
@@ -178,6 +177,9 @@ its own background colour.)</span></p>
 <span class="hint">(your saved buttons for this brand — picking
 one fills the button text and link below)</span></label>
 <select id="ctaPick"></select>
+<div id="sendCtaWrap" style="display:none">
+<label>Call to action <span class="hint">(same button as Section 4 — one source, kept in step)</span></label>
+<select id="sendCta"></select></div>
 <div class="row">
 <div><label>Button text</label>
 <input id="ctaText" value="Book a call"></div>
@@ -426,14 +428,19 @@ function applyBrandColors(){
  var profile=state&&state.brandProfiles&&
   state.brandProfiles[val('brand')];
  if(!profile)return;
- if(profile.primaryColor)
-  document.getElementById('brandColor').value=profile.primaryColor;
+ setColour('brandColor',profile.primaryColor,'#4a5568');
  if(profile.secondaryColor){
-  document.getElementById('secondaryColor').value=
-   profile.secondaryColor;
-  document.getElementById('footerColor').value=
-   profile.secondaryColor;}
+  setColour('secondaryColor',profile.secondaryColor,'#f3f0ea');
+  setColour('footerColor',profile.secondaryColor,'#f3f0ea');}
  colourHex();}
+function setColour(id,value,fallback){
+ // A colour input only accepts #rrggbb: assigning anything
+ // else (no #, 3-digit, blank, a name) silently becomes
+ // #000000, so the picker opens black and the pick looks
+ // rejected (Luke, Dec 30 secondary colour). Normalise
+ // every assignment, same rule as typed hex.
+ document.getElementById(id).value=
+  normalizeHex(value)||fallback||'#000000';}
 function applyBrandDefaults(){
  // Brand card colours/logo feed new templates (Luke, Dec 28):
  // logo -> main header image when blank.
@@ -883,12 +890,15 @@ function applyLayout(layout,title){
  var pickC=function(v,brandV,def){
   return (!v||(String(v).toLowerCase()===def&&brandV&&
    String(brandV).toLowerCase()!==def))?(brandV||v):v;};
- document.getElementById('brandColor').value=
-  pickC(layout.brandColor,prof&&prof.primaryColor,'#4a5568')||'#4a5568';
- document.getElementById('secondaryColor').value=
-  pickC(layout.secondaryColor,prof&&prof.secondaryColor,'#f3f0ea')||'#f3f0ea';
- document.getElementById('footerColor').value=
-  pickC(layout.footerColor,document.getElementById('secondaryColor').value,'#f3f0ea')||'#f3f0ea';
+ setColour('brandColor',
+  pickC(normalizeHex(layout.brandColor),
+   prof&&normalizeHex(prof.primaryColor),'#4a5568'),'#4a5568');
+ setColour('secondaryColor',
+  pickC(normalizeHex(layout.secondaryColor),
+   prof&&normalizeHex(prof.secondaryColor),'#f3f0ea'),'#f3f0ea');
+ setColour('footerColor',
+  pickC(normalizeHex(layout.footerColor),
+   val('secondaryColor'),'#f3f0ea'),'#f3f0ea');
  colourHex();
  document.getElementById('dividers').checked=
   layout.dividers!==false;
@@ -1117,6 +1127,8 @@ function showSendMode(editing){
   editing?'block':'none';
  document.getElementById('sendExtras').style.display=
   editing?'block':'none';
+ document.getElementById('sendCtaWrap').style.display=
+  editing?'block':'none';
  // Identical regular editor (Luke, Dec 27): the full grid —
  // main header image, title, content rows, call to action,
  // footer, colours — shows for every template, layout or
@@ -1317,7 +1329,7 @@ function colourHex(){
   'Selected: '+val('brandColor')+
   ' — divider lines and button, see preview.';
  document.getElementById('secondaryColorHex').textContent=
-  'Selected: '+val('secondaryColor')+' — footer background default.';
+  'Selected: '+val('secondaryColor')+' — footer background follows this.';
  document.getElementById('footerColorHex').textContent=
   'Selected: '+val('footerColor')+' — see preview.';
  ['brandColor','secondaryColor','footerColor'].forEach(
@@ -1351,6 +1363,7 @@ function gridHalf(half,side,spacingTop,spacingBottom){
   'overflow-wrap:break-word;word-wrap:break-word;">'+
   richPreview(half.content)+'</td>';}
 function gridPreview(){
+ colourHex();
  if(MODE==='send'){queueSendPreview();return;}
  if(view!=='create')return;
  colourHex();updateWhich();
@@ -1447,6 +1460,20 @@ function gridPreview(){
   '<table role="presentation" width="100%" cellpadding="0" '+
   'cellspacing="0" border="0" '+
   'style="background-color:#ffffff;">'+rows+'</table>';}
+// Picking/typing the secondary colour drives the footer
+// background with it (Luke, Dec 30): secondary alone changed
+// nothing visible while footerColor stayed explicit, so the
+// value looked rejected. Footer can be changed after, on its
+// own. colourHex runs in every mode so hex box + Selected
+// line confirm the pick in place, send editor included.
+['brandColor','secondaryColor','footerColor'].forEach(function(id){
+ var el=document.getElementById(id);
+ var sync=function(){
+  if(id==='secondaryColor')
+   setColour('footerColor',val('secondaryColor'),'#f3f0ea');
+  colourHex();};
+ el.addEventListener('input',sync);
+ el.addEventListener('change',sync);});
 ['brandColor','secondaryColor','footerColor','dividers','heroEnabled','heroImage',
  'titleEnabled','ctaEnabled','ctaText','ctaLink',
  'footerType','footerImage','footerText','newTitle']
@@ -1539,8 +1566,12 @@ if(MODE==='send'){
  document.getElementById('which')
   .insertAdjacentElement('afterend',sendRow);
  // Fields above the preview, in regular-editor order:
- // subject, then the full grid (main header image first),
- // then the optional send additions and Drive picker.
+ // subject, then the full grid (main header image first,
+ // add-a-line/image extras by the header, call to action
+ // in Section 4, footer in Section 5). Pick an image from
+ // my Drive is the last field in the grid, directly before
+ // the preview (Luke, Dec 30) — do not move sendExtras out
+ // of the grid or it lands between Pick image and Preview.
  var toggleRow=document.getElementById('sendEditToggle');
  toggleRow.insertAdjacentElement('afterend',
   document.getElementById('sendFields'));
@@ -1548,9 +1579,6 @@ if(MODE==='send'){
   .insertAdjacentElement('afterend',
    document.getElementById('createView'));
  document.getElementById('createView')
-  .insertAdjacentElement('afterend',
-   document.getElementById('sendExtras'));
- document.getElementById('sendExtras')
   .insertAdjacentElement('afterend',
    document.getElementById('picker'));
  setLoading(true,'Loading your email…');

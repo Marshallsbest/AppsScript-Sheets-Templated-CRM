@@ -1188,6 +1188,12 @@ test('v71 Settings dialogue: _brandSettingKey_ _validHexColor_ _brandProfileFrom
   assert.equal(lib._brandSettingKey_('Brand One!'), 'BRAND_ONE');
   assert.equal(lib._validHexColor_('#AABBCC', '#000000'), '#aabbcc');
   assert.equal(lib._validHexColor_('red', '#000000'), '#000000');
+  // v95: every form the colour fields accept normalises, so a
+  // stored variant never falls back / opens a picker black.
+  assert.equal(lib._validHexColor_('AABBCC', '#000000'), '#aabbcc');
+  assert.equal(lib._validHexColor_('#abc', '#000000'), '#aabbcc');
+  assert.equal(lib._validHexColor_(' abc ', '#000000'), '#aabbcc');
+  assert.equal(lib._validHexColor_('', '#f3f0ea'), '#f3f0ea');
   const profile = plain(lib._brandProfileFromSettings_(
     { USER_BRAND_COLOR: '#123456',
       BRAND_BRAND_1_INDUSTRY: 'Healthcare',
