@@ -1738,6 +1738,57 @@ function _layoutRows_(layout) {
 }
 
 /**
+ * @function _repairLayoutFooterImage_
+ * @description Repairs a signature image that landed in a content row's text field instead of the footer (Luke, Jan 2: Groom and Zoom — the Drive picker filled Row 4's text field, the row and the image beside it vanished from preview, and selecting the designed footer hid the signature entirely). A lone Drive link in a text half/full block, or in the footer text, moves to footerImage with footerType 'image' when the footer image is blank or already that link; the text field clears, a row left completely empty is dropped, and a row whose other half holds content stays. A lone Drive link in an image half is a real row image and is never moved, and a different footer image already chosen is never overwritten. Returns a copy; the input layout is never mutated, so reopening, preview, send and re-saving all repair the same way.
+ * @param {TemplateLayout} layout  section choices and content
+ * @returns {TemplateLayout} layout copy with any misplaced signature repaired into the footer
+ */
+function _repairLayoutFooterImage_(layout) {
+  /** @type {TemplateLayout} */
+  var out = JSON.parse(JSON.stringify(layout || {}));
+  var footerSole = _soleDriveLink_(out.footerText);
+  if (footerSole && (!_norm_(out.footerImage) ||
+      _norm_(out.footerImage) === footerSole)) {
+    out.footerImage = footerSole;
+    out.footerType = 'image';
+    out.footerText = '';
+    return out;
+  }
+  var rows = _layoutRows_(out);
+  for (var i = 0; i < rows.length; i++) {
+    var row = rows[i];
+    var halves = row.mode === 'full'
+      ? [row.full] : [row.left, row.right];
+    var moved = false;
+    for (var j = 0; j < halves.length; j++) {
+      var half = halves[j];
+      if (!half || half.type === 'image') continue;
+      var sole = _soleDriveLink_(half.content);
+      if (!sole) continue;
+      if (_norm_(out.footerImage) &&
+          _norm_(out.footerImage) !== sole) continue;
+      half.content = '';
+      out.footerImage = sole;
+      out.footerType = 'image';
+      moved = true;
+      break;
+    }
+    if (moved) {
+      var rowEmpty = halves.every(function (h) {
+        return !h || !_norm_(h.content);
+      });
+      out.rows = rowEmpty
+        ? rows.filter(function (_, k) { return k !== i; })
+        : rows;
+      delete out.section2;
+      delete out.section3;
+      return out;
+    }
+  }
+  return out;
+}
+
+/**
  * @function parseTemplateLayout
  * @description Reads the layout JSON embedded by buildTemplateHtml (MSCRM_LAYOUT comment, URI-encoded) back out of a saved template so reopening the designer restores every row in order. Templates built before repeatable rows have no marker and return null — they keep working untouched.
  * @param {string} html  saved template HTML
@@ -1856,7 +1907,11 @@ function _contrastTextColor_(backgroundColor, preferred) {
  * @returns {string} complete HTML template
  */
 function buildTemplateHtml(brand, title, layout) {
-  layout = layout || {};
+  // A signature image misplaced into a row text field
+  // repairs into the footer before rendering and before the
+  // layout is embedded, so preview, send and the saved
+  // template all carry it in the footer (Luke, Jan 2).
+  layout = _repairLayoutFooterImage_(layout || {});
   var brandColor = _norm_(layout.brandColor) || '#4a5568';
   var footerColor = _norm_(layout.footerColor) ||
     _norm_(layout.secondaryColor) || '#f3f0ea';
@@ -1892,27 +1947,12 @@ function buildTemplateHtml(brand, title, layout) {
         : _escapeHtml_(title)) +
       '</h1></td></tr>');
   }
-  // A content row holding only the footer Drive link is the
-  // Section 5 footer image, wherever it was pasted (Luke,
-  // Dec 30: above awards/CTA) — lift it after the CTA.
-  var liftedFooterImage = '';
-  var layoutRows = _layoutRows_(layout).filter(function (sec) {
-    var rowSole = _soleDriveLink_(sec.full && sec.full.content) ||
-      _soleDriveLink_(sec.left && sec.left.content) ||
-      _soleDriveLink_(sec.right && sec.right.content);
-    if (rowSole && !liftedFooterImage) {
-      liftedFooterImage = rowSole;
-      return false;
-    }
-    return true;
-  });
-  if (liftedFooterImage && layout.footerType !== 'designed' &&
-      !_norm_(layout.footerImage)) {
-    layout = Object.assign({}, layout, {
-      footerType: 'image', footerImage: liftedFooterImage,
-      footerText: _soleDriveLink_(layout.footerText)
-        ? '' : layout.footerText });
-  }
+  // Rows render as saved: a misplaced signature was already
+  // repaired into the footer above, and a lone Drive link in
+  // an image half is that row's image — the whole row is
+  // never dropped for holding one (Luke, Jan 2: Row 4 and
+  // the image beside the misplaced URL both vanished).
+  var layoutRows = _layoutRows_(layout);
   rows = blocks.rows;
   layoutRows.forEach(function (sec) {
     rows.push(dividerFor(sec.dividerBefore));
@@ -3190,7 +3230,15 @@ function getTemplateForEdit(spreadsheetId, brand, key) {
   var file = _templateFile_(spreadsheetId, brand, key);
   var html = file ? file.getBlob().getDataAsString() : '';
   var savedLayout = file ? parseTemplateLayout(html) : null;
+  var layoutRepaired = false;
   if (savedLayout) {
+    // A signature image saved into a row text field reopens
+    // in the footer where it belongs (Luke, Jan 2 Groom and
+    // Zoom); saving from the editor then persists the repair.
+    var repairedLayout = _repairLayoutFooterImage_(savedLayout);
+    layoutRepaired =
+      JSON.stringify(repairedLayout) !== JSON.stringify(savedLayout);
+    savedLayout = repairedLayout;
     savedLayout = _layoutWithBrandColors_(spreadsheetId, brand,
       savedLayout);
     // Footer signature field populated from the saved footer
@@ -3214,24 +3262,9 @@ function getTemplateForEdit(spreadsheetId, brand, key) {
       }
     }
     if (!_norm_(savedLayout.footerImage)) {
-      var lifted = '';
-      _layoutRows_(savedLayout).forEach(function (sec) {
-        lifted = lifted ||
-          _soleDriveLink_(sec.full && sec.full.content) ||
-          _soleDriveLink_(sec.left && sec.left.content) ||
-          _soleDriveLink_(sec.right && sec.right.content);
-      });
-      lifted = lifted || _soleDriveLink_(savedLayout.footerText);
-      if (lifted) {
-        savedLayout.footerImage = lifted;
-        if (savedLayout.footerType !== 'designed') {
-          savedLayout.footerType = 'image';
-        }
-      } else {
-        var design = getFooterDesign(spreadsheetId, brand).design;
-        if (design && _norm_(design.image)) {
-          savedLayout.footerImage = _norm_(design.image);
-        }
+      var design = getFooterDesign(spreadsheetId, brand).design;
+      if (design && _norm_(design.image)) {
+        savedLayout.footerImage = _norm_(design.image);
       }
     }
   }
@@ -3242,7 +3275,8 @@ function getTemplateForEdit(spreadsheetId, brand, key) {
     hasTemplate: !!file,
     templateLink: row ? _norm_(row.link) : '',
     approved: row ? !!row.approved : false,
-    layout: savedLayout
+    layout: savedLayout,
+    layoutRepaired: layoutRepaired
   };
 }
 

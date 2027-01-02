@@ -2055,3 +2055,27 @@ test('v100 picker signature image switches footer type', () => {
       dir + ' grid preview footer text contrast');
   }
 });
+
+test('v102 saved layout edits in grid; picker never targets text', () => {
+  for (const dir of ['next/template', 'next/feeder-brand-1']) {
+    const html = fs.readFileSync(
+      path.join(ROOT, dir, 'TemplateDesigner.html'), 'utf8');
+    assert.ok(html.includes('id="layoutEditHint"') &&
+      html.includes('editLayoutLoaded=!!d.layout') &&
+      html.includes("document.getElementById('createView')" +
+        ".style.display=\n  editLayoutLoaded?'block':'none'"),
+      dir + ' Edit saved template shows the layout grid');
+    assert.ok(html.includes('if(editLayoutLoaded){') &&
+      html.includes(".apiCreateTemplateFromLayout(val('brand')," +
+        "val('key'),layout)"),
+      dir + ' Save to template writes grid back same title');
+    assert.ok(html.includes('function rowHalfType(el)') &&
+      html.includes("rowHalfType(e.target)==='image'") &&
+      html.includes("rowHalfType(target)!=='image'") &&
+      html.includes("target=document.getElementById('footerImage')"),
+      dir + ' Drive picker targets image fields only');
+    assert.ok(html.includes('d.layoutRepaired') &&
+      html.includes('Signature image found in a content row'),
+      dir + ' repaired signature announced, Save persists it');
+  }
+});

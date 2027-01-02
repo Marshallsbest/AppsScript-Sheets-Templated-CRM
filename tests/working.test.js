@@ -2484,3 +2484,72 @@ test('v100 footer signature image wins, footer text contrast', () => {
     'reopen repairs picked signature image over designed');
   assert.equal(edit.layout.footerImage, sig);
 });
+
+test('v102 misplaced signature repairs into footer, row kept', () => {
+  const { env, lib } = workingSetup(null, ['Brand 1']);
+  const sig = 'https://drive.google.com/file/d/' +
+    'SIGFILEID1234567890/view';
+  const product = 'https://example.com/product.jpg';
+  // Groom and Zoom shape (Luke, Jan 2): signature URL in
+  // Row 4's text field, product image beside it, footer
+  // switched to designed to finish.
+  const layout = {
+    heroEnabled: false, titleEnabled: true, titleText: 'Groom',
+    rows: [
+      { left: { type: 'text', content: 'Words' },
+        right: { type: 'image', content: '' } },
+      { left: { type: 'text', content: sig },
+        right: { type: 'image', content: product } }],
+    ctaEnabled: true, ctaText: 'Book a call',
+    ctaLink: '[BOOKING_LINK]',
+    footerType: 'designed', footerImage: '', footerText: '' };
+  const fixed = plain(lib._repairLayoutFooterImage_(layout));
+  assert.equal(fixed.footerType, 'image');
+  assert.equal(fixed.footerImage, sig);
+  assert.equal(fixed.rows.length, 2, 'row with content stays');
+  assert.equal(fixed.rows[1].left.content, '',
+    'misplaced URL cleared from text field');
+  assert.equal(fixed.rows[1].right.content, product,
+    'image beside it kept');
+  assert.equal(layout.rows[1].left.content, sig,
+    'input layout never mutated');
+  const html = lib.buildTemplateHtml('Brand 1', 'Product 1',
+    layout);
+  assert.ok(html.includes('src="' + product + '"'),
+    'beside image renders');
+  assert.ok(html.indexOf('Book a call') <
+    html.indexOf('src="' + sig + '"'),
+    'signature renders in footer after CTA');
+  const embedded = plain(lib.parseTemplateLayout(html));
+  assert.equal(embedded.footerType, 'image',
+    'saved layout carries the repair');
+  assert.equal(embedded.rows[1].left.content, '');
+  // An image half holding a Drive link is a row image.
+  const rowImg = plain(lib._repairLayoutFooterImage_({
+    rows: [{ left: { type: 'image', content: sig },
+             right: { type: 'text', content: 'Words' } }],
+    footerType: 'designed', footerImage: '' }));
+  assert.equal(rowImg.footerType, 'designed');
+  assert.equal(rowImg.rows[0].left.content, sig);
+  // A different footer image is never overwritten.
+  const other = 'https://drive.google.com/file/d/' +
+    'OTHERFILEID12345678/view';
+  const kept = plain(lib._repairLayoutFooterImage_({
+    rows: [{ left: { type: 'text', content: sig },
+             right: { type: 'text', content: '' } }],
+    footerType: 'image', footerImage: other }));
+  assert.equal(kept.footerImage, other);
+  // Old saved file reopens repaired and flagged for Save.
+  lib.createTemplateFromLayout('work1', 'Brand 1', 'Product 1',
+    Object.assign({}, layout, { approved: true }));
+  const file = [...env.driveFiles.values()]
+    .find((f) => f.name === 'Product 1 - Brand 1.html');
+  file.content = '<!--MSCRM_LAYOUT:' +
+    encodeURIComponent(JSON.stringify(layout)) + '--><p>old</p>';
+  const edit = plain(lib.getTemplateForEdit('work1', 'Brand 1',
+    'Product 1'));
+  assert.equal(edit.layoutRepaired, true);
+  assert.equal(edit.layout.footerType, 'image');
+  assert.equal(edit.layout.footerImage, sig);
+  assert.equal(edit.layout.rows[1].right.content, product);
+});

@@ -83,15 +83,20 @@ Send email for that brand from then on.</div>
 Create it with the layout grid (Create new template above), or
 create the starter files from CRM Menu → Maintenance →
 Create email template files…</div>
+<div id="layoutEditHint" class="ex" style="display:none">
+<b>This saved template opens in the layout grid below</b> —
+header, content rows, call to action and footer, exactly as
+built. Change anything there, then <b>Save to template</b>
+writes it back into this same template.</div>
 <label>Subject <span class="hint">(saved with the template;
 placeholders like [SALON_NAME] stay live)</span></label>
 <input id="subject">
-<label>Email text
+<div id="editTextWrap"><label>Email text
 <span class="hint">(everything below the header, exactly as
 saved — placeholders stay live; blank line starts a new
 paragraph. The designed footer is not part of this text: it
 is attached automatically)</span></label>
-<div id="edited" class="rich" contenteditable="true" style="min-height:180px"></div>
+<div id="edited" class="rich" contenteditable="true" style="min-height:180px"></div></div>
 <div id="imagesWrap" style="display:none">
 <label>Images in this template
 <span class="hint">(remove any you no longer want)</span></label>
@@ -311,6 +316,7 @@ var sendLead=null, sendEditing=false, sendLayoutLoaded=false;
 var sendBaselineText='', sendToken='', sendBaselineLayout='';
 var sendSnapshot=null, sendSavedSubject='';
 var baselineSubject='', baselineText='', baselineApproved=false;
+var editLayoutLoaded=false, editBaselineLayout='';
 var saveArmed=false, saveArmTimer=null;
 var createArmed=false, createArmTimer=null, ctaColorValue='';
 function val(id){return document.getElementById(id).value;}
@@ -437,14 +443,24 @@ function coerceHalfType(type,content){
  if(type==='image'&&String(content||'').trim()&&
     !isImageSourceClient(content))return 'text';
  return type||'text';}
+function setDesignOnlyVisible(on){
+ document.querySelectorAll('.designOnly').forEach(
+  function(el){el.style.display=on?'':'none';});}
 function showEdit(){
  view='edit';
- document.getElementById('createView').style.display='none';
+ // A saved layout template edits in its layout grid right
+ // here (Luke, Jan 2: templates could not be edited once
+ // made — the grid only showed under Create new, as an
+ // overwrite). Create-only fields stay hidden in edit.
+ document.getElementById('createView').style.display=
+  editLayoutLoaded?'block':'none';
+ setDesignOnlyVisible(false);
  document.getElementById('editView').style.display='block';
  document.getElementById('tabEdit').className='ghost tab on';
  document.getElementById('tabCreate').className='ghost tab';
  document.getElementById('picker').style.display='none';
- updateWhich();editPreview();}
+ updateWhich();
+ if(editLayoutLoaded)gridPreview();else editPreview();}
 function applyBrandColors(){
  // Brand card colours load with every template (Luke,
  // Dec 29): primary -> dividers/button, secondary -> footer
@@ -480,6 +496,7 @@ function showCreate(){
  view='create';
  document.getElementById('editView').style.display='none';
  document.getElementById('createView').style.display='block';
+ setDesignOnlyVisible(true);
  document.getElementById('tabCreate').className='ghost tab on';
  document.getElementById('tabEdit').className='ghost tab';
  document.getElementById('picker').style.display='none';
@@ -487,7 +504,9 @@ function showCreate(){
  updateWhich();colourHex();gridPreview();}
 function isDirty(){
  return val('subject')!==baselineSubject ||
-  getRich('edited')!==baselineText ||
+  (editLayoutLoaded
+   ? JSON.stringify(collectLayout())!==editBaselineLayout
+   : getRich('edited')!==baselineText) ||
   document.getElementById('approvedEdit').checked!==
    baselineApproved;}
 function updateDirty(){
@@ -502,7 +521,12 @@ function cancelDesignerEdits(){
  document.getElementById('subject').value=baselineSubject;
  setRich('edited',baselineText);
  document.getElementById('approvedEdit').checked=baselineApproved;
- disarmSave();updateDirty();editPreview();
+ disarmSave();
+ if(editLayoutLoaded&&editBaselineLayout&&
+    editBaselineLayout.charAt(0)==='{')
+  applyLayout(JSON.parse(editBaselineLayout),val('key'));
+ updateDirty();
+ if(editLayoutLoaded)gridPreview();else editPreview();
  document.getElementById('msg').textContent=
   'Edits cancelled — the saved template is unchanged.';}
 function cancelCreateEdits(){
@@ -527,7 +551,30 @@ function loadEdit(){
   document.getElementById('noTemplate').style.display=
    d.hasTemplate?'none':'block';
   applyBrandColors();
-  if(d.layout)applyLayout(d.layout,d.key);
+  editLayoutLoaded=!!d.layout;
+  document.getElementById('layoutEditHint').style.display=
+   editLayoutLoaded?'block':'none';
+  document.getElementById('editTextWrap').style.display=
+   editLayoutLoaded?'none':'block';
+  if(d.layout){
+   applyLayout(d.layout,d.key);
+   // A repaired signature counts as an unsaved change, so
+   // Save to template persists it into the saved file.
+   editBaselineLayout=d.layoutRepaired
+    ? '__repaired__' : JSON.stringify(collectLayout());
+   if(d.layoutRepaired)
+    document.getElementById('msg').textContent=
+     '✓ Signature image found in a content row and moved '+
+     'to the footer signature below — Save to template '+
+     'keeps the repair.';
+   if(view==='edit'){
+    document.getElementById('createView').style.display='block';
+    setDesignOnlyVisible(false);}
+  }else{
+   editBaselineLayout='';
+   if(view==='edit')
+    document.getElementById('createView').style.display='none';}
+  updateDirty();
   editPreview();loadImages();
  }).withFailureHandler(failTop)
   .apiTemplateForEdit(val('brand'),val('key'));}
@@ -547,6 +594,7 @@ function editPreview(){
       ? getRich('edited') : undefined});}
 function queueEditPreview(){
  if(view!=='edit')return;
+ if(editLayoutLoaded){gridPreview();return;}
  clearTimeout(previewTimer);
  previewTimer=setTimeout(editPreview,800);}
 document.getElementById('approvedEdit')
@@ -565,10 +613,14 @@ function saveTemplate(){
   document.getElementById('saveBtn').textContent=
    'Tap again to save into '+val('brand')+' — '+val('key');
   document.getElementById('msg').textContent=
-   'Save writes the subject and email text into the saved '+
-   val('brand')+' — '+val('key')+' template (layout below '+
-   'the header is rebuilt as the preview shows). Nothing '+
-   'sends. Tap Save again to confirm.';
+   (editLayoutLoaded
+    ? 'Save writes this subject and layout grid back into '+
+      'the saved '
+    : 'Save writes the subject and email text into the saved ')+
+   val('brand')+' — '+val('key')+' template'+
+   (editLayoutLoaded?' exactly as the preview shows':
+    ' (layout below the header is rebuilt as the preview '+
+    'shows)')+'. Nothing sends. Tap Save again to confirm.';
   clearTimeout(saveArmTimer);
   saveArmTimer=setTimeout(disarmSave,6000);
   return;}
@@ -577,6 +629,30 @@ function saveTemplate(){
  busyStart(btn,'Saving…');
  document.getElementById('msg').textContent=
   'Saving into the template…';
+ if(editLayoutLoaded){
+  // Layout template: the grid IS the template — save it
+  // back under the same title (Luke, Jan 2), subject and
+  // Approved stamp with it. The derived plain-text box
+  // never rebuilds a layout template.
+  var layout=collectLayout();
+  layout.subject=val('subject');
+  layout.approved=
+   document.getElementById('approvedEdit').checked;
+  google.script.run.withSuccessHandler(function(r){
+   busyEnd(btn,r.ok?'Saved':'Not saved',r.ok);
+   document.getElementById('msg').textContent=r.ok
+    ? '✓ Saved into '+val('brand')+' — '+val('key')+
+      '. Nothing was sent.'
+    : '⚠ '+(r.message||'Template not saved.');
+   if(r.ok){
+    baselineSubject=val('subject');
+    baselineApproved=layout.approved;
+    editBaselineLayout=JSON.stringify(collectLayout());
+    updateDirty();loadEdit();}
+  }).withFailureHandler(function(e){
+   busyEnd(btn,'Saving failed',false);fail(e);
+  }).apiCreateTemplateFromLayout(val('brand'),val('key'),layout);
+  return;}
  google.script.run.withSuccessHandler(function(r){
   busyEnd(btn,r.ok?'Saved':'Not saved',r.ok);
   document.getElementById('msg').textContent=
@@ -1046,6 +1122,14 @@ function loadImages(){
  }).withFailureHandler(fail)
   .apiTemplateImages(val('brand'),val('key'));}
 var lastImageField='footerImage';
+function rowHalfType(el){
+ var row=el&&el.closest?el.closest('.layout-row'):null;
+ if(!row)return '';
+ var cls=el.classList.contains('lc')?'lt'
+  :el.classList.contains('rc')?'rt'
+  :el.classList.contains('fc')?'ft':'';
+ var sel=cls?row.querySelector('.'+cls):null;
+ return sel?sel.value:'';}
 ['heroImage','footerImage']
  .forEach(function(id){
   var el=document.getElementById(id);
@@ -1075,6 +1159,13 @@ function togglePicker(){
    cell.onclick=function(){
     var target=typeof lastImageField==='string'
      ? document.getElementById(lastImageField) : lastImageField;
+    // A text field is never an image target (Luke, Jan 2:
+    // the signature URL landed in Row 4's text field and
+    // the row vanished). A stale/text target falls back to
+    // the footer signature field.
+    if(target&&target.isContentEditable&&
+       rowHalfType(target)!=='image')
+     target=document.getElementById('footerImage');
     if(target){if(target.isContentEditable)
      target.textContent=im.url;else target.value=im.url;
      // Picking a signature image means use it (Luke, Dec 30:
@@ -1088,7 +1179,7 @@ function togglePicker(){
      im.name+' added. It will embed inline on send.';
     p.style.display='none';
     if(MODE==='send')queueSendPreview();
- else if(view==='create')gridPreview();
+ else if(view==='create'||editLayoutLoaded)gridPreview();
  else queueEditPreview();};
    grid.appendChild(cell);});
  }).withFailureHandler(fail).apiListDriveImages();}
@@ -1447,7 +1538,7 @@ function contrastTextClient(bg){
 function gridPreview(){
  colourHex();
  if(MODE==='send'){queueSendPreview();return;}
- if(view!=='create')return;
+ if(view!=='create'&&!(view==='edit'&&editLayoutLoaded))return;
  colourHex();updateWhich();
  var brand=esc(val('brandColor'));
  var dividerHtml='<tr><td style="padding:0;">'+
@@ -1474,11 +1565,24 @@ function gridPreview(){
    '</h1></td></tr>';}
  blocks.header=rows;rows='';
  var liftedFooter='';
- collectRows().forEach(function(r){
-   var rowSole=soleDriveClient(r.full&&r.full.content)||
-    soleDriveClient(r.left&&r.left.content)||
-    soleDriveClient(r.right&&r.right.content);
-   if(rowSole&&!liftedFooter){liftedFooter=rowSole;return;}
+ collectRows().forEach(function(orig){
+   var r=JSON.parse(JSON.stringify(orig));
+   // Mirror the server repair: a lone Drive link in a TEXT
+   // half is a misplaced signature — preview it in the
+   // footer, clear that half, keep the row (and the image
+   // beside it) when anything else remains. An image half
+   // holding a Drive link is that row's image, never lifted.
+   if(!liftedFooter){
+    var halves=r.mode==='full'?[r.full]:[r.left,r.right];
+    for(var hi=0;hi<halves.length;hi++){
+     var half=halves[hi];
+     if(!half||half.type==='image')continue;
+     var sole=soleDriveClient(half.content);
+     if(sole&&(!val('footerImage')||
+        val('footerImage')===sole)){
+      liftedFooter=sole;half.content='';break;}}
+    if(liftedFooter&&halves.every(function(h){
+        return !h||!String(h.content||'').trim();}))return;}
    var bg=r.backgroundColor&&
     /^#[0-9a-fA-F]{6}$/.test(r.backgroundColor)
     ?r.backgroundColor:'';
@@ -1505,8 +1609,7 @@ function gridPreview(){
  blocks.cta=rows;rows='';
  rows+=dividerFor(
   document.getElementById('footerDivider').checked);
- if(liftedFooter&&val('footerType')!=='designed'&&
-    !val('footerImage')){
+ if(liftedFooter){
   rows+='<tr><td style="padding:0;background-color:'+
    esc(val('footerColor'))+';"><img src="'+
    esc(previewImgSrc(liftedFooter))+'" alt="" '+
@@ -1544,15 +1647,20 @@ function gridPreview(){
  var approxKb=Math.round(JSON.stringify(collectRows()).length
   /102.4)/10;
  document.getElementById('preview').innerHTML=
-  '<p class="hint">New template layout for '+esc(val('brand'))+
-  ' — '+esc(val('newTitle')||'untitled')+' (not saved yet). '+
+  '<p class="hint">'+(view==='edit'
+   ? '<b>Subject:</b> '+esc(val('subject'))+'<br>Saved '+
+     'template layout for '+esc(val('brand'))+' — '+
+     esc(val('key'))+' (Save to template writes changes back). '
+   : 'New template layout for '+esc(val('brand'))+
+     ' — '+esc(val('newTitle')||'untitled')+' (not saved yet). ')+
   'Outlook-safe table layout, inline styles only. Saving '+
   'checks the exact size against the 102KB Gmail clipping '+
   'limit and blocks over it — fewer rows/images if blocked.'+
   '</p>'+
   '<table role="presentation" width="100%" cellpadding="0" '+
   'cellspacing="0" border="0" '+
-  'style="background-color:#ffffff;">'+rows+'</table>';}
+  'style="background-color:#ffffff;">'+rows+'</table>';
+ if(view==='edit')updateDirty();}
 // Picking/typing the secondary colour drives the footer
 // background with it (Luke, Dec 30): secondary alone changed
 // nothing visible while footerColor stayed explicit, so the
@@ -1582,7 +1690,10 @@ document.getElementById('rows')
  .addEventListener('change',gridPreview);
 document.getElementById('rows')
  .addEventListener('focusin',function(e){
-  if(e.target.classList&&e.target.classList.contains('rich'))lastImageField=e.target;});
+  // Only an image half is a picker target; clicking a text
+  // half must not retarget the next Drive pick into it.
+  if(e.target.classList&&e.target.classList.contains('rich')&&
+     rowHalfType(e.target)==='image')lastImageField=e.target;});
 setRows([
  {left:{type:'text',content:''},
   right:{type:'image',content:''}},

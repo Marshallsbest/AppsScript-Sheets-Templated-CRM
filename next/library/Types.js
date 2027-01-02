@@ -803,6 +803,7 @@
  * @property {string} templateLink Drive link, '' when none
  * @property {TemplateLayout|null} layout embedded layout restored for the designer, null for pre-row templates
  * @property {boolean} approved Approved stamp currently ticked for this brand + title
+ * @property {boolean} [layoutRepaired] a misplaced signature image was repaired into the footer on open; saving persists it
  */
 
 /* ---- Action Dashboard form ---- */
