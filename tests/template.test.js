@@ -2079,3 +2079,20 @@ test('v102 saved layout edits in grid; picker never targets text', () => {
       dir + ' repaired signature announced, Save persists it');
   }
 });
+
+test('v103 create-layout button reads Save Template', () => {
+  for (const dir of ['next/template', 'next/feeder-brand-1']) {
+    const html = fs.readFileSync(
+      path.join(ROOT, dir, 'TemplateDesigner.html'), 'utf8');
+    assert.ok(html.includes('id="createBtn"') &&
+      html.includes('Save Template</button>'),
+      dir + ' button before preview reads Save Template');
+    assert.ok(html.includes("b.textContent='Save Template'"),
+      dir + ' disarm resets to Save Template');
+    assert.ok(!html.includes('Create template from this layout'),
+      dir + ' old create label gone');
+    assert.ok(html.indexOf('Save Template</button>') <
+      html.indexOf('id="previewWrap"'),
+      dir + ' Save Template sits before the preview');
+  }
+});

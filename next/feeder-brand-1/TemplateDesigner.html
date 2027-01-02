@@ -237,7 +237,7 @@ Pick an image from my Drive</button></div>
 <button class="ghost" onclick="cancelCreateEdits()">
 Cancel edits</button>
 <button class="primary" id="createBtn" onclick="createFromLayout()">
-Create template from this layout</button>
+Save Template</button>
 <label style="display:inline-block;margin-left:10px"><input
  type="checkbox" id="approvedCreate" style="width:auto">
  Approved for send</label></div>
@@ -1041,7 +1041,7 @@ function applyLayout(layout,title){
 function disarmCreate(){
  createArmed=false;clearTimeout(createArmTimer);
  var b=document.getElementById('createBtn');
- if(b)b.textContent='Create template from this layout';}
+ if(b)b.textContent='Save Template';}
 function createFromLayout(){
  var title=val('newTitle').trim();
  if(!title){
